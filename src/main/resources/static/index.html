@@ -41,6 +41,14 @@
   var csrf = null;
   var showUndone = false;
   var moreOpen = false;
+  // A click anywhere else, or Escape, closes the More menu.
+  function closeMore() {
+    var more = document.querySelector('.more');
+    if (more && more.open) { more.open = false; }
+    moreOpen = false;
+  }
+  document.addEventListener('click', function (e) { if (!e.target.closest('.more')) { closeMore(); } });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { closeMore(); } });
   var lastFilters = [];
 
   document.getElementById('toggle-undone').addEventListener('click', function () {
@@ -116,11 +124,11 @@
       var menu = el('div', 'moremenu');
       more.append(el('summary', '', 'More'), menu);
       menu.append(
-        button('Relearn labels', '', function (b) {
+        button('Relearn labels', 'menuitem', function (b) {
           if (!confirm('Read all your labels and filters again? It takes about 20 seconds; nothing in Gmail changes.')) { return; }
           b.disabled = true; post('/api/relearn').then(load);
         }),
-        button('Disconnect', '', function (b) {
+        button('Disconnect', 'menuitem danger', function (b) {
           if (!confirm('Stop sorting and forget the Gmail sign-in?')) { return; }
           b.disabled = true; post('/api/disconnect').then(load);
         }));

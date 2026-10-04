@@ -63,12 +63,15 @@ h2 { font-size: 15px; margin: 32px 0 10px; text-transform: uppercase; letter-spa
 
 .status { color: var(--ink-2); font-size: 15px; }
 
-.actions { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; margin-top: 14px; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }
 
+/* "More" opens a small menu panel that floats over the page below it. */
+.more { position: relative; }
 .more summary {
     list-style: none;
     cursor: pointer;
     padding: 8px 10px;
+    border: 1px solid transparent;
     font-size: 15px;
     color: var(--ink-2);
     border-radius: 8px;
@@ -77,7 +80,37 @@ h2 { font-size: 15px; margin: 32px 0 10px; text-transform: uppercase; letter-spa
 .more summary::after { content: " ▾"; }
 .more[open] summary::after { content: " ▴"; }
 .more summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.moremenu { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.more summary:hover { color: var(--ink); }
+.moremenu {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0;
+    z-index: 10;
+    min-width: 180px;
+    display: flex;
+    flex-direction: column;
+    padding: 4px;
+    background: var(--card);
+    border: 1px solid var(--rule);
+    border-radius: 10px;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12);
+}
+.btn.menuitem {
+    font: inherit;
+    font-size: 15px;
+    text-align: left;
+    white-space: nowrap;
+    padding: 9px 12px;
+    border: 0;
+    border-radius: 6px;
+    background: none;
+    color: var(--ink);
+    cursor: pointer;
+}
+.btn.menuitem:hover { background: var(--ground); }
+.btn.menuitem:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.btn.menuitem:disabled { opacity: 0.5; cursor: default; }
+.btn.menuitem.danger { color: var(--trouble); }
 
 .btn {
     font: inherit;
