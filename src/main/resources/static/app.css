@@ -255,9 +255,8 @@ h2::before {
 .deck:hover { margin-bottom: calc(var(--peeks) * 10px); }
 .deck { transition: margin-bottom 220ms cubic-bezier(.2, .8, .3, 1); }
 .btn.spreadbtn { margin-left: auto; color: var(--gold); border-color: color-mix(in srgb, var(--gold) 35%, transparent); }
-/* Spread out: the label's cards in a column, held together by a thin rail in its colour. */
-.deck.open { display: grid; gap: 8px; cursor: default; margin-bottom: 0; }
-.btn.stackback { justify-self: start; }
+/* Spread out: the label's cards in a column; a click on any of them gathers the stack again. */
+.deck.open { display: grid; gap: 8px; margin-bottom: 0; }
 
 .cardhead { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
 

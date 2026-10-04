@@ -187,13 +187,15 @@
   function deck(label, fs) {
     if (fs.length === 1) { return cardFor(fs[0]); }
     var d = el('div', 'deck');
+    // A click anywhere on the label's cards, other than on a button, spreads the stack or gathers it again.
+    d.addEventListener('click', function (e) {
+      if (e.target.closest('button') || String(window.getSelection())) { return; }
+      if (spread[label]) { delete spread[label]; } else { spread[label] = true; }
+      renderFilters(lastFilters);
+    });
     if (spread[label]) {
       d.classList.add('open');
       fs.forEach(function (f) { d.append(cardFor(f)); });
-      d.append(button('Stack ' + label + ' again', 'small stackback', function () {
-        delete spread[label];
-        renderFilters(lastFilters);
-      }));
       return d;
     }
     var open = function () { spread[label] = true; renderFilters(lastFilters); };
@@ -211,8 +213,6 @@
       p.setAttribute('aria-hidden', 'true');
       d.append(p);
     }
-    // A tap on the stack itself, not on one of its buttons, spreads it too.
-    d.addEventListener('click', function (e) { if (!e.target.closest('button')) { open(); } });
     return d;
   }
 
