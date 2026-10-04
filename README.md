@@ -18,17 +18,22 @@ Nothing is left without a label.
    of mail already under each label (each counts 1). The most specific level with evidence decides.
    If one label holds at least 80% of it, the filter covers the site; if mail from there is split
    between labels, the most common label gets just this one address.
-2. **By its words**, when the sender is new. A naive Bayes reader over the sender's name, the subject
-   and the site, trained on the same samples. It picks an existing label only when at least 97% sure,
-   never for personal mailboxes (gmail.com, hotmail, ISP addresses), and never for a label that holds
-   one company's mail: Northbank reads like Southbank, but does not belong in Banking/Southbank.
-3. **A label of its own.** Otherwise the site gets a new label named after it, beside the closest
-   label when that is at least 50% likely (Banking/Southbank is closest, so Banking/Northbank), else under
-   Miscellaneous. A label of that name you made by hand is used instead. A personal mailbox does not
-   get a label per person: that one address goes to the closest label when it is at least 50%
-   likely, else to Other. Undoing such a filter deletes the label it created.
+2. **By asking Claude**, when the sender is new. Words in past mail cannot tell that Shop is a
+   shopping app or that a company is a letting agent; Claude knows the companies. Once per check, it is
+   shown every label with example sites already filed there, and each new sender with its latest
+   10 subjects, and answers with an existing label, or a new one named after the company and
+   nested where it belongs (Banking/Northbank beside Banking/Southbank; Miscellaneous only when no group
+   fits). A personal mailbox never gets a label of its own: the label that fits what they write
+   about, else Other. A new label named like one you already have is that label. Undoing such a
+   filter deletes the label it created. A new company label gets the main colour of the
+   company's icon.
 
-Training samples, relearned every 12 hours: under each label that a filter files to, the latest 100
+   It is the Claude Code signed in to your subscription inside the dev container on the same
+   host, reached with `docker exec` — no API key, no tools, no saved session, none of your
+   instruction files. If it cannot be reached the new senders wait for the next check rather than
+   get a wrong label; the page says so.
+
+Samples, relearned every 12 hours, for the sender evidence and Claude's examples: under each label that a filter files to, the latest 100
 messages from 100 different senders (looking back up to 500 messages), topped up with repeat senders
 when there are fewer. Senders and subjects once read are kept, so a relearn only asks Gmail about
 mail it has not seen; the first one reads a few thousand message headers and takes about 15 minutes.

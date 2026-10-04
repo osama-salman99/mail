@@ -23,9 +23,6 @@ import work.osmosis.mailsorter.gmail.GmailClient.Filter;
  */
 public class Model {
 
-    /** The class for mail that carries no label at all, used only by the word reader. */
-    public static final String NONE = "";
-
     /**
      * How much an existing filter counts for, against one sample message. A filter is a deliberate
      * statement — "everything from amazon.nl is an order" — and outweighs a few stray examples.
@@ -49,14 +46,8 @@ public class Model {
     /** The usual actions of a filter that adds this label, for when no particular filter applies. */
     final Map<String, Template> labelTemplate = new HashMap<>();
 
-    /** Per label, the sites its mail comes from: few means it is one company's label (Banking/Southbank). */
+    /** Per label, the sites its mail comes from: shown to Claude as examples of what the label holds. */
     final Map<String, Set<String>> labelSites = new HashMap<>();
-
-    /** Word reader: per class, per token, how many sample messages contained it. */
-    final Map<String, Map<String, Integer>> tokenCounts = new HashMap<>();
-    final Map<String, Integer> tokenTotals = new HashMap<>();
-    final Map<String, Integer> docCounts = new HashMap<>();
-    final Set<String> vocabulary = new HashSet<>();
 
     int samples;
     final Instant builtAt = Instant.now();
@@ -131,44 +122,22 @@ public class Model {
         addSenderToken(from, labelId, FILTER_WEIGHT, template);
     }
 
-    /**
-     * Whether a label holds one company's mail (Banking/Southbank: southbank.example, maybe one other site) rather
-     * than a topic many senders share (Travel/Flights). A new company never joins the former.
-     */
-    boolean oneSender(String labelId) {
-        Set<String> sites = labelSites.get(labelId);
-        return sites != null && sites.size() <= 2;
-    }
-
     /** The id of the user's label with this name, ignoring case, or null. */
     String labelIdNamed(String name) {
         return allLabels.entrySet().stream().filter(e -> e.getValue().equalsIgnoreCase(name))
                 .map(Map.Entry::getKey).findFirst().orElse(null);
     }
 
-    /** Whether some label nests under this one. */
-    boolean hasChildren(String name) {
-        String prefix = name.toLowerCase(Locale.ROOT) + "/";
-        return allLabels.values().stream().anyMatch(n -> n.toLowerCase(Locale.ROOT).startsWith(prefix));
-    }
-
-    /** One message already under a label (or under none, for {@link #NONE}). */
-    void addSample(String labelId, Sender sender, String subject) {
+    /** One message already under a label. */
+    void addSample(String labelId, Sender sender) {
         samples++;
-        if (!NONE.equals(labelId) && sender.isKnown()) {
+        if (sender.isKnown()) {
             add(Level.ADDRESS, sender.address(), labelId, 1);
             labelSites.computeIfAbsent(labelId, k -> new HashSet<>()).add(sender.shared() ? sender.address() : sender.site());
             if (!sender.shared()) {
                 add(Level.SITE, sender.site(), labelId, 1);
                 add(Level.BRAND, sender.brand(), labelId, 1);
             }
-        }
-        docCounts.merge(labelId, 1, Integer::sum);
-        Map<String, Integer> counts = tokenCounts.computeIfAbsent(labelId, k -> new HashMap<>());
-        for (String token : tokens(sender, subject)) {
-            counts.merge(token, 1, Integer::sum);
-            tokenTotals.merge(labelId, 1, Integer::sum);
-            vocabulary.add(token);
         }
     }
 
@@ -240,24 +209,5 @@ public class Model {
             }
         }
         return tokens.isEmpty() ? null : tokens;
-    }
-
-    private static final Pattern WORD = Pattern.compile("[\\p{L}\\p{N}]{3,25}");
-
-    /** The words the word reader looks at: display name and subject, plus the sender's site. */
-    static Set<String> tokens(Sender sender, String subject) {
-        Set<String> tokens = new HashSet<>();
-        Matcher m = WORD.matcher((sender.name() + " " + (subject == null ? "" : subject)).toLowerCase(Locale.ROOT));
-        while (m.find()) {
-            String word = m.group();
-            if (!word.chars().allMatch(Character::isDigit)) {
-                tokens.add("w:" + word);
-            }
-        }
-        if (!sender.site().isEmpty()) {
-            tokens.add("s:" + sender.site());
-            tokens.add("b:" + sender.brand());
-        }
-        return tokens;
     }
 }

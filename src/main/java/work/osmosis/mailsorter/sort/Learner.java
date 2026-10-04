@@ -72,7 +72,7 @@ public class Learner {
             progress.accept("Learning your labels: " + model.labelName(labelId) + " ("
                     + (++done) + " of " + model.labelNames.size() + ")");
             for (Message m : sample(null, labelId, PER_LABEL)) {
-                model.addSample(labelId, Sender.parse(m.from()), m.subject());
+                model.addSample(labelId, Sender.parse(m.from()));
             }
         }
         log.info("Learned {} labels from {} filters and {} sample messages in {}s",

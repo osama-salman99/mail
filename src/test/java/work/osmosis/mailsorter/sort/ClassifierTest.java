@@ -46,84 +46,123 @@ class ClassifierTest {
         assertEquals(List.of("INBOX"), d.template().removeLabelIds(), "copies the amazon.nl filter's actions");
     }
 
+    private static LabelAdvisor.Advice existing(String label) {
+        return new LabelAdvisor.Advice(label, null, "because");
+    }
+
+    private static LabelAdvisor.Advice brandNew(String label) {
+        return new LabelAdvisor.Advice(null, label, "because");
+    }
+
     @Test
-    void aFriendOnGmailNeverGetsASiteFilterOrALabelOfTheirOwn() {
+    void aSenderNothingIsKnownAboutIsAskedAboutNotGivenAMiscellaneousLabel() {
         Model model = new Model();
         model.addFilters(List.of(fromFilter("amazon.nl", ORDERS)), NESTED);
 
-        var d = classifier(model).decide(Sender.parse("Friend <friend@gmail.com>"), "dinner on friday");
+        var d = classifier(model).decide(Sender.parse("Shop <noreply@shop.app>"), "123456 is your Shop login code");
 
-        assertTrue(d.file(), "nothing is left without a label");
+        assertEquals(Classifier.ASK, d.method(), d.reason());
+        assertFalse(d.file());
+        assertNull(d.newLabel());
+        assertEquals("shop.app", d.from());
+        assertEquals(Classifier.Scope.SITE, d.scope());
+    }
+
+    @Test
+    void claudesExistingLabelIsUsedWithItsUsualActions() {
+        Model model = new Model();
+        model.addFilters(List.of(fromFilter("amazon.nl", ORDERS, "INBOX")), NESTED);
+        Classifier c = classifier(model);
+        var asked = c.decide(Sender.parse("Shop <noreply@shop.app>"), "123456 is your Shop login code");
+
+        var d = c.fromAdvice(asked, new LabelAdvisor.Advice("orders", null, "Shopify's order-tracking app."));
+
+        assertTrue(d.file(), d.reason());
+        assertEquals(ORDERS, d.labelId());
+        assertNull(d.newLabel());
+        assertEquals("shop.app", d.from());
+        assertEquals(List.of("INBOX"), d.template().removeLabelIds());
+        assertEquals("Claude: Shopify's order-tracking app. Goes under Orders.", d.reason());
+    }
+
+    @Test
+    void aNewLabelFromClaudeCopiesItsSiblingsActionsButNotTheirLabel() {
+        Model model = new Model();
+        model.addFilters(List.of(fromFilter("southbank.example", SOUTHBANK, "INBOX")), NESTED);
+        Classifier c = classifier(model);
+        var asked = c.decide(Sender.parse("Northbank <no-reply@northbank.example>"), "Your statement");
+
+        var d = c.fromAdvice(asked, brandNew("Banking / Northbank"));
+
+        assertTrue(d.file(), d.reason());
+        assertNull(d.labelId());
+        assertEquals("Banking/Northbank", d.newLabel());
+        assertEquals("NEW_LABEL", d.method(), "a company's label: it gets the company's colour");
+        assertEquals(List.of(), d.template().addLabelIds());
+        assertEquals(List.of("INBOX"), d.template().removeLabelIds());
+    }
+
+    @Test
+    void aPersonalMailboxNeverGetsALabelOfItsOwn() {
+        Model model = new Model();
+        model.addFilters(List.of(), NESTED);
+        Classifier c = classifier(model);
+        var asked = c.decide(Sender.parse("Friend <friend@gmail.com>"), "dinner on friday");
+
+        var d = c.fromAdvice(asked, brandNew("Friends/Friend"));
+
+        assertTrue(d.file(), d.reason());
         assertEquals(OTHER, d.labelId());
         assertEquals("friend@gmail.com", d.from(), "never all of gmail.com");
+        assertEquals(Classifier.Scope.ADDRESS, d.scope());
+    }
+
+    @Test
+    void claudesLabelIsMatchedByItsFullNameBeforeItsLastPart() {
+        Map<String, String> labels = new java.util.LinkedHashMap<>();
+        labels.put("Label_7", "Jobs/Search");
+        labels.put("Label_8", "Home/Housing/Search");
+        Model model = new Model();
+        model.addFilters(List.of(), labels);
+        Classifier c = classifier(model);
+        var asked = c.decide(Sender.parse("Homely Lettings <rentals@homelylettings.example>"), "Sorry, the flat went to someone else");
+
+        assertEquals("Label_8", c.fromAdvice(asked, existing("Home/Housing/Search")).labelId());
+    }
+
+    @Test
+    void aNewLabelNamedLikeOneYouMadeIsThatLabel() {
+        Model model = new Model();
+        model.addFilters(List.of(), NESTED);
+        Classifier c = classifier(model);
+        var asked = c.decide(Sender.parse("Uber Receipts <noreply@uber.com>"), "your trip");
+
+        var d = c.fromAdvice(asked, brandNew("Transport/Uber"));
+
+        assertEquals(UBER, d.labelId(), d.reason());
         assertNull(d.newLabel());
     }
 
     @Test
-    void northbankGetsItsOwnLabelBesideTheClosestBank() {
+    void noAnswerFromClaudeLeavesTheSenderForNextTime() {
         Model model = new Model();
-        model.addFilters(List.of(fromFilter("southbank.example", SOUTHBANK), fromFilter("amazon.nl", ORDERS)), NESTED);
-        for (int i = 0; i < 20; i++) {
-            model.addSample(SOUTHBANK, Sender.parse("Southbank <no-reply@southbank.example>"), "your statement and card payment");
-            model.addSample(ORDERS, Sender.parse("Amazon <ship@amazon.nl>"), "your order has shipped");
-        }
+        model.addFilters(List.of(), NESTED);
+        Classifier c = classifier(model);
+        var asked = c.decide(Sender.parse("x@fittrack.example"), "zzz");
 
-        var d = classifier(model).decide(Sender.parse("Northbank <no-reply@northbank.example>"), "your monthly statement card payment");
-
-        assertTrue(d.file(), d.reason());
-        assertEquals("Banking/Northbank", d.newLabel(), d.reason());
-        assertEquals("northbank.example", d.from());
+        assertFalse(c.fromAdvice(asked, null).file());
+        assertFalse(c.fromAdvice(asked, new LabelAdvisor.Advice(null, null, "unsure")).file());
     }
 
     @Test
-    void aSenderLikeSeveralBanksAtOnceGoesUnderBanking() {
-        String eastbank = "Label_7";
-        String payco = "Label_8";
-        Map<String, String> labels = new java.util.HashMap<>(NESTED);
-        labels.put(eastbank, "Banking/Eastbank");
-        labels.put(payco, "Banking/Payco");
-        Model model = new Model();
-        model.addFilters(List.of(fromFilter("southbank.example", SOUTHBANK), fromFilter("eastbank.example", eastbank),
-                fromFilter("payco.example", payco), fromFilter("amazon.nl", ORDERS)), labels);
-        for (int i = 0; i < 20; i++) {
-            model.addSample(SOUTHBANK, Sender.parse("Southbank <no-reply@southbank.example>"), "your statement is ready");
-            model.addSample(eastbank, Sender.parse("Eastbank <info@eastbank.example>"), "your statement is ready");
-            model.addSample(payco, Sender.parse("Payco <service@payco.example>"), "your statement is ready");
-            model.addSample(ORDERS, Sender.parse("Amazon <ship@amazon.nl>"), "your order has shipped");
-        }
-
-        var d = classifier(model).decide(Sender.parse("Northbank <no-reply@northbank.example>"), "your statement is ready");
-
-        assertEquals("Banking/Northbank", d.newLabel(), d.reason());
-        assertTrue(d.reason().contains("Banking labels"), d.reason());
-    }
-
-    @Test
-    void aSenderLikeNothingGoesUnderMiscellaneous() {
-        Model model = new Model();
-        model.addFilters(List.of(fromFilter("amazon.nl", ORDERS)), NESTED);
-
-        var d = classifier(model).decide(Sender.parse("Fittrack <hello@fittrack.example>"), "zzz qqq");
-
-        assertEquals("Miscellaneous/Fittrack", d.newLabel(), d.reason());
-    }
-
-    @Test
-    void aHandMadeLabelWithTheSendersNameIsUsed() {
+    void anUndoneNewSenderIsNotAskedAbout() {
         Model model = new Model();
         model.addFilters(List.of(), NESTED);
 
-        var d = classifier(model).decide(Sender.parse("Uber Receipts <noreply@uber.com>"), "your trip");
+        var d = new Classifier(model, Set.of("fittrack.example")).decide(Sender.parse("x@fittrack.example"), "zzz");
 
-        assertTrue(d.file());
-        assertEquals(UBER, d.labelId());
-        assertNull(d.newLabel());
-    }
-
-    @Test
-    void theNewLabelIsSpelledTheWayTheSenderSpellsItself() {
-        assertEquals("Payco", Classifier.displayName(Sender.parse("Payco <service@payco.example>")));
-        assertEquals("Northbank", Classifier.displayName(Sender.parse("no-reply@northbank.example")));
+        assertFalse(d.file());
+        assertFalse(Classifier.ASK.equals(d.method()));
     }
 
     @Test
@@ -131,9 +170,9 @@ class ClassifierTest {
         Model model = new Model();
         model.addFilters(List.of(), LABELS);
         model.labelNames.putAll(LABELS);
-        model.addSample(ORDERS, Sender.parse("a@shop.example"), "order");
-        model.addSample(ORDERS, Sender.parse("d@shop.example"), "order");
-        model.addSample(BANK, Sender.parse("b@shop.example"), "statement");
+        model.addSample(ORDERS, Sender.parse("a@shop.example"));
+        model.addSample(ORDERS, Sender.parse("d@shop.example"));
+        model.addSample(BANK, Sender.parse("b@shop.example"));
 
         var d = classifier(model).decide(Sender.parse("c@shop.example"), "hello");
 
@@ -147,7 +186,7 @@ class ClassifierTest {
     void anAddressFiledApartFromItsSiteGetsAnAddressFilter() {
         Model model = new Model();
         model.addFilters(List.of(fromFilter("alerts@bank.example", BANK), fromFilter("bank.example", ORDERS)), LABELS);
-        model.addSample(BANK, Sender.parse("alerts@bank.example"), "x");
+        model.addSample(BANK, Sender.parse("alerts@bank.example"));
 
         var d = classifier(model).decide(Sender.parse("alerts@bank.example"), "Balance");
 

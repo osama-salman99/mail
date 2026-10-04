@@ -1,0 +1,202 @@
+package work.osmosis.mailsorter.sort;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
+
+/**
+ * Asks Claude where new senders belong. Words in past mail cannot tell that Shop is a shopping app or
+ * that a company is a letting agent; Claude knows the companies. It is the Claude Code that is signed in to
+ * a Claude subscription inside the dev container, reached with {@code docker exec}: no API key,
+ * no tools, no saved session, none of the user's instruction files.
+ */
+@Component
+public class LabelAdvisor {
+
+    /** One new sender: the filter's key (its site, or its address for a personal mailbox), and a sample of its subjects. */
+    public record Case(String key, Sender sender, List<String> subjects) { }
+
+    /** Claude's answer for one sender: an existing label's name, or a new label to make, and why. */
+    public record Advice(String label, String newLabel, String why) { }
+
+    /** Claude could not be asked, or answered nonsense; the senders wait for the next pass. */
+    public static class AdvisorException extends IOException {
+        AdvisorException(String message) {
+            super(message);
+        }
+    }
+
+    /** Example senders shown per label. */
+    static final int EXAMPLES = 8;
+
+    private static final String SYSTEM = "You file email senders into a person's Gmail labels. Answer with JSON only.";
+
+    private final ObjectMapper json = new ObjectMapper();
+    private final String container;
+    private final String binary;
+    private final String model;
+    private final Duration timeout;
+
+    public LabelAdvisor(@Value("${sorter.claude.container}") String container,
+                        @Value("${sorter.claude.binary}") String binary,
+                        @Value("${sorter.claude.model}") String model,
+                        @Value("${sorter.claude.timeout}") Duration timeout) {
+        this.container = container;
+        this.binary = binary;
+        this.model = model;
+        this.timeout = timeout;
+    }
+
+    /** Claude's answer per case key. Senders it skipped are missing from the map. */
+    public Map<String, Advice> advise(Model labels, List<Case> cases) throws IOException, InterruptedException {
+        return parse(run(prompt(labels, cases)));
+    }
+
+    static String prompt(Model labels, List<Case> cases) {
+        StringBuilder p = new StringBuilder("""
+                Sort these email senders into my Gmail labels. None of them has a label yet. Your answer \
+                becomes a Gmail filter that labels all of that sender's mail, now and later.
+
+                My labels, each with some of the senders already filed there:
+                """);
+        Map<String, String> byName = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+        labels.allLabels.forEach((id, name) -> byName.put(name, id));
+        byName.forEach((name, id) -> {
+            List<String> examples = labels.labelSites.getOrDefault(id, Set.of()).stream()
+                    .filter(s -> !s.contains("@")).sorted().limit(EXAMPLES).toList();
+            p.append("- ").append(name).append(examples.isEmpty() ? "" : ": " + String.join(", ", examples)).append('\n');
+        });
+        p.append("""
+
+                How to choose:
+                1. Go by what you know about the company: what it is and what its mail is about. Shop \
+                (shop.app) is Shopify's order-tracking app, so its mail is about orders. The subjects \
+                given are only a sample of its mail.
+                2. Prefer an existing label whenever one fits that kind of mail. A topic label, one that \
+                holds many different senders (Orders, a travel or housing label), takes any sender of \
+                that kind.
+                3. A label that holds one company's mail (Banking/Southbank) is only for that company. \
+                Another company of the same kind gets a new label beside it, named after itself: \
+                Banking/Northbank.
+                4. Make a new label only when no existing label fits. Name it after the company, the \
+                way the company writes its name (Payco, Wayne), and nest it under the group it \
+                belongs to. Miscellaneous/<Name> only when no group fits at all.
+                5. A person writing from a personal mailbox never gets a label of their own: choose \
+                the existing label that fits what they write about, else Other.
+
+                Senders:
+                """);
+        for (Case c : cases) {
+            p.append("- key: ").append(c.key()).append('\n');
+            p.append("  from: ").append(c.sender().name() == null ? "" : c.sender().name() + " ")
+                    .append('<').append(c.sender().address()).append(">\n");
+            if (c.sender().shared()) {
+                p.append("  a personal mailbox\n");
+            }
+            p.append("  subjects:");
+            for (String s : c.subjects()) {
+                p.append("\n    ").append(s.length() > 140 ? s.substring(0, 140) : s);
+            }
+            p.append('\n');
+        }
+        p.append("""
+
+                Answer with JSON only, one entry per sender, like this:
+                {"answers": [{"key": "shop.app", "label": "Orders", "why": "Shopify's order-tracking app"},
+                             {"key": "northbank.example", "newLabel": "Banking/Northbank", "why": "a bank, and Banking/Southbank is one bank's label"}]}
+                "label" is an existing label's exact name; "newLabel" is a label to make. Give one of \
+                them, not both. Keep "why" under 12 words.
+                """);
+        return p.toString();
+    }
+
+    /** The answers in Claude's reply, which may come wrapped in prose or a code block. */
+    static Map<String, Advice> parse(String reply) throws AdvisorException {
+        int start = reply.indexOf('{');
+        int end = reply.lastIndexOf('}');
+        if (start < 0 || end < start) {
+            throw new AdvisorException("Claude's reply held no JSON: " + clip(reply));
+        }
+        JsonNode answers;
+        try {
+            answers = new ObjectMapper().readTree(reply.substring(start, end + 1)).path("answers");
+        } catch (IOException e) {
+            throw new AdvisorException("Claude's reply was not valid JSON: " + clip(reply));
+        }
+        Map<String, Advice> out = new LinkedHashMap<>();
+        for (JsonNode a : answers) {
+            String key = text(a, "key");
+            if (key != null) {
+                out.put(key.toLowerCase(java.util.Locale.ROOT), new Advice(text(a, "label"), text(a, "newLabel"), text(a, "why")));
+            }
+        }
+        return out;
+    }
+
+    /** The command that asks Claude: headless, no tools, nothing loaded from or saved to the user's setup. */
+    List<String> command() {
+        return List.of("docker", "exec", "-i", "-u", "coder", "-w", "/tmp",
+                "-e", "HOME=/home/coder",
+                "-e", "DISABLE_AUTOUPDATER=1",
+                "-e", "CLAUDE_CODE_DISABLE_CLAUDE_MDS=1",
+                "-e", "CLAUDE_CODE_DISABLE_AUTO_MEMORY=1",
+                container, binary, "-p", "--no-session-persistence", "--tools", "",
+                "--setting-sources", "", "--strict-mcp-config", "--model", model,
+                "--system-prompt", SYSTEM, "--output-format", "json");
+    }
+
+    /** Claude's reply text to the prompt. */
+    String run(String prompt) throws IOException, InterruptedException {
+        Process process = new ProcessBuilder(command()).redirectErrorStream(true).start();
+        CompletableFuture<byte[]> output = CompletableFuture.supplyAsync(() -> {
+            try {
+                return process.getInputStream().readAllBytes();
+            } catch (IOException e) {
+                return new byte[0];
+            }
+        });
+        try (OutputStream in = process.getOutputStream()) {
+            in.write(prompt.getBytes(StandardCharsets.UTF_8));
+        }
+        if (!process.waitFor(timeout.toSeconds(), TimeUnit.SECONDS)) {
+            process.destroyForcibly();
+            throw new AdvisorException("Claude did not answer within " + timeout.toSeconds() + " s");
+        }
+        String out = new String(output.join(), StandardCharsets.UTF_8);
+        if (process.exitValue() != 0) {
+            throw new AdvisorException("Claude could not be reached (exit " + process.exitValue() + "): " + clip(out));
+        }
+        JsonNode envelope;
+        try {
+            envelope = json.readTree(out.substring(Math.max(0, out.indexOf('{'))));
+        } catch (IOException e) {
+            throw new AdvisorException("Unexpected output from Claude Code: " + clip(out));
+        }
+        if (envelope.path("is_error").asBoolean(false)) {
+            throw new AdvisorException("Claude answered with an error: " + clip(envelope.path("result").asText()));
+        }
+        return envelope.path("result").asText();
+    }
+
+    private static String text(JsonNode node, String field) {
+        JsonNode v = node.get(field);
+        return v == null || v.isNull() || v.asText().isBlank() ? null : v.asText().trim();
+    }
+
+    private static String clip(String s) {
+        s = s.strip();
+        return s.length() <= 300 ? s : s.substring(0, 300) + "…";
+    }
+}

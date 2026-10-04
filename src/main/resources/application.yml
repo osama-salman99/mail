@@ -49,6 +49,13 @@ sorter:
   # A ceiling on filters made per day. A bug or an odd day of mail should cost an evening of undo
   # at worst, not a thousand filters (Gmail's own limit).
   max-filters-per-day: ${SORTER_MAX_FILTERS_PER_DAY:25}
+  # New senders are asked about Claude Code signed in to a Claude subscription, inside the dev
+  # container on the same host (docker exec). No API key; when the container is down, new senders wait.
+  claude:
+    container: ${SORTER_CLAUDE_CONTAINER:}
+    binary: ${SORTER_CLAUDE_BINARY:claude}
+    model: ${SORTER_CLAUDE_MODEL:opus}
+    timeout: ${SORTER_CLAUDE_TIMEOUT:PT3M}
 
 logging:
   level:

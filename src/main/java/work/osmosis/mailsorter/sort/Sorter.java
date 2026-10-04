@@ -6,8 +6,10 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -47,6 +49,9 @@ public class Sorter {
      */
     static final String NEW_UNLABELLED = "has:nouserlabels -in:sent -in:chats -in:drafts";
 
+    /** How many of a new sender's latest subjects Claude is shown. */
+    static final int SUBJECTS_SHOWN = 10;
+
     /** The most older messages a new filter is applied to in one go. */
     static final int RETRO_LIMIT = 5000;
 
@@ -54,6 +59,7 @@ public class Sorter {
     private final GoogleAuth auth;
     private final Learner learner;
     private final BrandColour brandColour;
+    private final LabelAdvisor advisor;
     private final MadeFilterRepository made;
     private final SeenMessageRepository seen;
     private final Duration relearnEvery;
@@ -71,7 +77,8 @@ public class Sorter {
     private volatile String lastProblem;
     private volatile String activity;
 
-    public Sorter(GmailClient gmail, GoogleAuth auth, Learner learner, BrandColour brandColour, MadeFilterRepository made,
+    public Sorter(GmailClient gmail, GoogleAuth auth, Learner learner, BrandColour brandColour, LabelAdvisor advisor,
+                  MadeFilterRepository made,
                   SeenMessageRepository seen,
                   @Value("${sorter.relearn-every}") Duration relearnEvery,
                   @Value("${sorter.max-filters-per-day}") int maxFiltersPerDay) {
@@ -79,6 +86,7 @@ public class Sorter {
         this.auth = auth;
         this.learner = learner;
         this.brandColour = brandColour;
+        this.advisor = advisor;
         this.made = made;
         this.seen = seen;
         this.relearnEvery = relearnEvery;
@@ -126,6 +134,9 @@ public class Sorter {
         Set<String> blocked = made.findByUndoneAtIsNotNull().stream()
                 .map(MadeFilter::getCriteriaFrom).collect(Collectors.toSet());
         Classifier classifier = new Classifier(model, blocked);
+        // New senders, by filter key, with the message that brought each: Claude is asked about them
+        // all at once at the end of the pass.
+        Map<String, Asked> asking = new LinkedHashMap<>();
 
         for (String id : gmail.search(NEW_UNLABELLED, null, 200)) {
             // Mail left alone before (by the old rules, or the daily limit) is looked at again.
@@ -145,26 +156,89 @@ public class Sorter {
             record.setSeenAt(Instant.now());
 
             Decision decision = classifier.decide(sender, message.subject());
-            if (!decision.file()) {
-                record.setOutcome("LEFT");
-                record.setNote(clip(decision.reason(), 1000));
-                record.setGuessLabel(decision.labelId() == null ? null : model.labelName(decision.labelId()));
-                seen.save(record);
+            if (Classifier.ASK.equals(decision.method())) {
+                // One question per sender: its other messages are labelled by the filter its answer makes.
+                asking.putIfAbsent(decision.from(), new Asked(decision, sender, message, record));
                 continue;
             }
-            if (made.countByCreatedAtAfter(Instant.now().minus(Duration.ofDays(1))) >= maxFiltersPerDay) {
-                // Not recorded as seen: it is picked up again once the day's allowance frees up.
-                lastProblem = "Made " + maxFiltersPerDay + " filters in the last day, the daily limit. "
-                        + "The rest waits until tomorrow.";
+            if (!decision.file()) {
+                leave(record, decision.reason(), decision.labelId());
+                continue;
+            }
+            if (overDailyLimit()) {
                 return;
             }
-            MadeFilter filter = makeFilter(decision, message);
-            record.setOutcome("FILED");
-            record.setNote(clip(decision.reason(), 1000));
-            record.setGuessLabel(filter.getLabelName());
-            record.setMadeFilterId(filter.getId());
-            seen.save(record);
+            file(decision, message, record);
         }
+        if (!asking.isEmpty()) {
+            ask(classifier, asking);
+        }
+    }
+
+    private record Asked(Decision decision, Sender sender, Message message, SeenMessage record) { }
+
+    /**
+     * Asks Claude about the pass's new senders in one go and files each as it says. When Claude cannot
+     * be reached they are left for the next pass: a wrong label is worse than one a few minutes late.
+     */
+    private void ask(Classifier classifier, Map<String, Asked> asking) throws IOException, InterruptedException {
+        activity = "Asking Claude about " + asking.size() + (asking.size() == 1 ? " new sender" : " new senders");
+        List<LabelAdvisor.Case> cases = new ArrayList<>();
+        for (Asked a : asking.values()) {
+            List<String> subjects = gmail.messages(gmail.search("from:(" + a.decision().from() + ")", null, SUBJECTS_SHOWN))
+                    .stream().map(Message::subject).filter(s -> s != null && !s.isBlank()).distinct().toList();
+            cases.add(new LabelAdvisor.Case(a.decision().from(), a.sender(), subjects.isEmpty() ? List.of(a.message().subject()) : subjects));
+        }
+        Map<String, LabelAdvisor.Advice> answers;
+        try {
+            answers = advisor.advise(model, cases);
+        } catch (LabelAdvisor.AdvisorException e) {
+            log.warn("Could not ask Claude about {} new senders: {}", asking.size(), e.getMessage());
+            lastProblem = "Could not ask Claude, so " + asking.size() + " new senders wait for the next check. "
+                    + e.getMessage();
+            for (Asked a : asking.values()) {
+                leave(a.record(), "Waiting for Claude: " + e.getMessage(), null);
+            }
+            return;
+        }
+        for (Map.Entry<String, Asked> e : asking.entrySet()) {
+            Asked a = e.getValue();
+            Decision decision = classifier.fromAdvice(a.decision(), answers.get(e.getKey().toLowerCase(java.util.Locale.ROOT)));
+            if (!decision.file()) {
+                leave(a.record(), decision.reason(), decision.labelId());
+                continue;
+            }
+            if (overDailyLimit()) {
+                return;
+            }
+            file(decision, a.message(), a.record());
+        }
+    }
+
+    private boolean overDailyLimit() {
+        if (made.countByCreatedAtAfter(Instant.now().minus(Duration.ofDays(1))) < maxFiltersPerDay) {
+            return false;
+        }
+        // Not recorded as seen: it is picked up again once the day's allowance frees up.
+        lastProblem = "Made " + maxFiltersPerDay + " filters in the last day, the daily limit. "
+                + "The rest waits until tomorrow.";
+        return true;
+    }
+
+    private void file(Decision decision, Message message, SeenMessage record) throws IOException, InterruptedException {
+        MadeFilter filter = makeFilter(decision, message);
+        record.setOutcome("FILED");
+        record.setNote(clip(decision.reason(), 1000));
+        record.setGuessLabel(filter.getLabelName());
+        record.setMadeFilterId(filter.getId());
+        seen.save(record);
+    }
+
+    private void leave(SeenMessage record, String why, String guessLabelId) {
+        record.setOutcome("LEFT");
+        record.setNote(clip(why, 1000));
+        record.setGuessLabel(guessLabelId == null ? null : model.labelName(guessLabelId));
+        seen.save(record);
     }
 
     private MadeFilter makeFilter(Decision decision, Message trigger) throws IOException, InterruptedException {

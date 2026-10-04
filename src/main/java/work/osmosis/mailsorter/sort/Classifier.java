@@ -1,7 +1,5 @@
 package work.osmosis.mailsorter.sort;
 
-import java.util.Comparator;
-import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -11,7 +9,7 @@ import work.osmosis.mailsorter.sort.Model.Template;
 /**
  * Decides which label a new message belongs under, and what filter to write for it.
  *
- * <p>Nothing is left without a label. Three ways of deciding, tried in order:
+ * <p>Nothing is left without a label. Two ways of deciding:
  *
  * <ol>
  *   <li><b>By sender.</b> If the same address, the same site, or a sister site of the same brand is
@@ -19,14 +17,9 @@ import work.osmosis.mailsorter.sort.Model.Template;
  *       there. This is the amazon.nl → amazon.de case, and it is by far the most reliable signal.
  *       The most specific level that has any evidence decides; if that level is split between
  *       labels, the most common one gets this one address only.</li>
- *   <li><b>By its words.</b> A naive Bayes reader over the sender's name, the subject and the site,
- *       trained on the same samples. It picks an existing label only when it is very sure, never for
- *       one company's label (Northbank reads like Southbank, but is not Southbank), and never for a personal mailbox (a friend at gmail.com is not an "Orders" sender just because they
- *       wrote "your package").</li>
- *   <li><b>A label of its own.</b> Otherwise the sender gets a new label named after it, nested the
- *       way the user nests: beside the closest label (Banking/Southbank is closest, so Banking/Northbank),
- *       or under Miscellaneous when nothing is close. A personal mailbox does not get a label per
- *       person: it goes to the closest label when that is at least an even bet, else to Other.</li>
+ *   <li><b>By asking Claude</b> ({@link LabelAdvisor}), for a sender nothing is known about. Claude
+ *       knows what the company is, which the words in past mail never could: Shop is a shopping app,
+ *       so Orders. Its answer is turned into a decision by {@link #fromAdvice}.</li>
  * </ol>
  *
  * <p>The filter covers the whole site (from:amazon.de) unless the sender is on a shared domain, or
@@ -40,18 +33,11 @@ public class Classifier {
     /** How much evidence each level needs before it decides anything. */
     static final Map<Level, Double> MIN_WEIGHT = Map.of(Level.ADDRESS, 1.0, Level.SITE, 1.0, Level.BRAND, 2.0);
 
-    /** How sure the word reader must be. Naive Bayes is overconfident by nature, hence so high. */
-    static final double MIN_WORD_CONFIDENCE = 0.97;
-
-    /** How sure the reader must be of the closest label before a new label nests beside it. */
-    static final double MIN_NEIGHBOUR_CONFIDENCE = 0.5;
-
-    /** Where a new label goes when nothing is close, and where personal mail goes. */
-    static final String CATCH_ALL_PARENT = "Miscellaneous";
+    /** Where personal mail goes when Claude finds no label that fits it. */
     static final String PERSONAL_LABEL = "Other";
 
-    /** How many of the message's words the reader must have seen before, so it is not guessing blind. */
-    static final int MIN_KNOWN_WORDS = 3;
+    /** The method of a decision that waits for Claude. */
+    static final String ASK = "ASK";
 
     public enum Scope { SITE, ADDRESS }
 
@@ -127,145 +113,68 @@ public class Classifier {
                     reasonFor(level, key, sender, labelId, model.filterAt.get(level).get(key)), template, null);
         }
 
-        // 2. By the words, when very sure.
-        Map<String, Double> posterior = wordPosterior(sender, subject);
-        Map.Entry<String, Double> best = posterior == null ? null : posterior.entrySet().stream()
-                .max(Map.Entry.comparingByValue()).orElse(null);
-        // Mail that reads like Southbank's is still not Southbank's: a one-company label takes only its company.
-        if (best != null && !sender.shared() && best.getValue() >= MIN_WORD_CONFIDENCE
-                && !model.oneSender(best.getKey())) {
-            String from = sender.site();
-            if (blocked.contains(from)) {
-                return Decision.leave(best.getKey(), "You undid the filter for " + from + " before.");
-            }
-            return new Decision(true, best.getKey(), from, Scope.SITE, "WORDS", best.getValue(),
-                    String.format("New sender; its name and subject read like %s (%.0f%% sure).",
-                            model.labelName(best.getKey()), best.getValue() * 100),
-                    model.labelTemplate.get(best.getKey()), null);
-        }
-        Map.Entry<String, Double> near = best != null && best.getValue() >= MIN_NEIGHBOUR_CONFIDENCE ? best : null;
-
-        // 3. Nothing fits well enough.
-        if (sender.shared()) {
-            return personal(sender, near);
-        }
-        // No one label is close, but a group of them may be: Northbank reads a little like Southbank, a
-        // little like Eastbank and a little like Payco, which together is Banking.
-        Map.Entry<String, Double> group = near == null && posterior != null ? closestGroup(posterior) : null;
-        return ownLabel(sender, near, group);
-    }
-
-    /** A person on gmail.com and the like: the closest label for that one address, else Other. */
-    private Decision personal(Sender sender, Map.Entry<String, Double> near) {
-        String from = sender.address();
-        String labelId = near != null ? near.getKey() : model.labelIdNamed(PERSONAL_LABEL);
+        // 2. Nothing is known about this sender: Claude is asked, together with the pass's other new senders.
+        Scope scope = sender.shared() ? Scope.ADDRESS : Scope.SITE;
+        String from = scope == Scope.SITE ? sender.site() : sender.address();
         if (blocked.contains(from)) {
-            return Decision.leave(labelId, "You undid the filter for " + from + " before.");
+            return Decision.leave(null, "You undid the filter for " + from + " before.");
         }
-        if (near != null) {
-            return new Decision(true, labelId, from, Scope.ADDRESS, "WORDS", near.getValue(),
-                    String.format("A personal mailbox not filed before; closest is %s (%.0f%% sure), "
-                            + "so this address goes there.", model.labelName(labelId), near.getValue() * 100),
-                    model.labelTemplate.get(labelId), null);
-        }
-        String reason = "A personal mailbox not filed before, and no label is close, so it goes under "
-                + PERSONAL_LABEL + ".";
-        return labelId != null
-                ? new Decision(true, labelId, from, Scope.ADDRESS, "OTHER", 0, reason, model.labelTemplate.get(labelId), null)
-                : new Decision(true, null, from, Scope.ADDRESS, "OTHER", 0, reason, null, PERSONAL_LABEL);
+        return new Decision(false, null, from, scope, ASK, 0, "A new sender; Claude is asked where it belongs.", null, null);
     }
 
     /**
-     * A site nothing fits: a label named after it, beside the closest label or under Miscellaneous.
-     * A label with that name already somewhere (made by hand, with no filter yet) is used instead.
+     * Claude's answer as a decision: its existing label, or a new label to make. A personal mailbox
+     * never gets a label of its own, and a new label whose name you already use somewhere (made by
+     * hand) is that label.
      */
-    private Decision ownLabel(Sender sender, Map.Entry<String, Double> near, Map.Entry<String, Double> group) {
-        String from = sender.site();
-        String name = displayName(sender);
-        String nearName = near == null ? null : model.labelName(near.getKey());
-        String parent;
-        if (group != null) {
-            parent = group.getKey();
-        } else if (nearName != null && model.hasChildren(nearName)) {
-            parent = nearName;
-        } else if (nearName != null && nearName.lastIndexOf('/') > 0) {
-            parent = nearName.substring(0, nearName.lastIndexOf('/'));
-        } else {
-            // Nothing close, or the closest is a top-level label of its own (Anthropic): no group
-            // to join, so the catch-all one.
-            String catchAll = model.labelIdNamed(CATCH_ALL_PARENT);
-            parent = catchAll == null ? null : model.allLabels.get(catchAll);
+    public Decision fromAdvice(Decision asked, LabelAdvisor.Advice advice) {
+        String from = asked.from();
+        if (advice == null) {
+            return Decision.leave(null, "Claude gave no answer for this sender; asked again next time.");
         }
-        String full = parent == null ? name : parent + "/" + name;
-        String existing = model.labelIdNamed(full);
-        if (existing == null) {
-            existing = model.allLabels.entrySet().stream()
-                    .filter(e -> e.getValue().substring(e.getValue().lastIndexOf('/') + 1).equalsIgnoreCase(name))
+        String name = advice.label() != null ? advice.label() : advice.newLabel();
+        if (name == null) {
+            return Decision.leave(null, "Claude named no label for this sender; asked again next time.");
+        }
+        name = name.replaceAll("\\s*/\\s*", "/").replaceAll("^/+|/+$", "").trim();
+        String why = "Claude: " + (advice.why() == null ? "fits " + name : advice.why().replaceAll("[.\\s]+$", "")) + ".";
+        String labelId = model.labelIdNamed(name);
+        if (labelId == null && asked.scope() == Scope.ADDRESS) {
+            // A person, not a company: no label per person.
+            name = PERSONAL_LABEL;
+            labelId = model.labelIdNamed(name);
+        }
+        if (labelId == null) {
+            String leaf = name.substring(name.lastIndexOf('/') + 1);
+            labelId = model.allLabels.entrySet().stream()
+                    .filter(e -> e.getValue().substring(e.getValue().lastIndexOf('/') + 1).equalsIgnoreCase(leaf))
                     .map(Map.Entry::getKey).findFirst().orElse(null);
         }
-        if (blocked.contains(from)) {
-            return Decision.leave(existing, "You undid the filter for " + from + " before.");
+        if (labelId != null) {
+            return new Decision(true, labelId, from, asked.scope(), "CLAUDE", 1, why + " Goes under "
+                    + model.allLabels.get(labelId) + ".", model.labelTemplate.get(labelId), null);
         }
-        String why = group != null
-                ? String.format("No one label is close, but it reads like your %s labels (%.0f%% together)",
-                        group.getKey(), group.getValue() * 100)
-                : nearName == null
-                ? "Nothing like it has been filed before"
-                : String.format("Closest is %s, but only %.0f%% sure", nearName, near.getValue() * 100);
-        if (existing != null) {
-            String label = model.allLabels.get(existing);
-            return new Decision(true, existing, from, Scope.SITE, "NAME", 0,
-                    why + "; you already have a label " + label + ", so it goes there.",
-                    model.labelTemplate.get(existing), null);
-        }
-        // Copy the closest label's actions (skip the inbox, say) when the new label sits beside it,
-        // without its own label: the new one is added in its place.
-        Template template = null;
-        if (near != null && parent != null && !parent.equals(nearName)) {
-            Template t = model.labelTemplate.get(near.getKey());
-            if (t != null) {
-                template = new Template(t.addLabelIds().stream().filter(id -> !id.equals(near.getKey())).toList(),
-                        t.removeLabelIds(), null, null);
-            }
-        }
-        return new Decision(true, null, from, Scope.SITE, "NEW_LABEL", near == null ? 0 : near.getValue(),
-                why + ", so it gets a label of its own: " + full + ".", template, full);
+        return new Decision(true, null, from, asked.scope(), asked.scope() == Scope.SITE ? "NEW_LABEL" : "OTHER", 1,
+                why + " Gets a new label: " + name + ".", siblingTemplate(name), name);
     }
 
     /**
-     * The group of labels (Banking, for Banking/Southbank, Banking/Eastbank…) that together hold at least
-     * {@link #MIN_NEIGHBOUR_CONFIDENCE} of the word reader's belief, or null. The catch-all group
-     * does not count: landing there is what happens anyway when nothing is close.
+     * The actions a new label's siblings usually have (Banking/* skip the inbox, say), without their
+     * own label: a new Banking/Northbank is handled like Banking/Southbank.
      */
-    Map.Entry<String, Double> closestGroup(Map<String, Double> posterior) {
-        Map<String, Double> groups = new HashMap<>();
-        for (Map.Entry<String, Double> e : posterior.entrySet()) {
-            String name = model.labelName(e.getKey());
-            if (name == null) {
-                continue;
-            }
-            int slash = name.lastIndexOf('/');
-            String group = slash > 0 ? name.substring(0, slash) : model.hasChildren(name) ? name : null;
-            if (group != null && !group.equalsIgnoreCase(CATCH_ALL_PARENT)) {
-                groups.merge(group, e.getValue(), Double::sum);
-            }
+    private Template siblingTemplate(String name) {
+        int slash = name.lastIndexOf('/');
+        if (slash < 0) {
+            return null;
         }
-        return groups.entrySet().stream().max(Map.Entry.comparingByValue())
-                .filter(e -> e.getValue() >= MIN_NEIGHBOUR_CONFIDENCE).orElse(null);
-    }
-
-    /** How the sender writes its own name when the display name has it (Payco, not Payco). */
-    static String displayName(Sender sender) {
-        String brand = sender.brand();
-        if (sender.name() != null) {
-            for (String word : sender.name().split("[^\\p{L}\\p{N}-]+")) {
-                if (word.equalsIgnoreCase(brand) && !word.equals(word.toLowerCase(Locale.ROOT))
-                        && !word.equals(word.toUpperCase(Locale.ROOT))) {
-                    return word;
-                }
-            }
-        }
-        return brand.isEmpty() ? sender.domain() : Character.toUpperCase(brand.charAt(0)) + brand.substring(1);
+        String prefix = name.substring(0, slash + 1).toLowerCase(Locale.ROOT);
+        return model.allLabels.entrySet().stream()
+                .filter(e -> e.getValue().toLowerCase(Locale.ROOT).startsWith(prefix))
+                .map(e -> Map.entry(e.getKey(), model.labelTemplate.get(e.getKey())))
+                .filter(e -> e.getValue() != null).findFirst()
+                .map(e -> new Template(e.getValue().addLabelIds().stream().filter(id -> !id.equals(e.getKey())).toList(),
+                        e.getValue().removeLabelIds(), null, null))
+                .orElse(null);
     }
 
     /**
@@ -286,41 +195,6 @@ public class Classifier {
             }
         }
         return Scope.SITE;
-    }
-
-    /** Naive Bayes over the message's words, or null when too few of them have been seen before. */
-    Map<String, Double> wordPosterior(Sender sender, String subject) {
-        Set<String> tokens = Model.tokens(sender, subject);
-        long known = tokens.stream().filter(model.vocabulary::contains).count();
-        if (known < MIN_KNOWN_WORDS || model.docCounts.isEmpty()) {
-            return null;
-        }
-        int docs = model.docCounts.values().stream().mapToInt(Integer::intValue).sum();
-        int vocab = model.vocabulary.size();
-        Map<String, Double> logs = new HashMap<>();
-        for (Map.Entry<String, Integer> cls : model.docCounts.entrySet()) {
-            String c = cls.getKey();
-            if (Model.NONE.equals(c)) {
-                continue;
-            }
-            Map<String, Integer> counts = model.tokenCounts.getOrDefault(c, Map.of());
-            double denominator = model.tokenTotals.getOrDefault(c, 0) + vocab;
-            double log = Math.log((double) cls.getValue() / docs);
-            for (String token : tokens) {
-                if (model.vocabulary.contains(token)) {
-                    log += Math.log((counts.getOrDefault(token, 0) + 1) / denominator);
-                }
-            }
-            logs.put(c, log);
-        }
-        if (logs.isEmpty()) {
-            return null;
-        }
-        double max = logs.values().stream().max(Comparator.naturalOrder()).orElseThrow();
-        double sum = logs.values().stream().mapToDouble(l -> Math.exp(l - max)).sum();
-        Map<String, Double> posterior = new HashMap<>();
-        logs.forEach((c, l) -> posterior.put(c, Math.exp(l - max) / sum));
-        return posterior;
     }
 
     private static String keyAt(Sender sender, Level level) {
