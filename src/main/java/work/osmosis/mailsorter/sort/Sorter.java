@@ -20,6 +20,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import work.osmosis.mailsorter.domain.KnownLabel;
+import work.osmosis.mailsorter.domain.KnownLabelRepository;
 import work.osmosis.mailsorter.domain.MadeFilter;
 import work.osmosis.mailsorter.domain.MadeFilterRepository;
 import work.osmosis.mailsorter.domain.SeenMessage;
@@ -62,6 +64,7 @@ public class Sorter {
     private final LabelAdvisor advisor;
     private final MadeFilterRepository made;
     private final SeenMessageRepository seen;
+    private final KnownLabelRepository knownLabels;
     private final Duration relearnEvery;
     private final int maxFiltersPerDay;
 
@@ -76,14 +79,22 @@ public class Sorter {
     private volatile Instant lastCheck;
     private volatile String lastProblem;
     private volatile String activity;
-    /** Each label's colour in Gmail, by id, as of the last check: the page shows labels in them. */
-    private volatile Map<String, GmailClient.Label> labels = Map.of();
+    /** How often labels' names and colours are read from Gmail: they hardly ever change. */
+    static final Duration LABELS_EVERY = Duration.ofDays(1);
+
+    /**
+     * Each label's name and colours in Gmail, by id, for the page; null until read from the database.
+     * Kept there too, so a restart does not leave every label grey until Gmail is asked again.
+     */
+    private volatile Map<String, GmailClient.Label> labels;
+    private volatile Instant labelsReadAt = Instant.EPOCH;
     /** Set when a filter is undone to be decided again: the model still believes in it until relearned. */
     private volatile boolean relearnNext;
 
     public Sorter(GmailClient gmail, GoogleAuth auth, Learner learner, BrandColour brandColour, LabelAdvisor advisor,
                   MadeFilterRepository made,
                   SeenMessageRepository seen,
+                  KnownLabelRepository knownLabels,
                   @Value("${sorter.relearn-every}") Duration relearnEvery,
                   @Value("${sorter.max-filters-per-day}") int maxFiltersPerDay) {
         this.gmail = gmail;
@@ -93,6 +104,7 @@ public class Sorter {
         this.advisor = advisor;
         this.made = made;
         this.seen = seen;
+        this.knownLabels = knownLabels;
         this.relearnEvery = relearnEvery;
         this.maxFiltersPerDay = maxFiltersPerDay;
     }
@@ -136,7 +148,7 @@ public class Sorter {
     }
 
     private void pass() throws IOException, InterruptedException {
-        labels = gmail.labels().stream().collect(Collectors.toMap(GmailClient.Label::id, l -> l, (a, b) -> a));
+        freshenLabels();
         Classifier classifier = new Classifier(model, heldBack(made.findByUndoneAtIsNotNull()));
         // New senders, by filter key, with the message that brought each: Claude is asked about them
         // all at once at the end of the pass.
@@ -264,6 +276,7 @@ public class Sorter {
                 labelId = gmail.createLabel(decision.newLabel(), colour == null ? null : colour.background(),
                         colour == null ? null : colour.text());
                 createdLabelId = labelId;
+                labelsReadAt = Instant.EPOCH; // the page should show the new label as Gmail has it
                 log.info("Created label {} in {}", decision.newLabel(), colour == null ? "no colour" : colour.background());
             }
         }
@@ -379,9 +392,43 @@ public class Sorter {
         }
     }
 
-    /** The label with this id as of the last check, or null. */
+    /** The label with this id as last read, or null. */
     public GmailClient.Label label(String id) {
-        return id == null ? null : labels.get(id);
+        if (id == null) {
+            return null;
+        }
+        freshenLabels();
+        return labels.get(id);
+    }
+
+    /** Reads the labels from the database once, and from Gmail when what is known is a day old. */
+    private synchronized void freshenLabels() {
+        if (labels == null) {
+            List<KnownLabel> known = knownLabels.findAll();
+            labels = known.stream().collect(Collectors.toMap(KnownLabel::getLabelId,
+                    k -> new GmailClient.Label(k.getLabelId(), k.getName(), "user", k.getBackground(), k.getTextColour()),
+                    (a, b) -> a));
+            labelsReadAt = known.stream().map(KnownLabel::getReadAt).filter(t -> t != null)
+                    .min(Instant::compareTo).orElse(Instant.EPOCH);
+        }
+        Instant now = Instant.now();
+        if (labelsReadAt.isAfter(now.minus(LABELS_EVERY)) || !auth.isConnected()) {
+            return;
+        }
+        try {
+            List<GmailClient.Label> read = gmail.labels().stream().filter(GmailClient.Label::isUser).toList();
+            labels = read.stream().collect(Collectors.toMap(GmailClient.Label::id, l -> l, (a, b) -> a));
+            knownLabels.deleteAllInBatch();
+            knownLabels.saveAll(read.stream()
+                    .map(l -> new KnownLabel(l.id(), l.name(), l.background(), l.text(), now)).toList());
+            labelsReadAt = now;
+        } catch (IOException e) {
+            // Keep what is known, and try again in an hour rather than on every page load.
+            log.warn("Could not read the labels' colours: {}", e.getMessage());
+            labelsReadAt = now.minus(LABELS_EVERY).plus(Duration.ofHours(1));
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     public Model model() {
