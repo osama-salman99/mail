@@ -76,6 +76,8 @@ public class Sorter {
     private volatile Instant lastCheck;
     private volatile String lastProblem;
     private volatile String activity;
+    /** Set when a filter is undone to be decided again: the model still believes in it until relearned. */
+    private volatile boolean relearnNext;
 
     public Sorter(GmailClient gmail, GoogleAuth auth, Learner learner, BrandColour brandColour, LabelAdvisor advisor,
                   MadeFilterRepository made,
@@ -108,9 +110,10 @@ public class Sorter {
             return;
         }
         try {
-            if (relearn || model == null || model.builtAt().isBefore(Instant.now().minus(relearnEvery))) {
+            if (relearn || relearnNext || model == null || model.builtAt().isBefore(Instant.now().minus(relearnEvery))) {
                 activity = "Learning your labels";
                 auth.rememberAccount(gmail.accountEmail());
+                relearnNext = false;
                 model = learner.learn(step -> activity = step);
             }
             activity = "Checking new mail";
@@ -131,9 +134,7 @@ public class Sorter {
     }
 
     private void pass() throws IOException, InterruptedException {
-        Set<String> blocked = made.findByUndoneAtIsNotNull().stream()
-                .map(MadeFilter::getCriteriaFrom).collect(Collectors.toSet());
-        Classifier classifier = new Classifier(model, blocked);
+        Classifier classifier = new Classifier(model, heldBack(made.findByUndoneAtIsNotNull()));
         // New senders, by filter key, with the message that brought each: Claude is asked about them
         // all at once at the end of the pass.
         Map<String, Asked> asking = new LinkedHashMap<>();
@@ -173,6 +174,12 @@ public class Sorter {
         if (!asking.isEmpty()) {
             ask(classifier, asking);
         }
+    }
+
+    /** The senders of undone filters, never to be filed again — except those undone to decide again. */
+    static Set<String> heldBack(List<MadeFilter> undone) {
+        return undone.stream().filter(f -> !f.isDecideAgain()).map(MadeFilter::getCriteriaFrom)
+                .collect(Collectors.toSet());
     }
 
     private record Asked(Decision decision, Sender sender, Message message, SeenMessage record) { }
@@ -332,6 +339,15 @@ public class Sorter {
      * puts back into the inbox, and back to unread, what it archived or marked read.
      */
     public MadeFilter undo(long id) throws IOException, InterruptedException {
+        return undo(id, false);
+    }
+
+    /**
+     * Undoes the filter as above but, with {@code again}, does not hold its sender back: the sender's
+     * mail is unlabelled once more, its record of having been filed is dropped, and the next check
+     * relearns the labels and asks about it anew.
+     */
+    public MadeFilter undo(long id, boolean again) throws IOException, InterruptedException {
         lock.lockInterruptibly();
         try {
             MadeFilter filter = made.findById(id).orElseThrow();
@@ -346,8 +362,14 @@ public class Sorter {
                 gmail.deleteLabel(filter.getCreatedLabelId());
             }
             filter.setUndoneAt(Instant.now());
+            filter.setDecideAgain(again);
             made.save(filter);
-            log.info("Undid filter from:{} -> {}", filter.getCriteriaFrom(), filter.getLabelName());
+            if (again) {
+                seen.deleteAll(seen.findByMadeFilterId(filter.getId()));
+                relearnNext = true;
+            }
+            log.info("Undid filter from:{} -> {}{}", filter.getCriteriaFrom(), filter.getLabelName(),
+                    again ? ", to decide again" : "");
             return filter;
         } finally {
             lock.unlock();

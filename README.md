@@ -50,6 +50,8 @@ Applying a filter to older mail only changes labels; it never forwards old mail.
 - **Undo** on the page deletes the filter, takes the label off only the messages it labelled, and
   puts back in the inbox / back to unread only what it archived or marked read. An undone filter is
   never made again.
+- **Decide again** undoes the same way but does not hold the sender back: the next check relearns
+  the labels and asks Claude about the sender afresh, so its mail is filed anew.
 
 ## Setup
 

@@ -8,4 +8,5 @@ import org.springframework.stereotype.Repository;
 public interface SeenMessageRepository extends JpaRepository<SeenMessage, String> {
 
     List<SeenMessage> findTop100ByOutcomeOrderBySeenAtDesc(String outcome);
+    List<SeenMessage> findByMadeFilterId(Long madeFilterId);
 }

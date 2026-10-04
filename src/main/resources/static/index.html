@@ -129,13 +129,19 @@
       card.append(el('p', 'meta', meta.join(' · ')));
       var foot = el('div', 'cardfoot');
       if (f.undoneAt) {
-        foot.append(el('span', 'meta', 'Undone ' + ago(f.undoneAt) + '. It will not be made again.'));
+        foot.append(el('span', 'meta', 'Undone ' + ago(f.undoneAt) + (f.decideAgain
+          ? '. Its sender is decided again at the next check.' : '. It will not be made again.')));
       } else {
         foot.append(button('Undo', '', function (b) {
           if (!confirm('Delete this filter and take “' + f.label + '” off the ' + f.changed + ' emails it labelled?')) { return; }
           b.disabled = true;
           b.textContent = 'Undoing…';
           post('/api/filters/' + f.id + '/undo').then(load, function () { b.textContent = 'Undo failed'; });
+        }), button('Decide again', '', function (b) {
+          if (!confirm('Delete this filter, take “' + f.label + '” off the ' + f.changed + ' emails it labelled, and file them afresh at the next check?')) { return; }
+          b.disabled = true;
+          b.textContent = 'Undoing…';
+          post('/api/filters/' + f.id + '/decide-again').then(load, function () { b.textContent = 'Failed'; });
         }));
       }
       card.append(foot);

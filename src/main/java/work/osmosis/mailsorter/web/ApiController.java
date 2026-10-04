@@ -16,7 +16,7 @@ import work.osmosis.mailsorter.gmail.GoogleAuth;
 import work.osmosis.mailsorter.sort.Model;
 import work.osmosis.mailsorter.sort.Sorter;
 
-/** What the page reads, and the three things it can ask for: undo, check now, disconnect. */
+/** What the page reads, and what it can ask for: undo, decide again, check now, relearn, disconnect. */
 @RestController
 public class ApiController {
 
@@ -60,6 +60,14 @@ public class ApiController {
         return ResponseEntity.ok(filter(sorter.undo(id)));
     }
 
+    @PostMapping("/api/filters/{id}/decide-again")
+    public ResponseEntity<?> decideAgain(@PathVariable long id) throws Exception {
+        if (!made.existsById(id)) {
+            return ResponseEntity.notFound().build();
+        }
+        return ResponseEntity.ok(filter(sorter.undo(id, true)));
+    }
+
     @PostMapping("/api/check")
     public Map<String, Object> check() {
         sorter.runSoon(false);
@@ -99,6 +107,7 @@ public class ApiController {
         out.put("archives", f.getRemoveLabelIds() != null && f.getRemoveLabelIds().contains("INBOX"));
         out.put("forwardTo", f.getForwardTo());
         out.put("undoneAt", f.getUndoneAt());
+        out.put("decideAgain", f.isDecideAgain());
         out.put("newLabel", f.getCreatedLabelId() != null);
         return out;
     }

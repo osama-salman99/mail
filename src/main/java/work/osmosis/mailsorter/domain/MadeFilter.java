@@ -78,6 +78,10 @@ public class MadeFilter {
 
     private Instant undoneAt;
 
+    /** Undone to be decided again: its sender is not held back, and is asked about anew. */
+    @Column(columnDefinition = "boolean default false")
+    private Boolean decideAgain;
+
     /** The label this filter's sorter created for it, deleted again on undo; null for an existing label. */
     private String createdLabelId;
 
@@ -124,4 +128,6 @@ public class MadeFilter {
     public void setMarkedReadMessageIds(String v) { markedReadMessageIds = v; }
     public Instant getUndoneAt() { return undoneAt; }
     public void setUndoneAt(Instant v) { undoneAt = v; }
+    public boolean isDecideAgain() { return Boolean.TRUE.equals(decideAgain); }
+    public void setDecideAgain(boolean v) { decideAgain = v; }
 }
