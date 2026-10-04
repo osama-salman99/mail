@@ -126,11 +126,24 @@ public class GmailClient {
     }
 
     /** Creates a label shown in the label list and on messages; a slash in the name nests it. */
-    public String createLabel(String name) throws IOException, InterruptedException {
+    /** @param background and {@code text}: a label colour from Gmail's palette, or null for none */
+    public String createLabel(String name, String background, String text) throws IOException, InterruptedException {
         ObjectNode body = json.createObjectNode();
         body.put("name", name);
         body.put("labelListVisibility", "labelShow");
         body.put("messageListVisibility", "show");
+        if (background != null) {
+            body.putObject("color").put("backgroundColor", background).put("textColor", text);
+            try {
+                return call("POST", "labels", body).path("id").asText();
+            } catch (GmailException e) {
+                if (e.status != 400) {
+                    throw e;
+                }
+                // A colour Gmail will not take: the label matters more than its colour.
+                body.remove("color");
+            }
+        }
         return call("POST", "labels", body).path("id").asText();
     }
 

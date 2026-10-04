@@ -50,6 +50,7 @@ public class Sorter {
     private final GmailClient gmail;
     private final GoogleAuth auth;
     private final Learner learner;
+    private final BrandColour brandColour;
     private final MadeFilterRepository made;
     private final SeenMessageRepository seen;
     private final Duration relearnEvery;
@@ -67,13 +68,14 @@ public class Sorter {
     private volatile String lastProblem;
     private volatile String activity;
 
-    public Sorter(GmailClient gmail, GoogleAuth auth, Learner learner, MadeFilterRepository made,
+    public Sorter(GmailClient gmail, GoogleAuth auth, Learner learner, BrandColour brandColour, MadeFilterRepository made,
                   SeenMessageRepository seen,
                   @Value("${sorter.relearn-every}") Duration relearnEvery,
                   @Value("${sorter.max-filters-per-day}") int maxFiltersPerDay) {
         this.gmail = gmail;
         this.auth = auth;
         this.learner = learner;
+        this.brandColour = brandColour;
         this.made = made;
         this.seen = seen;
         this.relearnEvery = relearnEvery;
@@ -170,9 +172,12 @@ public class Sorter {
         if (labelId == null) {
             labelId = existingLabel(decision.newLabel());
             if (labelId == null) {
-                labelId = gmail.createLabel(decision.newLabel());
+                // A label named after a company wears its colour; the shared Other label has none.
+                BrandColour.Colour colour = "NEW_LABEL".equals(decision.method()) ? brandColour.of(decision.from()) : null;
+                labelId = gmail.createLabel(decision.newLabel(), colour == null ? null : colour.background(),
+                        colour == null ? null : colour.text());
                 createdLabelId = labelId;
-                log.info("Created label {}", decision.newLabel());
+                log.info("Created label {} in {}", decision.newLabel(), colour == null ? "no colour" : colour.background());
             }
         }
         Set<String> add = new LinkedHashSet<>();
