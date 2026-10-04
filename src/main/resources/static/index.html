@@ -40,6 +40,7 @@
 
   var csrf = null;
   var showUndone = false;
+  var moreOpen = false;
   var lastFilters = [];
 
   document.getElementById('toggle-undone').addEventListener('click', function () {
@@ -107,8 +108,14 @@
         parts.push('learned ' + s.labels + ' labels from ' + s.samples + ' emails');
       }
       status.textContent = parts.join(' · ');
-      actions.append(
-        button('Check now', 'primary', function (b) { b.disabled = true; post('/api/check').then(load); }),
+      // The rarely needed actions sit folded away under "More"; the page redraws every 15 s, so
+      // whether it is open is kept across redraws.
+      var more = el('details', 'more');
+      more.open = moreOpen;
+      more.addEventListener('toggle', function () { moreOpen = more.open; });
+      var menu = el('div', 'moremenu');
+      more.append(el('summary', '', 'More'), menu);
+      menu.append(
         button('Relearn labels', '', function (b) {
           if (!confirm('Read all your labels and filters again? It takes about 20 seconds; nothing in Gmail changes.')) { return; }
           b.disabled = true; post('/api/relearn').then(load);
@@ -117,6 +124,9 @@
           if (!confirm('Stop sorting and forget the Gmail sign-in?')) { return; }
           b.disabled = true; post('/api/disconnect').then(load);
         }));
+      actions.append(
+        button('Check now', 'primary', function (b) { b.disabled = true; post('/api/check').then(load); }),
+        more);
     }
     var problem = document.getElementById('problem');
     var fromUrl = new URLSearchParams(location.search).get('problem');

@@ -63,7 +63,21 @@ h2 { font-size: 15px; margin: 32px 0 10px; text-transform: uppercase; letter-spa
 
 .status { color: var(--ink-2); font-size: 15px; }
 
-.actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.actions { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; margin-top: 14px; }
+
+.more summary {
+    list-style: none;
+    cursor: pointer;
+    padding: 8px 10px;
+    font-size: 15px;
+    color: var(--ink-2);
+    border-radius: 8px;
+}
+.more summary::-webkit-details-marker { display: none; }
+.more summary::after { content: " ▾"; }
+.more[open] summary::after { content: " ▴"; }
+.more summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.moremenu { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
 
 .btn {
     font: inherit;
