@@ -47,12 +47,15 @@ public class GmailClient {
      * second keeps even a pass reading thousands of messages under that with room to spare.
      */
     @SuppressWarnings("UnstableApiUsage")
-    private final RateLimiter limiter = RateLimiter.create(40);
+    /**
+     * Gmail allows one account 15,000 "units" a minute, and reading one message costs 5: 50 a second
+     * at most. Going at 40 hit the limit on the first relearn, so stay well under it.
+     */
+    private final RateLimiter limiter = RateLimiter.create(20);
 
     /**
      * Fetches message headers side by side. One at a time, each call waits ~150 ms on Google, so a
-     * relearn of a few thousand messages took the better part of an hour; in parallel the rate
-     * limiter is what sets the pace.
+     * relearn of a few thousand messages crawled; in parallel the rate limiter sets the pace.
      */
     private final ExecutorService fetchers = Executors.newFixedThreadPool(12, r -> {
         Thread t = new Thread(r, "gmail-fetch");
@@ -222,6 +225,18 @@ public class GmailClient {
         }
     }
 
+    /**
+     * Gmail says "slow down" in several ways: 429, or 403 with rateLimitExceeded, userRateLimitExceeded
+     * or "Quota exceeded for quota metric ... per minute per user" (seen on the first relearn).
+     */
+    static boolean isRateLimited(int status, String body) {
+        if (status == 429) {
+            return true;
+        }
+        return status == 403 && body != null
+                && (body.contains("ateLimitExceeded") || body.contains("Quota exceeded") || body.contains("RATE_LIMIT_EXCEEDED"));
+    }
+
     private JsonNode call(String method, String path, JsonNode body) throws IOException, InterruptedException {
         boolean refreshed = false;
         long backoffMs = 2000;
@@ -246,9 +261,12 @@ public class GmailClient {
                 refreshed = true;
                 continue;
             }
-            boolean rateLimited = status == 429
-                    || (status == 403 && response.body().contains("ateLimitExceeded"));
-            if ((rateLimited || status >= 500) && attempt < 4) {
+            if (isRateLimited(status, response.body()) && attempt < 6) {
+                // Gmail's limit is per minute, so wait a good part of one: 15 s, 30 s, 60 s, ...
+                Thread.sleep(Math.min(120_000, 15_000L << Math.min(attempt, 3)));
+                continue;
+            }
+            if (status >= 500 && attempt < 4) {
                 Thread.sleep(backoffMs);
                 backoffMs *= 2;
                 continue;
