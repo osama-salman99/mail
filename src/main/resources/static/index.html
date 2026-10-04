@@ -109,7 +109,10 @@
       status.textContent = parts.join(' · ');
       actions.append(
         button('Check now', 'primary', function (b) { b.disabled = true; post('/api/check').then(load); }),
-        button('Relearn labels', '', function (b) { b.disabled = true; post('/api/relearn').then(load); }),
+        button('Relearn labels', '', function (b) {
+          if (!confirm('Read all your labels and filters again? It takes about 20 seconds; nothing in Gmail changes.')) { return; }
+          b.disabled = true; post('/api/relearn').then(load);
+        }),
         button('Disconnect', '', function (b) {
           if (!confirm('Stop sorting and forget the Gmail sign-in?')) { return; }
           b.disabled = true; post('/api/disconnect').then(load);
