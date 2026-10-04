@@ -1,0 +1,250 @@
+package work.osmosis.mailsorter.gmail;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.google.common.util.concurrent.RateLimiter;
+import java.io.IOException;
+import java.net.URI;
+import java.net.URLEncoder;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
+import org.springframework.stereotype.Component;
+
+/**
+ * The handful of Gmail API calls this service makes, over plain HTTPS.
+ *
+ * <p>Google's own Java client would pull in a large dependency tree for eight endpoints on a VPS
+ * where memory is the scarce thing, so this speaks the REST API directly.
+ */
+@Component
+public class GmailClient {
+
+    private static final String BASE = "https://gmail.googleapis.com/gmail/v1/users/me/";
+
+    /** Gmail lists at most this many per page, and batchModify takes at most 1000 ids. */
+    private static final int PAGE = 500;
+    private static final int MODIFY_BATCH = 1000;
+
+    private final GoogleAuth auth;
+    private final ObjectMapper json;
+    private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(15)).build();
+
+    /**
+     * Gmail allows 250 "quota units" per user per second; reading one message costs 5. Forty calls a
+     * second keeps even a pass reading thousands of messages under that with room to spare.
+     */
+    @SuppressWarnings("UnstableApiUsage")
+    private final RateLimiter limiter = RateLimiter.create(40);
+
+    public GmailClient(GoogleAuth auth, ObjectMapper json) {
+        this.auth = auth;
+        this.json = json;
+    }
+
+    public record Label(String id, String name, String type) {
+        public boolean isUser() {
+            return "user".equals(type);
+        }
+    }
+
+    /** A Gmail filter, reduced to the parts this service reads. */
+    public record Filter(String id, String from, String to, String subject, String query,
+                         List<String> addLabelIds, List<String> removeLabelIds, String forward) {
+    }
+
+    /** The headers of one message that the classifier reads. */
+    public record Message(String id, List<String> labelIds, String from, String subject, Instant date) {
+    }
+
+    public String accountEmail() throws IOException, InterruptedException {
+        return call("GET", "profile", null).path("emailAddress").asText();
+    }
+
+    public List<Label> labels() throws IOException, InterruptedException {
+        List<Label> labels = new ArrayList<>();
+        for (JsonNode node : call("GET", "labels", null).path("labels")) {
+            labels.add(new Label(node.path("id").asText(), node.path("name").asText(), node.path("type").asText()));
+        }
+        return labels;
+    }
+
+    public List<Filter> filters() throws IOException, InterruptedException {
+        List<Filter> filters = new ArrayList<>();
+        for (JsonNode node : call("GET", "settings/filters", null).path("filter")) {
+            JsonNode criteria = node.path("criteria");
+            JsonNode action = node.path("action");
+            filters.add(new Filter(node.path("id").asText(),
+                    text(criteria, "from"), text(criteria, "to"), text(criteria, "subject"),
+                    text(criteria, "query"),
+                    strings(action.path("addLabelIds")), strings(action.path("removeLabelIds")),
+                    text(action, "forward")));
+        }
+        return filters;
+    }
+
+    /** Creates a filter on the sender alone and returns its id. */
+    public String createFilter(String from, List<String> addLabelIds, List<String> removeLabelIds, String forward)
+            throws IOException, InterruptedException {
+        ObjectNode body = json.createObjectNode();
+        body.putObject("criteria").put("from", from);
+        ObjectNode action = body.putObject("action");
+        addLabelIds.forEach(action.putArray("addLabelIds")::add);
+        if (!removeLabelIds.isEmpty()) {
+            removeLabelIds.forEach(action.putArray("removeLabelIds")::add);
+        }
+        if (forward != null && !forward.isBlank()) {
+            action.put("forward", forward);
+        }
+        return call("POST", "settings/filters", body).path("id").asText();
+    }
+
+    public void deleteFilter(String id) throws IOException, InterruptedException {
+        try {
+            call("DELETE", "settings/filters/" + enc(id), null);
+        } catch (GmailException e) {
+            // Already deleted by hand in Gmail: undo has nothing left to do for the filter itself.
+            if (e.status != 404) {
+                throw e;
+            }
+        }
+    }
+
+    /**
+     * Ids of the messages matching a Gmail search, newest first, at most {@code max}.
+     *
+     * @param labelId when not null, only messages carrying this label
+     */
+    public List<String> search(String query, String labelId, int max) throws IOException, InterruptedException {
+        List<String> ids = new ArrayList<>();
+        String pageToken = null;
+        do {
+            StringBuilder path = new StringBuilder("messages?maxResults=").append(Math.min(PAGE, max - ids.size()));
+            if (query != null && !query.isBlank()) {
+                path.append("&q=").append(enc(query));
+            }
+            if (labelId != null) {
+                path.append("&labelIds=").append(enc(labelId));
+            }
+            if (pageToken != null) {
+                path.append("&pageToken=").append(enc(pageToken));
+            }
+            JsonNode page = call("GET", path.toString(), null);
+            for (JsonNode m : page.path("messages")) {
+                ids.add(m.path("id").asText());
+            }
+            pageToken = page.path("nextPageToken").asText(null);
+        } while (pageToken != null && ids.size() < max);
+        return ids;
+    }
+
+    public Message message(String id) throws IOException, InterruptedException {
+        JsonNode node = call("GET", "messages/" + enc(id)
+                + "?format=metadata&metadataHeaders=From&metadataHeaders=Subject", null);
+        String from = "";
+        String subject = "";
+        for (JsonNode header : node.path("payload").path("headers")) {
+            String name = header.path("name").asText();
+            if (name.equalsIgnoreCase("From")) {
+                from = header.path("value").asText();
+            } else if (name.equalsIgnoreCase("Subject")) {
+                subject = header.path("value").asText();
+            }
+        }
+        return new Message(node.path("id").asText(), strings(node.path("labelIds")), from, subject,
+                Instant.ofEpochMilli(node.path("internalDate").asLong(0)));
+    }
+
+    /** Adds and removes labels on many messages at once, in batches of a thousand. */
+    public void modify(List<String> ids, Collection<String> add, Collection<String> remove)
+            throws IOException, InterruptedException {
+        for (int i = 0; i < ids.size(); i += MODIFY_BATCH) {
+            ObjectNode body = json.createObjectNode();
+            ArrayNode idArray = body.putArray("ids");
+            ids.subList(i, Math.min(ids.size(), i + MODIFY_BATCH)).forEach(idArray::add);
+            if (!add.isEmpty()) {
+                add.forEach(body.putArray("addLabelIds")::add);
+            }
+            if (!remove.isEmpty()) {
+                remove.forEach(body.putArray("removeLabelIds")::add);
+            }
+            call("POST", "messages/batchModify", body);
+        }
+    }
+
+    private JsonNode call(String method, String path, JsonNode body) throws IOException, InterruptedException {
+        boolean refreshed = false;
+        long backoffMs = 2000;
+        for (int attempt = 0; ; attempt++) {
+            limiter.acquire();
+            HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(BASE + path))
+                    .timeout(Duration.ofSeconds(60))
+                    .header("Authorization", "Bearer " + auth.accessToken());
+            if (body != null) {
+                request.header("Content-Type", "application/json")
+                        .method(method, HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body)));
+            } else {
+                request.method(method, HttpRequest.BodyPublishers.noBody());
+            }
+            HttpResponse<String> response = http.send(request.build(), HttpResponse.BodyHandlers.ofString());
+            int status = response.statusCode();
+            if (status >= 200 && status < 300) {
+                return response.body().isBlank() ? json.createObjectNode() : json.readTree(response.body());
+            }
+            if (status == 401 && !refreshed) {
+                auth.expireAccessToken();
+                refreshed = true;
+                continue;
+            }
+            boolean rateLimited = status == 429
+                    || (status == 403 && response.body().contains("ateLimitExceeded"));
+            if ((rateLimited || status >= 500) && attempt < 4) {
+                Thread.sleep(backoffMs);
+                backoffMs *= 2;
+                continue;
+            }
+            throw new GmailException(status, method + " " + path.replaceAll("\\?.*", "") + " -> " + status
+                    + ": " + errorMessage(response.body()));
+        }
+    }
+
+    private String errorMessage(String body) {
+        try {
+            return json.readTree(body).path("error").path("message").asText(body);
+        } catch (IOException e) {
+            return body.length() > 300 ? body.substring(0, 300) : body;
+        }
+    }
+
+    private static String text(JsonNode node, String field) {
+        return node.path(field).asText(null);
+    }
+
+    private static List<String> strings(JsonNode array) {
+        List<String> out = new ArrayList<>();
+        array.forEach(n -> out.add(n.asText()));
+        return out;
+    }
+
+    private static String enc(String s) {
+        return URLEncoder.encode(s, StandardCharsets.UTF_8);
+    }
+
+    /** Gmail answered with an error that retrying will not fix. */
+    public static class GmailException extends IOException {
+        public final int status;
+
+        GmailException(int status, String message) {
+            super(message);
+            this.status = status;
+        }
+    }
+}

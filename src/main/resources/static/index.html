@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mail sorter</title>
+<meta name="theme-color" content="#eef1f1" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#141919" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Mail sorter</h1>
+    <div class="status" id="status">Loading…</div>
+    <div class="actions" id="actions"></div>
+    <div id="problem" class="notice" hidden></div>
+  </header>
+
+  <section>
+    <h2>Filters made</h2>
+    <div class="list" id="filters"><div class="empty">None yet.</div></div>
+  </section>
+
+  <section>
+    <h2>Left alone</h2>
+    <div class="list" id="left"><div class="empty">Nothing yet.</div></div>
+  </section>
+</div>
+
+<div id="osmosis-ver">@OSMOSIS_VERSION@</div>
+<script src="/version-badge.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  var csrf = null;
+
+  function csrfToken(force) {
+    if (csrf && !force) { return Promise.resolve(csrf); }
+    return fetch('/api/csrf', { credentials: 'same-origin' })
+      .then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); })
+      .then(function (token) { csrf = token; return token; });
+  }
+
+  function post(path, retry) {
+    return csrfToken(retry).then(function (token) {
+      var headers = {};
+      headers[token.headerName] = token.token;
+      return fetch(path, { method: 'POST', credentials: 'same-origin', headers: headers });
+    }).then(function (r) {
+      if (r.status === 403 && !retry) { return post(path, true); }
+      return r.ok ? r.json() : Promise.reject(r.status);
+    });
+  }
+
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) { e.className = cls; }
+    if (text != null) { e.textContent = text; }
+    return e;
+  }
+
+  function ago(iso) {
+    if (!iso) { return ''; }
+    var s = Math.round((Date.now() - new Date(iso).getTime()) / 1000);
+    if (s < 60) { return 'just now'; }
+    if (s < 3600) { return Math.round(s / 60) + ' min ago'; }
+    if (s < 86400) { return Math.round(s / 3600) + ' h ago'; }
+    return new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+  }
+
+  function button(text, cls, onClick) {
+    var b = el('button', 'btn' + (cls ? ' ' + cls : ''), text);
+    b.type = 'button';
+    b.addEventListener('click', function () { onClick(b); });
+    return b;
+  }
+
+  function renderHeader(s) {
+    var status = document.getElementById('status');
+    var actions = document.getElementById('actions');
+    actions.replaceChildren();
+    if (!s.configured) {
+      status.textContent = 'Waiting for the Google client ID and secret to be set on the server.';
+    } else if (!s.connected) {
+      status.textContent = 'Not connected to Gmail.';
+      var a = el('a', 'btn primary', 'Connect Gmail');
+      a.href = '/oauth/start';
+      actions.append(a);
+    } else {
+      var parts = ['Watching ' + (s.account || 'Gmail')];
+      if (s.activity) { parts.push(s.activity.toLowerCase() + '…'); }
+      else if (s.lastCheck) { parts.push('checked ' + ago(s.lastCheck)); }
+      if (s.labels != null) {
+        parts.push('learned ' + s.labels + ' labels from ' + s.samples + ' emails');
+      }
+      status.textContent = parts.join(' · ');
+      actions.append(
+        button('Check now', 'primary', function (b) { b.disabled = true; post('/api/check').then(load); }),
+        button('Relearn labels', '', function (b) { b.disabled = true; post('/api/relearn').then(load); }),
+        button('Disconnect', '', function (b) {
+          if (!confirm('Stop sorting and forget the Gmail sign-in?')) { return; }
+          b.disabled = true; post('/api/disconnect').then(load);
+        }));
+    }
+    var problem = document.getElementById('problem');
+    var fromUrl = new URLSearchParams(location.search).get('problem');
+    var text = fromUrl || s.problem;
+    problem.hidden = !text;
+    problem.textContent = text || '';
+  }
+
+  function renderFilters(list) {
+    var box = document.getElementById('filters');
+    if (!list.length) { box.replaceChildren(el('div', 'empty', 'None yet.')); return; }
+    box.replaceChildren.apply(box, list.map(function (f) {
+      var card = el('div', 'card' + (f.undoneAt ? ' undone' : ''));
+      var head = el('div', 'cardhead');
+      head.append(el('span', 'pill', f.label), el('span', 'from', 'from ' + f.from), el('span', 'when', ago(f.createdAt)));
+      card.append(head, el('p', 'why', f.reason));
+      var meta = [];
+      meta.push('Started by “' + (f.triggerSubject || '(no subject)') + '”');
+      meta.push('labelled ' + f.changed + (f.changed === 1 ? ' email' : ' emails'));
+      if (f.archives) { meta.push('skips the inbox'); }
+      if (f.forwardTo) { meta.push('forwards to ' + f.forwardTo); }
+      card.append(el('p', 'meta', meta.join(' · ')));
+      var foot = el('div', 'cardfoot');
+      if (f.undoneAt) {
+        foot.append(el('span', 'meta', 'Undone ' + ago(f.undoneAt) + '. It will not be made again.'));
+      } else {
+        foot.append(button('Undo', '', function (b) {
+          if (!confirm('Delete this filter and take “' + f.label + '” off the ' + f.changed + ' emails it labelled?')) { return; }
+          b.disabled = true;
+          b.textContent = 'Undoing…';
+          post('/api/filters/' + f.id + '/undo').then(load, function () { b.textContent = 'Undo failed'; });
+        }));
+      }
+      card.append(foot);
+      return card;
+    }));
+  }
+
+  function renderLeft(list) {
+    var box = document.getElementById('left');
+    if (!list.length) { box.replaceChildren(el('div', 'empty', 'Nothing yet.')); return; }
+    box.replaceChildren.apply(box, list.map(function (m) {
+      var card = el('div', 'card');
+      var head = el('div', 'cardhead');
+      head.append(el('span', 'from', m.from || '(unknown sender)'), el('span', 'when', ago(m.seenAt)));
+      card.append(head, el('p', 'meta', m.subject || '(no subject)'), el('p', 'why', m.why));
+      return card;
+    }));
+  }
+
+  function load() {
+    return fetch('/api/state', { credentials: 'same-origin', cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); })
+      .then(function (s) {
+        renderHeader(s);
+        renderFilters(s.filters || []);
+        renderLeft(s.left || []);
+      })
+      .catch(function () {
+        document.getElementById('status').textContent = 'Could not reach the sorter.';
+      });
+  }
+
+  load();
+  setInterval(function () { if (!document.hidden) { load(); } }, 15000);
+})();
+</script>
+</body>
+</html>

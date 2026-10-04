@@ -1,0 +1,114 @@
+package work.osmosis.mailsorter.web;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.web.csrf.CsrfToken;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RestController;
+import work.osmosis.mailsorter.domain.MadeFilter;
+import work.osmosis.mailsorter.domain.MadeFilterRepository;
+import work.osmosis.mailsorter.domain.SeenMessage;
+import work.osmosis.mailsorter.domain.SeenMessageRepository;
+import work.osmosis.mailsorter.gmail.GoogleAuth;
+import work.osmosis.mailsorter.sort.Model;
+import work.osmosis.mailsorter.sort.Sorter;
+
+/** What the page reads, and the three things it can ask for: undo, check now, disconnect. */
+@RestController
+public class ApiController {
+
+    private final GoogleAuth auth;
+    private final Sorter sorter;
+    private final MadeFilterRepository made;
+    private final SeenMessageRepository seen;
+
+    public ApiController(GoogleAuth auth, Sorter sorter, MadeFilterRepository made, SeenMessageRepository seen) {
+        this.auth = auth;
+        this.sorter = sorter;
+        this.made = made;
+        this.seen = seen;
+    }
+
+    @GetMapping("/api/state")
+    public Map<String, Object> state() {
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("configured", auth.isConfigured());
+        out.put("connected", auth.isConnected());
+        out.put("account", auth.account().orElse(null));
+        out.put("activity", sorter.activity());
+        out.put("lastCheck", sorter.lastCheck());
+        out.put("problem", sorter.lastProblem());
+        Model model = sorter.model();
+        if (model != null) {
+            out.put("labels", model.labelNames().size());
+            out.put("samples", model.samples());
+            out.put("learnedAt", model.builtAt());
+        }
+        out.put("filters", made.findTop200ByOrderByCreatedAtDesc().stream().map(ApiController::filter).toList());
+        out.put("left", seen.findTop100ByOutcomeOrderBySeenAtDesc("LEFT").stream().map(ApiController::left).toList());
+        return out;
+    }
+
+    @PostMapping("/api/filters/{id}/undo")
+    public ResponseEntity<?> undo(@PathVariable long id) throws Exception {
+        if (!made.existsById(id)) {
+            return ResponseEntity.notFound().build();
+        }
+        return ResponseEntity.ok(filter(sorter.undo(id)));
+    }
+
+    @PostMapping("/api/check")
+    public Map<String, Object> check() {
+        sorter.runSoon(false);
+        return Map.of("started", true);
+    }
+
+    @PostMapping("/api/relearn")
+    public Map<String, Object> relearn() {
+        sorter.runSoon(true);
+        return Map.of("started", true);
+    }
+
+    @PostMapping("/api/disconnect")
+    public Map<String, Object> disconnect() {
+        auth.disconnect();
+        return Map.of("connected", false);
+    }
+
+    /** The token the page needs before it may change anything; see orders-app for why it is fetched. */
+    @GetMapping("/api/csrf")
+    public Map<String, String> csrf(CsrfToken token) {
+        return Map.of("headerName", token.getHeaderName(), "token", token.getToken());
+    }
+
+    private static Map<String, Object> filter(MadeFilter f) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("id", f.getId());
+        out.put("label", f.getLabelName());
+        out.put("from", f.getCriteriaFrom());
+        out.put("scope", f.getScope());
+        out.put("reason", f.getReason());
+        out.put("method", f.getMethod());
+        out.put("triggerFrom", f.getTriggerFrom());
+        out.put("triggerSubject", f.getTriggerSubject());
+        out.put("createdAt", f.getCreatedAt());
+        out.put("changed", f.getChangedCount());
+        out.put("archives", f.getRemoveLabelIds() != null && f.getRemoveLabelIds().contains("INBOX"));
+        out.put("forwardTo", f.getForwardTo());
+        out.put("undoneAt", f.getUndoneAt());
+        return out;
+    }
+
+    private static Map<String, Object> left(SeenMessage m) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("from", m.getFromHeader());
+        out.put("subject", m.getSubject());
+        out.put("seenAt", m.getSeenAt());
+        out.put("why", m.getNote());
+        out.put("closest", m.getGuessLabel());
+        return out;
+    }
+}

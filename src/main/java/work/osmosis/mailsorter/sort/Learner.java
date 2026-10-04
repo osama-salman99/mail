@@ -1,0 +1,102 @@
+package work.osmosis.mailsorter.sort;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Component;
+import work.osmosis.mailsorter.gmail.GmailClient;
+import work.osmosis.mailsorter.gmail.GmailClient.Filter;
+import work.osmosis.mailsorter.gmail.GmailClient.Label;
+import work.osmosis.mailsorter.gmail.GmailClient.Message;
+
+/**
+ * Builds the {@link Model} from the mailbox as it is now.
+ *
+ * <p>The samples follow one rule: under each label, the <b>latest 20 messages from 20
+ * different senders</b>, so one chatty sender cannot stand in for the whole label. A label with
+ * fewer than 20 different senders is topped up with its latest repeat-sender mail.
+ */
+@Component
+public class Learner {
+
+    private static final Logger log = LoggerFactory.getLogger(Learner.class);
+
+    /** Samples per label. */
+    static final int PER_LABEL = 20;
+
+    /** How far back under one label to look for different senders before settling for repeats. */
+    static final int SCAN_LIMIT = 200;
+
+    /** Unlabelled mail, the word reader's "none of the above". Same rule, a larger set. */
+    static final int UNLABELLED = 40;
+    static final String UNLABELLED_QUERY = "has:nouserlabels older_than:7d -in:sent -in:chats -in:drafts";
+
+    private final GmailClient gmail;
+
+    public Learner(GmailClient gmail) {
+        this.gmail = gmail;
+    }
+
+    public Model learn() throws IOException, InterruptedException {
+        long started = System.currentTimeMillis();
+        Map<String, String> userLabels = new LinkedHashMap<>();
+        for (Label label : gmail.labels()) {
+            if (label.isUser()) {
+                userLabels.put(label.id(), label.name());
+            }
+        }
+        List<Filter> filters = gmail.filters();
+        Model model = new Model();
+        model.addFilters(filters, userLabels);
+
+        for (String labelId : model.labelNames.keySet()) {
+            for (Message m : sample(null, labelId, PER_LABEL)) {
+                model.addSample(labelId, Sender.parse(m.from()), m.subject());
+            }
+        }
+        for (Message m : sample(UNLABELLED_QUERY, null, UNLABELLED)) {
+            model.addSample(Model.NONE, Sender.parse(m.from()), m.subject());
+        }
+        log.info("Learned {} labels from {} filters and {} sample messages in {}s",
+                model.labelNames.size(), filters.size(), model.samples,
+                (System.currentTimeMillis() - started) / 1000);
+        return model;
+    }
+
+    /**
+     * The latest {@code wanted} messages from different senders; topped up with the latest
+     * repeat-sender messages when there are not that many different senders within reach.
+     */
+    List<Message> sample(String query, String labelId, int wanted) throws IOException, InterruptedException {
+        List<String> ids = gmail.search(query, labelId, SCAN_LIMIT);
+        List<Message> unique = new ArrayList<>();
+        List<Message> repeats = new ArrayList<>();
+        Set<String> senders = new HashSet<>();
+        for (String id : ids) {
+            if (unique.size() >= wanted) {
+                break;
+            }
+            Message m = gmail.message(id);
+            String address = Sender.parse(m.from()).address();
+            if (senders.add(address)) {
+                unique.add(m);
+            } else if (repeats.size() < wanted) {
+                repeats.add(m);
+            }
+        }
+        List<Message> chosen = new ArrayList<>(unique);
+        for (Message m : repeats) {
+            if (chosen.size() >= wanted) {
+                break;
+            }
+            chosen.add(m);
+        }
+        return chosen;
+    }
+}

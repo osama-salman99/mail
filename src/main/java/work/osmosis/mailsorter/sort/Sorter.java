@@ -1,0 +1,291 @@
+package work.osmosis.mailsorter.sort;
+
+import java.io.IOException;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.locks.ReentrantLock;
+import java.util.stream.Collectors;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Service;
+import work.osmosis.mailsorter.domain.MadeFilter;
+import work.osmosis.mailsorter.domain.MadeFilterRepository;
+import work.osmosis.mailsorter.domain.SeenMessage;
+import work.osmosis.mailsorter.domain.SeenMessageRepository;
+import work.osmosis.mailsorter.gmail.GmailClient;
+import work.osmosis.mailsorter.gmail.GmailClient.GmailException;
+import work.osmosis.mailsorter.gmail.GmailClient.Message;
+import work.osmosis.mailsorter.gmail.GoogleAuth;
+import work.osmosis.mailsorter.sort.Classifier.Decision;
+import work.osmosis.mailsorter.sort.Model.Template;
+
+/**
+ * The loop: every few minutes, find new mail that has no label, decide where each message belongs,
+ * create the filter, and apply it to the older mail it matches. Also undo.
+ *
+ * <p>Everything that touches Gmail runs under one lock, so a pass, a relearn and an undo pressed on
+ * the page never interleave.
+ */
+@Service
+public class Sorter {
+
+    private static final Logger log = LoggerFactory.getLogger(Sorter.class);
+
+    /** New mail with no label of the user's: what this service exists to look at. */
+    static final String NEW_UNLABELLED = "has:nouserlabels newer_than:2d -in:sent -in:chats -in:drafts";
+
+    /** The most older messages a new filter is applied to in one go. */
+    static final int RETRO_LIMIT = 5000;
+
+    private final GmailClient gmail;
+    private final GoogleAuth auth;
+    private final Learner learner;
+    private final MadeFilterRepository made;
+    private final SeenMessageRepository seen;
+    private final Duration relearnEvery;
+    private final int maxFiltersPerDay;
+
+    private final ReentrantLock lock = new ReentrantLock();
+    private final ExecutorService background = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "sorter-now");
+        t.setDaemon(true);
+        return t;
+    });
+
+    private volatile Model model;
+    private volatile Instant lastCheck;
+    private volatile String lastProblem;
+    private volatile String activity;
+
+    public Sorter(GmailClient gmail, GoogleAuth auth, Learner learner, MadeFilterRepository made,
+                  SeenMessageRepository seen,
+                  @Value("${sorter.relearn-every}") Duration relearnEvery,
+                  @Value("${sorter.max-filters-per-day}") int maxFiltersPerDay) {
+        this.gmail = gmail;
+        this.auth = auth;
+        this.learner = learner;
+        this.made = made;
+        this.seen = seen;
+        this.relearnEvery = relearnEvery;
+        this.maxFiltersPerDay = maxFiltersPerDay;
+    }
+
+    @Scheduled(initialDelay = 60_000, fixedDelayString = "${sorter.check-every}")
+    public void scheduled() {
+        runPass(false);
+    }
+
+    /** Starts a pass now, in the background. {@code relearn} rebuilds the model first. */
+    public void runSoon(boolean relearn) {
+        background.submit(() -> runPass(relearn));
+    }
+
+    private void runPass(boolean relearn) {
+        if (!auth.isConnected() || !lock.tryLock()) {
+            return;
+        }
+        try {
+            if (relearn || model == null || model.builtAt().isBefore(Instant.now().minus(relearnEvery))) {
+                activity = "Learning your labels";
+                auth.rememberAccount(gmail.accountEmail());
+                model = learner.learn();
+            }
+            activity = "Checking new mail";
+            pass();
+            lastCheck = Instant.now();
+            lastProblem = null;
+        } catch (GoogleAuth.NotConnectedException e) {
+            lastProblem = e.getMessage();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } catch (Exception e) {
+            log.warn("Sorting pass failed", e);
+            lastProblem = e.getMessage();
+        } finally {
+            activity = null;
+            lock.unlock();
+        }
+    }
+
+    private void pass() throws IOException, InterruptedException {
+        String self = auth.account().orElse("").toLowerCase(Locale.ROOT);
+        Set<String> blocked = made.findByUndoneAtIsNotNull().stream()
+                .map(MadeFilter::getCriteriaFrom).collect(Collectors.toSet());
+        Classifier classifier = new Classifier(model, blocked);
+
+        for (String id : gmail.search(NEW_UNLABELLED, null, 200)) {
+            if (seen.existsById(id)) {
+                continue;
+            }
+            Message message = gmail.message(id);
+            // Labelled since the search ran — most often by a filter made earlier in this same pass.
+            if (message.labelIds().stream().anyMatch(l -> l.startsWith("Label_"))) {
+                continue;
+            }
+            Sender sender = Sender.parse(message.from());
+            SeenMessage record = new SeenMessage(id);
+            record.setFromHeader(clip(message.from(), 500));
+            record.setSubject(clip(message.subject(), 500));
+            record.setReceivedAt(message.date());
+            record.setSeenAt(Instant.now());
+
+            Decision decision = sender.address().equals(self)
+                    ? Decision.leave(null, "Sent by you.")
+                    : classifier.decide(sender, message.subject());
+            if (!decision.file()) {
+                record.setOutcome("LEFT");
+                record.setNote(clip(decision.reason(), 1000));
+                record.setGuessLabel(decision.labelId() == null ? null : model.labelName(decision.labelId()));
+                seen.save(record);
+                continue;
+            }
+            if (made.countByCreatedAtAfter(Instant.now().minus(Duration.ofDays(1))) >= maxFiltersPerDay) {
+                // Not recorded as seen: it is picked up again once the day's allowance frees up.
+                lastProblem = "Made " + maxFiltersPerDay + " filters in the last day, the daily limit. "
+                        + "The rest waits until tomorrow.";
+                return;
+            }
+            MadeFilter filter = makeFilter(decision, message);
+            record.setOutcome("FILED");
+            record.setNote(clip(decision.reason(), 1000));
+            record.setGuessLabel(model.labelName(decision.labelId()));
+            record.setMadeFilterId(filter.getId());
+            seen.save(record);
+        }
+    }
+
+    private MadeFilter makeFilter(Decision decision, Message trigger) throws IOException, InterruptedException {
+        Template template = decision.template();
+        Set<String> add = new LinkedHashSet<>();
+        add.add(decision.labelId());
+        List<String> remove = new ArrayList<>();
+        String forward = null;
+        if (template != null) {
+            add.addAll(template.addLabelIds());
+            remove.addAll(template.removeLabelIds());
+            forward = template.forward();
+        }
+        String from = decision.from();
+
+        String filterId;
+        try {
+            filterId = gmail.createFilter(from, List.copyOf(add), remove, forward);
+        } catch (GmailException e) {
+            if (forward == null || e.status >= 500) {
+                throw e;
+            }
+            // Gmail can refuse a forward the account may not use any more; the label is what matters.
+            log.warn("Filter with forward to {} refused ({}); making it without", forward, e.getMessage());
+            forward = null;
+            filterId = gmail.createFilter(from, List.copyOf(add), remove, null);
+        }
+
+        // Apply it to the older mail, the way Gmail's "also apply to matching conversations" does —
+        // and remember exactly what changed, so undo can put back only that.
+        String query = "from:(" + from + ")";
+        Set<String> already = new HashSet<>(gmail.search(query, decision.labelId(), RETRO_LIMIT));
+        List<String> changed = gmail.search(query, null, RETRO_LIMIT).stream()
+                .filter(m -> !already.contains(m)).toList();
+        List<String> archived = remove.contains("INBOX")
+                ? intersect(gmail.search(query + " in:inbox", null, RETRO_LIMIT), changed) : List.of();
+        List<String> markedRead = remove.contains("UNREAD")
+                ? intersect(gmail.search(query + " is:unread", null, RETRO_LIMIT), changed) : List.of();
+        gmail.modify(changed, add, remove);
+
+        MadeFilter record = new MadeFilter();
+        record.setGmailFilterId(filterId);
+        record.setLabelId(decision.labelId());
+        record.setLabelName(model.labelName(decision.labelId()));
+        record.setCriteriaFrom(from);
+        record.setScope(decision.scope().name());
+        record.setReason(clip(decision.reason(), 1000));
+        record.setMethod(decision.method());
+        record.setConfidence(decision.confidence());
+        record.setAddLabelIds(String.join(",", add));
+        record.setRemoveLabelIds(String.join(",", remove));
+        record.setForwardTo(forward);
+        record.setTriggerMessageId(trigger.id());
+        record.setTriggerFrom(clip(trigger.from(), 500));
+        record.setTriggerSubject(clip(trigger.subject(), 500));
+        record.setCreatedAt(Instant.now());
+        record.setChangedMessageIds(String.join(",", changed));
+        record.setChangedCount(changed.size());
+        record.setArchivedMessageIds(String.join(",", archived));
+        record.setMarkedReadMessageIds(String.join(",", markedRead));
+        made.save(record);
+        model.addMadeFilter(from, decision.labelId(), new Template(List.copyOf(add), remove, forward, from));
+        log.info("Filter from:{} -> {} ({}); applied to {} older messages", from, record.getLabelName(),
+                decision.method(), changed.size());
+        return record;
+    }
+
+    /**
+     * Deletes the filter and takes its labels back off the messages it changed — only those — and
+     * puts back into the inbox, and back to unread, what it archived or marked read.
+     */
+    public MadeFilter undo(long id) throws IOException, InterruptedException {
+        lock.lockInterruptibly();
+        try {
+            MadeFilter filter = made.findById(id).orElseThrow();
+            if (filter.getUndoneAt() != null) {
+                return filter;
+            }
+            gmail.deleteFilter(filter.getGmailFilterId());
+            gmail.modify(ids(filter.getChangedMessageIds()), List.of(), ids(filter.getAddLabelIds()));
+            gmail.modify(ids(filter.getArchivedMessageIds()), List.of("INBOX"), List.of());
+            gmail.modify(ids(filter.getMarkedReadMessageIds()), List.of("UNREAD"), List.of());
+            filter.setUndoneAt(Instant.now());
+            made.save(filter);
+            log.info("Undid filter from:{} -> {}", filter.getCriteriaFrom(), filter.getLabelName());
+            return filter;
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    public Model model() {
+        return model;
+    }
+
+    public Instant lastCheck() {
+        return lastCheck;
+    }
+
+    public String lastProblem() {
+        return lastProblem;
+    }
+
+    public String activity() {
+        return activity;
+    }
+
+    private static List<String> intersect(List<String> a, List<String> b) {
+        Set<String> keep = new HashSet<>(b);
+        return a.stream().filter(keep::contains).toList();
+    }
+
+    private static List<String> ids(String csv) {
+        if (csv == null || csv.isBlank()) {
+            return List.of();
+        }
+        return Arrays.stream(csv.split(",")).filter(s -> !s.isBlank()).toList();
+    }
+
+    private static String clip(String s, int max) {
+        if (s == null) {
+            return null;
+        }
+        return s.length() <= max ? s : s.substring(0, max);
+    }
+}

@@ -1,0 +1,55 @@
+spring:
+  application:
+    name: mail-sorter
+  datasource:
+    # Relative to the systemd WorkingDirectory (/opt/mail-sorter), so the Gmail sign-in and the log
+    # of filters survive a redeploy — the deployer only swaps the jar. WRITE_DELAY=0 for the reason
+    # orders-app learned the hard way: a store left mid-write by a restart can fail to open again.
+    url: jdbc:h2:retry:./data/sorter-db;TRACE_LEVEL_FILE=0;DB_CLOSE_ON_EXIT=FALSE;WRITE_DELAY=0
+    driver-class-name: org.h2.Driver
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+  task:
+    scheduling:
+      shutdown:
+        # Let a pass that is half-way through labelling old mail finish rather than be interrupted.
+        await-termination: true
+        await-termination-period: 30s
+
+server:
+  port: 8260
+  address: 127.0.0.1
+  # Caddy terminates TLS; honour X-Forwarded-* so redirects use the external https host.
+  forward-headers-strategy: framework
+
+management:
+  server:
+    # Actuator on its own 127.0.0.1-only port, never proxied. The deployer polls it to decide
+    # rollback; on the main port the SSO wall's 302 would read as healthy.
+    port: 8261
+    address: 127.0.0.1
+  endpoints:
+    web:
+      exposure:
+        include: health
+
+sorter:
+  google:
+    # The OAuth client made in Google Cloud for this service. No defaults: without them the page
+    # says what is missing instead of sending the browser to Google with an empty client.
+    client-id: ${GOOGLE_CLIENT_ID:}
+    client-secret: ${GOOGLE_CLIENT_SECRET:}
+    # Must match the redirect URI registered on that client, character for character.
+    redirect-uri: ${GOOGLE_REDIRECT_URI:https://sorter.example.test/oauth/callback}
+  # How often new mail is looked at, and how often the picture of the labels is relearned.
+  check-every: ${SORTER_CHECK_EVERY:PT5M}
+  relearn-every: ${SORTER_RELEARN_EVERY:PT12H}
+  # A ceiling on filters made per day. A bug or an odd day of mail should cost an evening of undo
+  # at worst, not a thousand filters (Gmail's own limit).
+  max-filters-per-day: ${SORTER_MAX_FILTERS_PER_DAY:25}
+
+logging:
+  level:
+    work.osmosis.mailsorter: INFO
