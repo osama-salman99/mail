@@ -79,6 +79,8 @@ h2 { font-size: 15px; margin: 32px 0 10px; text-transform: uppercase; letter-spa
 }
 /* The tile's yellow in both themes; dark text, since white on yellow cannot be read. */
 .btn.primary { background: #f2ce3d; border-color: #e0b91f; color: #1a1914; font-weight: 600; }
+/* .btn's display would otherwise override the hidden attribute and show "Show undone (0)". */
+.btn[hidden] { display: none; }
 .btn:disabled { opacity: 0.5; cursor: default; }
 .btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
