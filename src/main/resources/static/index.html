@@ -2,14 +2,18 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Mail sorter</title>
-<meta name="theme-color" content="#f2f1ed" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#171612" media="(prefers-color-scheme: dark)">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#120E1A">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@300;500;800&display=swap" rel="stylesheet">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/app.css">
 </head>
 <body>
+<div class="field" id="field"></div>
 <div class="wrap">
   <header>
     <h1>Mail sorter</h1>
@@ -140,6 +144,7 @@
     var fromUrl = new URLSearchParams(location.search).get('problem');
     var text = fromUrl || s.problem;
     problem.hidden = !text;
+    document.getElementById('field').classList.toggle('fail', !!text);
     problem.textContent = text || '';
   }
 
@@ -168,6 +173,8 @@
     }
     box.replaceChildren.apply(box, list.map(function (f) {
       var card = el('div', 'card' + (f.undoneAt ? ' undone' : ''));
+      // Each card is lit from below in its label's own Gmail colour.
+      if (f.labelBackground) { card.style.setProperty('--c', f.labelBackground); }
       var head = el('div', 'cardhead');
       head.append(labelPill(f), el('span', 'from', 'from ' + f.from), el('span', 'when', ago(f.createdAt)));
       card.append(head, el('p', 'why', f.reason));
@@ -224,6 +231,11 @@
         document.getElementById('status').textContent = 'Could not reach the sorter.';
       });
   }
+
+  // The drift stops in a tab nobody is looking at, as on the launcher.
+  document.addEventListener('visibilitychange', function () {
+    document.getElementById('field').classList.toggle('rest', document.hidden);
+  });
 
   load();
   setInterval(function () { if (!document.hidden) { load(); } }, 15000);
