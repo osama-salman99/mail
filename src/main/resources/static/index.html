@@ -19,7 +19,10 @@
   </header>
 
   <section>
-    <h2>Filters made</h2>
+    <div class="sectionhead">
+      <h2>Filters made</h2>
+      <button type="button" class="btn small" id="toggle-undone" hidden></button>
+    </div>
     <div class="list" id="filters"><div class="empty">None yet.</div></div>
   </section>
 
@@ -36,6 +39,13 @@
   'use strict';
 
   var csrf = null;
+  var showUndone = false;
+  var lastFilters = [];
+
+  document.getElementById('toggle-undone').addEventListener('click', function () {
+    showUndone = !showUndone;
+    renderFilters(lastFilters);
+  });
 
   function csrfToken(force) {
     if (csrf && !force) { return Promise.resolve(csrf); }
@@ -122,9 +132,19 @@
     return pill;
   }
 
-  function renderFilters(list) {
+  function renderFilters(all) {
+    lastFilters = all;
+    var undone = all.filter(function (f) { return f.undoneAt; }).length;
+    var toggle = document.getElementById('toggle-undone');
+    toggle.hidden = !undone;
+    toggle.textContent = (showUndone ? 'Hide' : 'Show') + ' undone (' + undone + ')';
+    toggle.setAttribute('aria-pressed', showUndone ? 'true' : 'false');
+    var list = showUndone ? all : all.filter(function (f) { return !f.undoneAt; });
     var box = document.getElementById('filters');
-    if (!list.length) { box.replaceChildren(el('div', 'empty', 'None yet.')); return; }
+    if (!list.length) {
+      box.replaceChildren(el('div', 'empty', all.length ? 'None active; ' + undone + ' undone.' : 'None yet.'));
+      return;
+    }
     box.replaceChildren.apply(box, list.map(function (f) {
       var card = el('div', 'card' + (f.undoneAt ? ' undone' : ''));
       var head = el('div', 'cardhead');
