@@ -2,6 +2,7 @@ package work.osmosis.mailsorter.sort;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -11,6 +12,8 @@ import java.util.function.Consumer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
+import work.osmosis.mailsorter.domain.KnownHeader;
+import work.osmosis.mailsorter.domain.KnownHeaderRepository;
 import work.osmosis.mailsorter.gmail.GmailClient;
 import work.osmosis.mailsorter.gmail.GmailClient.Filter;
 import work.osmosis.mailsorter.gmail.GmailClient.Label;
@@ -41,9 +44,11 @@ public class Learner {
     static final String UNLABELLED_QUERY = "has:nouserlabels older_than:7d -in:sent -in:chats -in:drafts";
 
     private final GmailClient gmail;
+    private final KnownHeaderRepository known;
 
-    public Learner(GmailClient gmail) {
+    public Learner(GmailClient gmail, KnownHeaderRepository known) {
         this.gmail = gmail;
+        this.known = known;
     }
 
     /** Sample messages fetched per parallel round while looking for different senders. */
@@ -85,6 +90,41 @@ public class Learner {
     }
 
     /**
+     * Sender and subject for each id, in order: from what has been read before, asking Gmail only for
+     * the rest. The labels on what comes back are not filled in; sampling does not need them.
+     */
+    List<Message> headers(List<String> ids) throws IOException, InterruptedException {
+        Map<String, KnownHeader> have = new HashMap<>();
+        known.findAllById(ids).forEach(h -> have.put(h.getGmailId(), h));
+        List<String> missing = ids.stream().filter(id -> !have.containsKey(id)).toList();
+        if (!missing.isEmpty()) {
+            List<KnownHeader> fetched = new ArrayList<>();
+            for (Message m : gmail.messages(missing)) {
+                KnownHeader h = new KnownHeader(m.id(), clip(m.from()), clip(m.subject()), m.date());
+                fetched.add(h);
+                have.put(m.id(), h);
+            }
+            known.saveAll(fetched);
+        }
+        List<Message> out = new ArrayList<>();
+        for (String id : ids) {
+            KnownHeader h = have.get(id);
+            if (h != null) {
+                out.add(new Message(id, List.of(), nz(h.getFromHeader()), nz(h.getSubject()), h.getReceivedAt()));
+            }
+        }
+        return out;
+    }
+
+    private static String clip(String s) {
+        return s == null || s.length() <= 1000 ? s : s.substring(0, 1000);
+    }
+
+    private static String nz(String s) {
+        return s == null ? "" : s;
+    }
+
+    /**
      * The latest {@code wanted} messages from different senders; topped up with the latest
      * repeat-sender messages when there are not that many different senders within reach.
      */
@@ -94,7 +134,7 @@ public class Learner {
         List<Message> repeats = new ArrayList<>();
         Set<String> senders = new HashSet<>();
         for (int start = 0; start < ids.size() && unique.size() < wanted; start += CHUNK) {
-            for (Message m : gmail.messages(ids.subList(start, Math.min(ids.size(), start + CHUNK)))) {
+            for (Message m : headers(ids.subList(start, Math.min(ids.size(), start + CHUNK)))) {
                 if (unique.size() >= wanted) {
                     break;
                 }
