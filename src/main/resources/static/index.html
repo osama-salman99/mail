@@ -91,7 +91,7 @@
       actions.append(a);
     } else {
       var parts = ['Watching ' + (s.account || 'Gmail')];
-      if (s.activity) { parts.push(s.activity.toLowerCase() + '…'); }
+      if (s.activity) { parts.push(s.activity + '…'); }
       else if (s.lastCheck) { parts.push('checked ' + ago(s.lastCheck)); }
       if (s.labels != null) {
         parts.push('learned ' + s.labels + ' labels from ' + s.samples + ' emails');

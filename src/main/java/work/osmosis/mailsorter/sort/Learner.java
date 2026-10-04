@@ -7,6 +7,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Consumer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -45,7 +46,15 @@ public class Learner {
         this.gmail = gmail;
     }
 
+    /** Sample messages fetched per parallel round while looking for different senders. */
+    static final int CHUNK = 50;
+
     public Model learn() throws IOException, InterruptedException {
+        return learn(step -> { });
+    }
+
+    /** @param progress told, in plain words, what is being read as it goes */
+    public Model learn(Consumer<String> progress) throws IOException, InterruptedException {
         long started = System.currentTimeMillis();
         Map<String, String> userLabels = new LinkedHashMap<>();
         for (Label label : gmail.labels()) {
@@ -57,11 +66,15 @@ public class Learner {
         Model model = new Model();
         model.addFilters(filters, userLabels);
 
+        int done = 0;
         for (String labelId : model.labelNames.keySet()) {
+            progress.accept("Learning your labels: " + model.labelName(labelId) + " ("
+                    + (++done) + " of " + model.labelNames.size() + ")");
             for (Message m : sample(null, labelId, PER_LABEL)) {
                 model.addSample(labelId, Sender.parse(m.from()), m.subject());
             }
         }
+        progress.accept("Learning your labels: mail without a label");
         for (Message m : sample(UNLABELLED_QUERY, null, UNLABELLED)) {
             model.addSample(Model.NONE, Sender.parse(m.from()), m.subject());
         }
@@ -80,16 +93,17 @@ public class Learner {
         List<Message> unique = new ArrayList<>();
         List<Message> repeats = new ArrayList<>();
         Set<String> senders = new HashSet<>();
-        for (String id : ids) {
-            if (unique.size() >= wanted) {
-                break;
-            }
-            Message m = gmail.message(id);
-            String address = Sender.parse(m.from()).address();
-            if (senders.add(address)) {
-                unique.add(m);
-            } else if (repeats.size() < wanted) {
-                repeats.add(m);
+        for (int start = 0; start < ids.size() && unique.size() < wanted; start += CHUNK) {
+            for (Message m : gmail.messages(ids.subList(start, Math.min(ids.size(), start + CHUNK)))) {
+                if (unique.size() >= wanted) {
+                    break;
+                }
+                String address = Sender.parse(m.from()).address();
+                if (senders.add(address)) {
+                    unique.add(m);
+                } else if (repeats.size() < wanted) {
+                    repeats.add(m);
+                }
             }
         }
         List<Message> chosen = new ArrayList<>(unique);

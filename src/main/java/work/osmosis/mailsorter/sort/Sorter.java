@@ -99,7 +99,7 @@ public class Sorter {
             if (relearn || model == null || model.builtAt().isBefore(Instant.now().minus(relearnEvery))) {
                 activity = "Learning your labels";
                 auth.rememberAccount(gmail.accountEmail());
-                model = learner.learn();
+                model = learner.learn(step -> activity = step);
             }
             activity = "Checking new mail";
             pass();

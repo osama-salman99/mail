@@ -17,6 +17,10 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import org.springframework.stereotype.Component;
 
 /**
@@ -44,6 +48,17 @@ public class GmailClient {
      */
     @SuppressWarnings("UnstableApiUsage")
     private final RateLimiter limiter = RateLimiter.create(40);
+
+    /**
+     * Fetches message headers side by side. One at a time, each call waits ~150 ms on Google, so a
+     * relearn of a few thousand messages took the better part of an hour; in parallel the rate
+     * limiter is what sets the pace.
+     */
+    private final ExecutorService fetchers = Executors.newFixedThreadPool(12, r -> {
+        Thread t = new Thread(r, "gmail-fetch");
+        t.setDaemon(true);
+        return t;
+    });
 
     public GmailClient(GoogleAuth auth, ObjectMapper json) {
         this.auth = auth;
@@ -161,6 +176,33 @@ public class GmailClient {
         }
         return new Message(node.path("id").asText(), strings(node.path("labelIds")), from, subject,
                 Instant.ofEpochMilli(node.path("internalDate").asLong(0)));
+    }
+
+    /** {@link #message} for many ids at once, fetched in parallel; the result keeps the ids' order. */
+    public List<Message> messages(List<String> ids) throws IOException, InterruptedException {
+        List<Future<Message>> futures = new ArrayList<>();
+        for (String id : ids) {
+            futures.add(fetchers.submit(() -> message(id)));
+        }
+        List<Message> out = new ArrayList<>();
+        try {
+            for (Future<Message> f : futures) {
+                out.add(f.get());
+            }
+        } catch (ExecutionException e) {
+            futures.forEach(f -> f.cancel(true));
+            if (e.getCause() instanceof IOException io) {
+                throw io;
+            }
+            if (e.getCause() instanceof RuntimeException re) {
+                throw re;
+            }
+            throw new IOException(e.getCause());
+        } catch (InterruptedException e) {
+            futures.forEach(f -> f.cancel(true));
+            throw e;
+        }
+        return out;
     }
 
     /** Adds and removes labels on many messages at once, in batches of a thousand. */
