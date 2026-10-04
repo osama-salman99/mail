@@ -112,13 +112,23 @@
     problem.textContent = text || '';
   }
 
+  // In the label's own Gmail colours; a label with none looks the way Gmail shows it, plain grey.
+  function labelPill(f) {
+    var pill = el('span', 'pill' + (f.labelBackground ? '' : ' plain'), f.label);
+    if (f.labelBackground) {
+      pill.style.background = f.labelBackground;
+      pill.style.color = f.labelText || '#000000';
+    }
+    return pill;
+  }
+
   function renderFilters(list) {
     var box = document.getElementById('filters');
     if (!list.length) { box.replaceChildren(el('div', 'empty', 'None yet.')); return; }
     box.replaceChildren.apply(box, list.map(function (f) {
       var card = el('div', 'card' + (f.undoneAt ? ' undone' : ''));
       var head = el('div', 'cardhead');
-      head.append(el('span', 'pill', f.label), el('span', 'from', 'from ' + f.from), el('span', 'when', ago(f.createdAt)));
+      head.append(labelPill(f), el('span', 'from', 'from ' + f.from), el('span', 'when', ago(f.createdAt)));
       card.append(head, el('p', 'why', f.reason));
       var meta = [];
       meta.push('Started by “' + (f.triggerSubject || '(no subject)') + '”');

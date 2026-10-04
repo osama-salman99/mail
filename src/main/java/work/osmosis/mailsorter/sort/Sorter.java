@@ -76,6 +76,8 @@ public class Sorter {
     private volatile Instant lastCheck;
     private volatile String lastProblem;
     private volatile String activity;
+    /** Each label's colour in Gmail, by id, as of the last check: the page shows labels in them. */
+    private volatile Map<String, GmailClient.Label> labels = Map.of();
     /** Set when a filter is undone to be decided again: the model still believes in it until relearned. */
     private volatile boolean relearnNext;
 
@@ -134,6 +136,7 @@ public class Sorter {
     }
 
     private void pass() throws IOException, InterruptedException {
+        labels = gmail.labels().stream().collect(Collectors.toMap(GmailClient.Label::id, l -> l, (a, b) -> a));
         Classifier classifier = new Classifier(model, heldBack(made.findByUndoneAtIsNotNull()));
         // New senders, by filter key, with the message that brought each: Claude is asked about them
         // all at once at the end of the pass.
@@ -374,6 +377,11 @@ public class Sorter {
         } finally {
             lock.unlock();
         }
+    }
+
+    /** The label with this id as of the last check, or null. */
+    public GmailClient.Label label(String id) {
+        return id == null ? null : labels.get(id);
     }
 
     public Model model() {

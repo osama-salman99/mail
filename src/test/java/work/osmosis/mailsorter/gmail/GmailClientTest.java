@@ -1,8 +1,11 @@
 package work.osmosis.mailsorter.gmail;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 
 class GmailClientTest {
@@ -22,5 +25,19 @@ class GmailClientTest {
     void aRealPermissionProblemIsNot() {
         assertFalse(GmailClient.isRateLimited(403, "{\"error\":{\"message\":\"Request had insufficient authentication scopes.\"}}"));
         assertFalse(GmailClient.isRateLimited(404, "Quota exceeded"));
+    }
+
+    @Test
+    void aLabelsGmailColourIsRead() throws Exception {
+        var mapper = new ObjectMapper();
+        var coloured = GmailClient.label(mapper.readTree("""
+                {"id":"Label_9","name":"Banking/Northbank","type":"user",
+                 "color":{"textColor":"#ffffff","backgroundColor":"#000000"}}"""));
+        assertEquals("#000000", coloured.background());
+        assertEquals("#ffffff", coloured.text());
+
+        var plain = GmailClient.label(mapper.readTree("{\"id\":\"Label_1\",\"name\":\"Orders\",\"type\":\"user\"}"));
+        assertNull(plain.background());
+        assertNull(plain.text());
     }
 }

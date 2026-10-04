@@ -68,7 +68,12 @@ public class GmailClient {
         this.json = json;
     }
 
-    public record Label(String id, String name, String type) {
+    /** A label; {@code background} and {@code text} are its colour in Gmail, null when it has none. */
+    public record Label(String id, String name, String type, String background, String text) {
+        public Label(String id, String name, String type) {
+            this(id, name, type, null, null);
+        }
+
         public boolean isUser() {
             return "user".equals(type);
         }
@@ -90,9 +95,15 @@ public class GmailClient {
     public List<Label> labels() throws IOException, InterruptedException {
         List<Label> labels = new ArrayList<>();
         for (JsonNode node : call("GET", "labels", null).path("labels")) {
-            labels.add(new Label(node.path("id").asText(), node.path("name").asText(), node.path("type").asText()));
+            labels.add(label(node));
         }
         return labels;
+    }
+
+    static Label label(JsonNode node) {
+        JsonNode color = node.path("color");
+        return new Label(node.path("id").asText(), node.path("name").asText(), node.path("type").asText(),
+                text(color, "backgroundColor"), text(color, "textColor"));
     }
 
     public List<Filter> filters() throws IOException, InterruptedException {

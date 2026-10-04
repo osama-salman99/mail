@@ -12,6 +12,7 @@ import work.osmosis.mailsorter.domain.MadeFilter;
 import work.osmosis.mailsorter.domain.MadeFilterRepository;
 import work.osmosis.mailsorter.domain.SeenMessage;
 import work.osmosis.mailsorter.domain.SeenMessageRepository;
+import work.osmosis.mailsorter.gmail.GmailClient;
 import work.osmosis.mailsorter.gmail.GoogleAuth;
 import work.osmosis.mailsorter.sort.Model;
 import work.osmosis.mailsorter.sort.Sorter;
@@ -47,7 +48,7 @@ public class ApiController {
             out.put("samples", model.samples());
             out.put("learnedAt", model.builtAt());
         }
-        out.put("filters", made.findTop200ByOrderByCreatedAtDesc().stream().map(ApiController::filter).toList());
+        out.put("filters", made.findTop200ByOrderByCreatedAtDesc().stream().map(this::filter).toList());
         out.put("left", seen.findTop100ByOutcomeOrderBySeenAtDesc("LEFT").stream().map(ApiController::left).toList());
         return out;
     }
@@ -92,10 +93,14 @@ public class ApiController {
         return Map.of("headerName", token.getHeaderName(), "token", token.getToken());
     }
 
-    private static Map<String, Object> filter(MadeFilter f) {
+    private Map<String, Object> filter(MadeFilter f) {
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("id", f.getId());
-        out.put("label", f.getLabelName());
+        // As the label is in Gmail now: renamed or recoloured since, it shows as it is.
+        GmailClient.Label label = sorter.label(f.getLabelId());
+        out.put("label", label != null ? label.name() : f.getLabelName());
+        out.put("labelBackground", label != null ? label.background() : null);
+        out.put("labelText", label != null ? label.text() : null);
         out.put("from", f.getCriteriaFrom());
         out.put("scope", f.getScope());
         out.put("reason", f.getReason());
