@@ -1,36 +1,36 @@
 /*
  * Mail sorter: a quiet log. One column of cards — the filters it made, then the mail it left alone —
- * on a plain ground. Teal is the service's own colour and marks only what it did; red is reserved
+ * on a plain ground. Yellow is the service's own colour (its tile on example.test) and marks only what it did; red is reserved
  * for trouble.
  */
 
 :root {
     color-scheme: light;
-    --ground: #eef1f1;
+    --ground: #f2f1ed;
     --card: #ffffff;
-    --ink: #141a1a;
-    --ink-2: #4c5757;
-    --rule: #d9dfdf;
-    --accent: #1b7d74;
-    --accent-soft: #dff3f0;
+    --ink: #1a1914;
+    --ink-2: #57544a;
+    --rule: #e0ddd3;
+    --accent: #7a5c00;
+    --accent-soft: #f8efcc;
     --trouble: #b4302a;
     --trouble-soft: #fbe7e5;
-    --focus: #1b7d74;
+    --focus: #7a5c00;
 }
 
 @media (prefers-color-scheme: dark) {
     :root {
         color-scheme: dark;
-        --ground: #141919;
-        --card: #1d2424;
-        --ink: #eaf0ef;
-        --ink-2: #a3b0ae;
-        --rule: #2f3939;
-        --accent: #5fd0c4;
-        --accent-soft: #173533;
+        --ground: #171612;
+        --card: #201f19;
+        --ink: #f0eee6;
+        --ink-2: #b0ac9f;
+        --rule: #37352c;
+        --accent: #f2ce3d;
+        --accent-soft: #3a3214;
         --trouble: #ff8c80;
         --trouble-soft: #3a1f1d;
-        --focus: #5fd0c4;
+        --focus: #f2ce3d;
     }
 }
 
@@ -70,7 +70,8 @@ h2 { font-size: 15px; margin: 32px 0 10px; text-transform: uppercase; letter-spa
     text-decoration: none;
     display: inline-block;
 }
-.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--card); font-weight: 600; }
+/* The tile's yellow in both themes; dark text, since white on yellow cannot be read. */
+.btn.primary { background: #f2ce3d; border-color: #e0b91f; color: #1a1914; font-weight: 600; }
 .btn:disabled { opacity: 0.5; cursor: default; }
 .btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
