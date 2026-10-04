@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mail sorter privacy</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<div class="wrap">
+  <h1>Mail sorter privacy</h1>
+  <p class="status">Mail sorter is a personal tool that runs on example.test for the single Gmail account of its owner.
+    It is not offered to anyone else.</p>
+
+  <h2>What it reads</h2>
+  <p>Your Gmail labels and filters, and the sender, subject and date of messages. It does not read the
+    body of any message or its attachments.</p>
+
+  <h2>What it does</h2>
+  <p>When new mail arrives with no label, it picks one of your existing labels, creates a Gmail filter for
+    that sender, and applies the label to that sender's older mail. It can undo every filter it made. It
+    never sends, forwards or deletes mail.</p>
+
+  <h2>What it keeps</h2>
+  <p>The Google sign-in token, and a log of the messages it looked at (sender, subject, date) and the
+    filters it made, so they can be shown and undone. This stays on the example.test server and is never
+    shared, sold or used for advertising.</p>
+
+  <h2>Google user data</h2>
+  <p>Mail sorter's use of information received from Google APIs adheres to the
+    <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>,
+    including the Limited Use requirements.</p>
+
+  <h2>Removing access</h2>
+  <p>Press "Disconnect" in Mail sorter, or remove its access at
+    <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>.</p>
+</div>
+</body>
+</html>

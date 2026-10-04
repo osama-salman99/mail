@@ -53,3 +53,8 @@ sorter:
 logging:
   level:
     work.osmosis.mailsorter: INFO
+
+# The privacy page has to be reachable without signing in: Google's consent setup links to it.
+osmosis:
+  auth:
+    public-paths: /privacy.html,/favicon.svg
