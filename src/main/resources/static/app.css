@@ -229,6 +229,36 @@ h2::before {
 .card.undone { opacity: .5; }
 .card.undone::before { opacity: 0; }
 
+/* ── a label's stack: the newest card on top, older ones peeking out below like a deck ── */
+.deck {
+    --peeks: 1;
+    position: relative;
+    isolation: isolate;
+    margin-bottom: calc(var(--peeks) * 7px);
+    cursor: pointer;
+}
+/* On a stack the cards are solid, so the ones underneath show only at the edge. */
+.deck .card.top { background: rgb(29, 23, 40); z-index: 1; }
+.peek {
+    --c: var(--soft);
+    position: absolute;
+    inset: 0;
+    z-index: calc(-1 * var(--i));
+    border-radius: 18px;
+    background: color-mix(in srgb, var(--c) calc(14% - var(--i) * 3%), rgb(24, 19, 33));
+    border: 1px solid rgba(255, 255, 255, .11);
+    transform: translateY(calc(var(--i) * 7px)) scaleX(calc(1 - var(--i) * .035));
+    transform-origin: bottom center;
+    transition: transform 220ms cubic-bezier(.2, .8, .3, 1);
+}
+.deck:hover .peek { transform: translateY(calc(var(--i) * 10px)) scaleX(calc(1 - var(--i) * .035)); }
+.deck:hover { margin-bottom: calc(var(--peeks) * 10px); }
+.deck { transition: margin-bottom 220ms cubic-bezier(.2, .8, .3, 1); }
+.btn.spreadbtn { margin-left: auto; color: var(--gold); border-color: color-mix(in srgb, var(--gold) 35%, transparent); }
+/* Spread out: the label's cards in a column, held together by a thin rail in its colour. */
+.deck.open { display: grid; gap: 8px; cursor: default; margin-bottom: 0; }
+.btn.stackback { justify-self: start; }
+
 .cardhead { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
 
 .pill {

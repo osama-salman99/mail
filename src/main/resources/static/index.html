@@ -54,6 +54,8 @@
   document.addEventListener('click', function (e) { if (!e.target.closest('.more')) { closeMore(); } });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { closeMore(); } });
   var lastFilters = [];
+  // The labels whose stack is spread out; kept across the 15-second redraw.
+  var spread = {};
 
   document.getElementById('toggle-undone').addEventListener('click', function () {
     showUndone = !showUndone;
@@ -171,40 +173,82 @@
       box.replaceChildren(el('div', 'empty', all.length ? 'None active; ' + undone + ' undone.' : 'None yet.'));
       return;
     }
-    box.replaceChildren.apply(box, list.map(function (f) {
-      var card = el('div', 'card' + (f.undoneAt ? ' undone' : ''));
-      // Each card is lit from below in its label's own Gmail colour.
-      if (f.labelBackground) { card.style.setProperty('--c', f.labelBackground); }
-      var head = el('div', 'cardhead');
-      head.append(labelPill(f), el('span', 'from', 'from ' + f.from), el('span', 'when', ago(f.createdAt)));
-      card.append(head, el('p', 'why', f.reason));
-      var meta = [];
-      meta.push('Started by “' + (f.triggerSubject || '(no subject)') + '”');
-      if (f.newLabel) { meta.push('new label'); }
-      meta.push('labelled ' + f.changed + (f.changed === 1 ? ' email' : ' emails'));
-      if (f.archives) { meta.push('skips the inbox'); }
-      if (f.forwardTo) { meta.push('forwards to ' + f.forwardTo); }
-      card.append(el('p', 'meta', meta.join(' · ')));
-      var foot = el('div', 'cardfoot');
-      if (f.undoneAt) {
-        foot.append(el('span', 'meta', 'Undone ' + ago(f.undoneAt) + (f.decideAgain
-          ? '. Its sender is decided again at the next check.' : '. It will not be made again.')));
-      } else {
-        foot.append(button('Undo', '', function (b) {
-          if (!confirm('Delete this filter and take “' + f.label + '” off the ' + f.changed + ' emails it labelled?')) { return; }
-          b.disabled = true;
-          b.textContent = 'Undoing…';
-          post('/api/filters/' + f.id + '/undo').then(load, function () { b.textContent = 'Undo failed'; });
-        }), button('Decide again', '', function (b) {
-          if (!confirm('Delete this filter, take “' + f.label + '” off the ' + f.changed + ' emails it labelled, and file them afresh at the next check?')) { return; }
-          b.disabled = true;
-          b.textContent = 'Undoing…';
-          post('/api/filters/' + f.id + '/decide-again').then(load, function () { b.textContent = 'Failed'; });
-        }));
-      }
-      card.append(foot);
-      return card;
-    }));
+    // One stack per label, newest card on top; the stack with the newest card comes first.
+    var groups = new Map();
+    list.slice().sort(function (a, b) { return new Date(b.createdAt) - new Date(a.createdAt); })
+      .forEach(function (f) {
+        if (!groups.has(f.label)) { groups.set(f.label, []); }
+        groups.get(f.label).push(f);
+      });
+    box.replaceChildren.apply(box, Array.from(groups.entries()).map(function (g) { return deck(g[0], g[1]); }));
+  }
+
+  /** A label's filters as a stack of cards: the newest on top, the next few peeking out below it. */
+  function deck(label, fs) {
+    if (fs.length === 1) { return cardFor(fs[0]); }
+    var d = el('div', 'deck');
+    if (spread[label]) {
+      d.classList.add('open');
+      fs.forEach(function (f) { d.append(cardFor(f)); });
+      d.append(button('Stack ' + label + ' again', 'small stackback', function () {
+        delete spread[label];
+        renderFilters(lastFilters);
+      }));
+      return d;
+    }
+    var open = function () { spread[label] = true; renderFilters(lastFilters); };
+    var top = cardFor(fs[0]);
+    top.classList.add('top');
+    top.querySelector('.cardfoot').append(
+      button('+' + (fs.length - 1) + ' more', 'small spreadbtn', open));
+    var peeks = Math.min(fs.length - 1, 3);
+    d.style.setProperty('--peeks', peeks);
+    d.append(top);
+    for (var i = 1; i <= peeks; i++) {
+      var p = el('div', 'peek');
+      p.style.setProperty('--i', i);
+      if (fs[i].labelBackground) { p.style.setProperty('--c', fs[i].labelBackground); }
+      p.setAttribute('aria-hidden', 'true');
+      d.append(p);
+    }
+    // A tap on the stack itself, not on one of its buttons, spreads it too.
+    d.addEventListener('click', function (e) { if (!e.target.closest('button')) { open(); } });
+    return d;
+  }
+
+  function cardFor(f) {
+    var card = el('div', 'card' + (f.undoneAt ? ' undone' : ''));
+    // Each card is lit from below in its label's own Gmail colour.
+    if (f.labelBackground) { card.style.setProperty('--c', f.labelBackground); }
+    var head = el('div', 'cardhead');
+    head.append(labelPill(f), el('span', 'from', 'from ' + f.from), el('span', 'when', ago(f.createdAt)));
+    card.append(head, el('p', 'why', f.reason));
+    var meta = [];
+    meta.push('Started by “' + (f.triggerSubject || '(no subject)') + '”');
+    if (f.newLabel) { meta.push('new label'); }
+    meta.push('labelled ' + f.changed + (f.changed === 1 ? ' email' : ' emails'));
+    if (f.archives) { meta.push('skips the inbox'); }
+    if (f.forwardTo) { meta.push('forwards to ' + f.forwardTo); }
+    card.append(el('p', 'meta', meta.join(' · ')));
+    var foot = el('div', 'cardfoot');
+    if (f.undoneAt) {
+      foot.append(el('span', 'meta', 'Undone ' + ago(f.undoneAt) + (f.decideAgain
+        ? '. Its sender is decided again at the next check.' : '. It will not be made again.')));
+    } else {
+      foot.append(button('Undo', '', function (b) {
+        if (!confirm('Delete this filter and take “' + f.label + '” off the ' + f.changed + ' emails it labelled?')) { return; }
+        b.disabled = true;
+        b.textContent = 'Undoing…';
+        post('/api/filters/' + f.id + '/undo').then(load, function () { b.textContent = 'Undo failed'; });
+      }), button('Decide again', '', function (b) {
+        if (!confirm('Delete this filter, take “' + f.label + '” off the ' + f.changed + ' emails it labelled, and file them afresh at the next check?')) { return; }
+        b.disabled = true;
+        b.textContent = 'Undoing…';
+        post('/api/filters/' + f.id + '/decide-again').then(load, function () { b.textContent = 'Failed'; });
+      }));
+    }
+    card.append(foot);
+    return card;
   }
 
   function renderLeft(list) {
