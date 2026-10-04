@@ -19,8 +19,10 @@ Page: https://sorter.example.test (behind the example.test sign-in).
    and the site, trained on the same samples plus older mail you never labelled. It acts only when
    at least 97% sure, and never for personal mailboxes (gmail.com, hotmail, ISP addresses).
 
-Training samples, relearned every 12 hours: under each label that a filter files to, the latest 20
-messages from 20 different senders, topped up with repeat senders when there are fewer than 20.
+Training samples, relearned every 12 hours: under each label that a filter files to, the latest 100
+messages from 100 different senders (looking back up to 500 messages), topped up with repeat senders
+when there are fewer; plus 200 older messages that have no label. A full relearn reads a few thousand
+message headers and takes a few minutes.
 
 The new filter copies the actions of the filter it learned from (skip the inbox, mark read,
 forward), or else the most common actions for that label. It covers the whole site unless the

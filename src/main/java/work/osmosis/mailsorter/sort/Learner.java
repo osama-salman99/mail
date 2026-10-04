@@ -18,9 +18,11 @@ import work.osmosis.mailsorter.gmail.GmailClient.Message;
 /**
  * Builds the {@link Model} from the mailbox as it is now.
  *
- * <p>The samples follow one rule: under each label, the <b>latest 20 messages from 20
- * different senders</b>, so one chatty sender cannot stand in for the whole label. A label with
- * fewer than 20 different senders is topped up with its latest repeat-sender mail.
+ * <p>The samples follow one rule: under each label, the <b>latest messages from different
+ * senders</b>, so one chatty sender cannot stand in for the whole label. A label with fewer
+ * different senders than that is topped up with its latest repeat-sender mail. The user first set
+ * 20 per label, then allowed more; 100 means far more of each label's senders and sites are known,
+ * which is what lets a new sender be filed by who it is rather than by guessing from words.
  */
 @Component
 public class Learner {
@@ -28,13 +30,13 @@ public class Learner {
     private static final Logger log = LoggerFactory.getLogger(Learner.class);
 
     /** Samples per label. */
-    static final int PER_LABEL = 20;
+    static final int PER_LABEL = 100;
 
     /** How far back under one label to look for different senders before settling for repeats. */
-    static final int SCAN_LIMIT = 200;
+    static final int SCAN_LIMIT = 500;
 
     /** Unlabelled mail, the word reader's "none of the above". Same rule, a larger set. */
-    static final int UNLABELLED = 40;
+    static final int UNLABELLED = 200;
     static final String UNLABELLED_QUERY = "has:nouserlabels older_than:7d -in:sent -in:chats -in:drafts";
 
     private final GmailClient gmail;
