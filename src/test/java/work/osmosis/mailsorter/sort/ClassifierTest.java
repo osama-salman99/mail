@@ -15,7 +15,14 @@ class ClassifierTest {
 
     private static final String ORDERS = "Label_1";
     private static final String BANK = "Label_2";
+    private static final String SOUTHBANK = "Label_3";
+    private static final String MISC = "Label_4";
+    private static final String UBER = "Label_5";
+    private static final String OTHER = "Label_6";
     private static final Map<String, String> LABELS = Map.of(ORDERS, "Orders", BANK, "Bank");
+    /** Shaped like a real mailbox: groups with children, and an Other. */
+    private static final Map<String, String> NESTED = Map.of(ORDERS, "Orders", BANK, "Banking",
+            SOUTHBANK, "Banking/Southbank", MISC, "Miscellaneous", UBER, "Miscellaneous/Uber", OTHER, "Other");
 
     private static Filter fromFilter(String from, String label, String... remove) {
         return new Filter("f-" + from, from, null, null, null, List.of(label), List.of(remove), null);
@@ -40,29 +47,76 @@ class ClassifierTest {
     }
 
     @Test
-    void aFriendOnGmailIsNeverFiledByWords() {
+    void aFriendOnGmailNeverGetsASiteFilterOrALabelOfTheirOwn() {
         Model model = new Model();
-        model.addFilters(List.of(fromFilter("amazon.nl", ORDERS)), LABELS);
-        for (int i = 0; i < 30; i++) {
-            model.addSample(ORDERS, Sender.parse("shop" + i + "@store" + i + ".com"), "your package has shipped");
-        }
+        model.addFilters(List.of(fromFilter("amazon.nl", ORDERS)), NESTED);
 
-        var d = classifier(model).decide(Sender.parse("Friend <friend@gmail.com>"), "your package has shipped");
+        var d = classifier(model).decide(Sender.parse("Friend <friend@gmail.com>"), "dinner on friday");
 
-        assertFalse(d.file(), "a personal mailbox is left alone");
+        assertTrue(d.file(), "nothing is left without a label");
+        assertEquals(OTHER, d.labelId());
+        assertEquals("friend@gmail.com", d.from(), "never all of gmail.com");
+        assertNull(d.newLabel());
     }
 
     @Test
-    void aSplitSiteIsLeftAlone() {
+    void northbankGetsItsOwnLabelBesideTheClosestBank() {
+        Model model = new Model();
+        model.addFilters(List.of(fromFilter("southbank.example", SOUTHBANK), fromFilter("amazon.nl", ORDERS)), NESTED);
+        for (int i = 0; i < 20; i++) {
+            model.addSample(SOUTHBANK, Sender.parse("Southbank <no-reply@southbank.example>"), "your statement and card payment");
+            model.addSample(ORDERS, Sender.parse("Amazon <ship@amazon.nl>"), "your order has shipped");
+        }
+
+        var d = classifier(model).decide(Sender.parse("Northbank <no-reply@northbank.example>"), "your monthly statement card payment");
+
+        assertTrue(d.file(), d.reason());
+        assertEquals("Banking/Northbank", d.newLabel(), d.reason());
+        assertEquals("northbank.example", d.from());
+    }
+
+    @Test
+    void aSenderLikeNothingGoesUnderMiscellaneous() {
+        Model model = new Model();
+        model.addFilters(List.of(fromFilter("amazon.nl", ORDERS)), NESTED);
+
+        var d = classifier(model).decide(Sender.parse("Fittrack <hello@fittrack.example>"), "zzz qqq");
+
+        assertEquals("Miscellaneous/Fittrack", d.newLabel(), d.reason());
+    }
+
+    @Test
+    void aHandMadeLabelWithTheSendersNameIsUsed() {
+        Model model = new Model();
+        model.addFilters(List.of(), NESTED);
+
+        var d = classifier(model).decide(Sender.parse("Uber Receipts <noreply@uber.com>"), "your trip");
+
+        assertTrue(d.file());
+        assertEquals(UBER, d.labelId());
+        assertNull(d.newLabel());
+    }
+
+    @Test
+    void theNewLabelIsSpelledTheWayTheSenderSpellsItself() {
+        assertEquals("Payco", Classifier.displayName(Sender.parse("Payco <service@payco.example>")));
+        assertEquals("Northbank", Classifier.displayName(Sender.parse("no-reply@northbank.example")));
+    }
+
+    @Test
+    void aSplitSiteFilesOnlyThisAddressUnderTheMostCommonLabel() {
         Model model = new Model();
         model.addFilters(List.of(), LABELS);
         model.labelNames.putAll(LABELS);
         model.addSample(ORDERS, Sender.parse("a@shop.example"), "order");
+        model.addSample(ORDERS, Sender.parse("d@shop.example"), "order");
         model.addSample(BANK, Sender.parse("b@shop.example"), "statement");
 
         var d = classifier(model).decide(Sender.parse("c@shop.example"), "hello");
 
-        assertFalse(d.file());
+        assertTrue(d.file(), d.reason());
+        assertEquals(ORDERS, d.labelId());
+        assertEquals("c@shop.example", d.from(), "only this address, not the whole split site");
         assertTrue(d.reason().contains("split"), d.reason());
     }
 

@@ -99,6 +99,7 @@ public class ApiController {
         out.put("archives", f.getRemoveLabelIds() != null && f.getRemoveLabelIds().contains("INBOX"));
         out.put("forwardTo", f.getForwardTo());
         out.put("undoneAt", f.getUndoneAt());
+        out.put("newLabel", f.getCreatedLabelId() != null);
         return out;
     }
 

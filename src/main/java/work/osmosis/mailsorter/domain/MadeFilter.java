@@ -78,7 +78,12 @@ public class MadeFilter {
 
     private Instant undoneAt;
 
+    /** The label this filter's sorter created for it, deleted again on undo; null for an existing label. */
+    private String createdLabelId;
+
     public Long getId() { return id; }
+    public String getCreatedLabelId() { return createdLabelId; }
+    public void setCreatedLabelId(String createdLabelId) { this.createdLabelId = createdLabelId; }
     public String getGmailFilterId() { return gmailFilterId; }
     public void setGmailFilterId(String v) { gmailFilterId = v; }
     public String getLabelId() { return labelId; }

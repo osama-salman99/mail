@@ -11,18 +11,27 @@ Page: https://sorter.example.test (behind the example.test sign-in).
 
 ## How it decides
 
+Nothing is left without a label.
+
 1. **By sender.** The exact address, then the site (amazon.de), then the brand (any amazon site).
    Evidence comes from your filters that decide on the sender alone (each counts 3) and from samples
-   of mail already under each label (each counts 1). The most specific level with evidence decides,
-   and only if one label holds at least 80% of it; a split sender is left alone.
+   of mail already under each label (each counts 1). The most specific level with evidence decides.
+   If one label holds at least 80% of it, the filter covers the site; if mail from there is split
+   between labels, the most common label gets just this one address.
 2. **By its words**, when the sender is new. A naive Bayes reader over the sender's name, the subject
-   and the site, trained on the same samples plus older mail you never labelled. It acts only when
-   at least 97% sure, and never for personal mailboxes (gmail.com, hotmail, ISP addresses).
+   and the site, trained on the same samples. It picks an existing label only when at least 97% sure,
+   never for personal mailboxes (gmail.com, hotmail, ISP addresses), and never for a label that holds
+   one company's mail: Northbank reads like Southbank, but does not belong in Banking/Southbank.
+3. **A label of its own.** Otherwise the site gets a new label named after it, beside the closest
+   label when that is at least 50% likely (Banking/Southbank is closest, so Banking/Northbank), else under
+   Miscellaneous. A label of that name you made by hand is used instead. A personal mailbox does not
+   get a label per person: that one address goes to the closest label when it is at least 50%
+   likely, else to Other. Undoing such a filter deletes the label it created.
 
 Training samples, relearned every 12 hours: under each label that a filter files to, the latest 100
 messages from 100 different senders (looking back up to 500 messages), topped up with repeat senders
-when there are fewer; plus 200 older messages that have no label. A full relearn reads a few thousand
-message headers and takes a few minutes.
+when there are fewer. Senders and subjects once read are kept, so a relearn only asks Gmail about
+mail it has not seen; the first one reads a few thousand message headers and takes about 15 minutes.
 
 The new filter copies the actions of the filter it learned from (skip the inbox, mark read,
 forward), or else the most common actions for that label. It covers the whole site unless the

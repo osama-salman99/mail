@@ -122,6 +122,7 @@
       card.append(head, el('p', 'why', f.reason));
       var meta = [];
       meta.push('Started by “' + (f.triggerSubject || '(no subject)') + '”');
+      if (f.newLabel) { meta.push('new label'); }
       meta.push('labelled ' + f.changed + (f.changed === 1 ? ' email' : ' emails'));
       if (f.archives) { meta.push('skips the inbox'); }
       if (f.forwardTo) { meta.push('forwards to ' + f.forwardTo); }

@@ -37,6 +37,9 @@ public class Model {
     /** The labels filters file mail under, by id: the only labels the sorter will ever choose. */
     final Map<String, String> labelNames = new LinkedHashMap<>();
 
+    /** Every label of the user's, by id, filed under by a filter or not: where new labels nest. */
+    final Map<String, String> allLabels = new LinkedHashMap<>();
+
     /** Per level, per key (an address, a site or a brand): label id to accumulated weight. */
     final Map<Level, Map<String, Map<String, Double>>> evidence = new HashMap<>();
 
@@ -45,6 +48,9 @@ public class Model {
 
     /** The usual actions of a filter that adds this label, for when no particular filter applies. */
     final Map<String, Template> labelTemplate = new HashMap<>();
+
+    /** Per label, the sites its mail comes from: few means it is one company's label (Banking/Southbank). */
+    final Map<String, Set<String>> labelSites = new HashMap<>();
 
     /** Word reader: per class, per token, how many sample messages contained it. */
     final Map<String, Map<String, Integer>> tokenCounts = new HashMap<>();
@@ -87,6 +93,7 @@ public class Model {
      * sender alone — which senders, sites and brands already have a home.
      */
     void addFilters(List<Filter> filters, Map<String, String> userLabels) {
+        allLabels.putAll(userLabels);
         Map<String, Map<Template, Integer>> actionCounts = new HashMap<>();
         for (Filter filter : filters) {
             List<String> userAdds = filter.addLabelIds().stream().filter(userLabels::containsKey).toList();
@@ -116,8 +123,33 @@ public class Model {
     }
 
     /** Records a filter the sorter itself just made, so the rest of the pass knows about it. */
-    void addMadeFilter(String from, String labelId, Template template) {
+    void addMadeFilter(String from, String labelId, String labelName, Template template) {
+        labelNames.putIfAbsent(labelId, labelName);
+        allLabels.putIfAbsent(labelId, labelName);
+        labelTemplate.putIfAbsent(labelId, new Template(template.addLabelIds(), template.removeLabelIds(),
+                template.forward(), null));
         addSenderToken(from, labelId, FILTER_WEIGHT, template);
+    }
+
+    /**
+     * Whether a label holds one company's mail (Banking/Southbank: southbank.example, maybe one other site) rather
+     * than a topic many senders share (Travel/Flights). A new company never joins the former.
+     */
+    boolean oneSender(String labelId) {
+        Set<String> sites = labelSites.get(labelId);
+        return sites != null && sites.size() <= 2;
+    }
+
+    /** The id of the user's label with this name, ignoring case, or null. */
+    String labelIdNamed(String name) {
+        return allLabels.entrySet().stream().filter(e -> e.getValue().equalsIgnoreCase(name))
+                .map(Map.Entry::getKey).findFirst().orElse(null);
+    }
+
+    /** Whether some label nests under this one. */
+    boolean hasChildren(String name) {
+        String prefix = name.toLowerCase(Locale.ROOT) + "/";
+        return allLabels.values().stream().anyMatch(n -> n.toLowerCase(Locale.ROOT).startsWith(prefix));
     }
 
     /** One message already under a label (or under none, for {@link #NONE}). */
@@ -125,6 +157,7 @@ public class Model {
         samples++;
         if (!NONE.equals(labelId) && sender.isKnown()) {
             add(Level.ADDRESS, sender.address(), labelId, 1);
+            labelSites.computeIfAbsent(labelId, k -> new HashSet<>()).add(sender.shared() ? sender.address() : sender.site());
             if (!sender.shared()) {
                 add(Level.SITE, sender.site(), labelId, 1);
                 add(Level.BRAND, sender.brand(), labelId, 1);

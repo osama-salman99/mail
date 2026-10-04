@@ -8,7 +8,6 @@ import java.util.Arrays;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -119,13 +118,13 @@ public class Sorter {
     }
 
     private void pass() throws IOException, InterruptedException {
-        String self = auth.account().orElse("").toLowerCase(Locale.ROOT);
         Set<String> blocked = made.findByUndoneAtIsNotNull().stream()
                 .map(MadeFilter::getCriteriaFrom).collect(Collectors.toSet());
         Classifier classifier = new Classifier(model, blocked);
 
         for (String id : gmail.search(NEW_UNLABELLED, null, 200)) {
-            if (seen.existsById(id)) {
+            // Mail left alone before (by the old rules, or the daily limit) is looked at again.
+            if (seen.findById(id).map(r -> "FILED".equals(r.getOutcome())).orElse(false)) {
                 continue;
             }
             Message message = gmail.message(id);
@@ -140,9 +139,7 @@ public class Sorter {
             record.setReceivedAt(message.date());
             record.setSeenAt(Instant.now());
 
-            Decision decision = sender.address().equals(self)
-                    ? Decision.leave(null, "Sent by you.")
-                    : classifier.decide(sender, message.subject());
+            Decision decision = classifier.decide(sender, message.subject());
             if (!decision.file()) {
                 record.setOutcome("LEFT");
                 record.setNote(clip(decision.reason(), 1000));
@@ -159,7 +156,7 @@ public class Sorter {
             MadeFilter filter = makeFilter(decision, message);
             record.setOutcome("FILED");
             record.setNote(clip(decision.reason(), 1000));
-            record.setGuessLabel(model.labelName(decision.labelId()));
+            record.setGuessLabel(filter.getLabelName());
             record.setMadeFilterId(filter.getId());
             seen.save(record);
         }
@@ -167,8 +164,19 @@ public class Sorter {
 
     private MadeFilter makeFilter(Decision decision, Message trigger) throws IOException, InterruptedException {
         Template template = decision.template();
+        String labelId = decision.labelId();
+        String labelName = labelId == null ? decision.newLabel() : model.labelName(labelId);
+        String createdLabelId = null;
+        if (labelId == null) {
+            labelId = existingLabel(decision.newLabel());
+            if (labelId == null) {
+                labelId = gmail.createLabel(decision.newLabel());
+                createdLabelId = labelId;
+                log.info("Created label {}", decision.newLabel());
+            }
+        }
         Set<String> add = new LinkedHashSet<>();
-        add.add(decision.labelId());
+        add.add(labelId);
         List<String> remove = new ArrayList<>();
         String forward = null;
         if (template != null) {
@@ -194,7 +202,7 @@ public class Sorter {
         // Apply it to the older mail, the way Gmail's "also apply to matching conversations" does —
         // and remember exactly what changed, so undo can put back only that.
         String query = "from:(" + from + ")";
-        Set<String> already = new HashSet<>(gmail.search(query, decision.labelId(), RETRO_LIMIT));
+        Set<String> already = new HashSet<>(gmail.search(query, labelId, RETRO_LIMIT));
         List<String> changed = gmail.search(query, null, RETRO_LIMIT).stream()
                 .filter(m -> !already.contains(m)).toList();
         List<String> archived = remove.contains("INBOX")
@@ -205,8 +213,9 @@ public class Sorter {
 
         MadeFilter record = new MadeFilter();
         record.setGmailFilterId(filterId);
-        record.setLabelId(decision.labelId());
-        record.setLabelName(model.labelName(decision.labelId()));
+        record.setLabelId(labelId);
+        record.setLabelName(labelName);
+        record.setCreatedLabelId(createdLabelId);
         record.setCriteriaFrom(from);
         record.setScope(decision.scope().name());
         record.setReason(clip(decision.reason(), 1000));
@@ -224,10 +233,16 @@ public class Sorter {
         record.setArchivedMessageIds(String.join(",", archived));
         record.setMarkedReadMessageIds(String.join(",", markedRead));
         made.save(record);
-        model.addMadeFilter(from, decision.labelId(), new Template(List.copyOf(add), remove, forward, from));
+        model.addMadeFilter(from, labelId, labelName, new Template(List.copyOf(add), remove, forward, from));
         log.info("Filter from:{} -> {} ({}); applied to {} older messages", from, record.getLabelName(),
                 decision.method(), changed.size());
         return record;
+    }
+
+    /** A label made in Gmail since the last relearn, by hand or by an earlier pass, with this name. */
+    private String existingLabel(String name) throws IOException, InterruptedException {
+        return gmail.labels().stream().filter(l -> l.isUser() && l.name().equalsIgnoreCase(name))
+                .map(GmailClient.Label::id).findFirst().orElse(null);
     }
 
     /**
@@ -245,6 +260,9 @@ public class Sorter {
             gmail.modify(ids(filter.getChangedMessageIds()), List.of(), ids(filter.getAddLabelIds()));
             gmail.modify(ids(filter.getArchivedMessageIds()), List.of("INBOX"), List.of());
             gmail.modify(ids(filter.getMarkedReadMessageIds()), List.of("UNREAD"), List.of());
+            if (filter.getCreatedLabelId() != null) {
+                gmail.deleteLabel(filter.getCreatedLabelId());
+            }
             filter.setUndoneAt(Instant.now());
             made.save(filter);
             log.info("Undid filter from:{} -> {}", filter.getCriteriaFrom(), filter.getLabelName());

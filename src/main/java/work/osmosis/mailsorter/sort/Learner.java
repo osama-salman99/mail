@@ -39,10 +39,6 @@ public class Learner {
     /** How far back under one label to look for different senders before settling for repeats. */
     static final int SCAN_LIMIT = 500;
 
-    /** Unlabelled mail, the word reader's "none of the above". Same rule, a larger set. */
-    static final int UNLABELLED = 200;
-    static final String UNLABELLED_QUERY = "has:nouserlabels older_than:7d -in:sent -in:chats -in:drafts";
-
     private final GmailClient gmail;
     private final KnownHeaderRepository known;
 
@@ -78,10 +74,6 @@ public class Learner {
             for (Message m : sample(null, labelId, PER_LABEL)) {
                 model.addSample(labelId, Sender.parse(m.from()), m.subject());
             }
-        }
-        progress.accept("Learning your labels: mail without a label");
-        for (Message m : sample(UNLABELLED_QUERY, null, UNLABELLED)) {
-            model.addSample(Model.NONE, Sender.parse(m.from()), m.subject());
         }
         log.info("Learned {} labels from {} filters and {} sample messages in {}s",
                 model.labelNames.size(), filters.size(), model.samples,
