@@ -2,8 +2,8 @@
 
 Files new Gmail mail that has no label by making the filter you would have made yourself.
 
-Every five minutes it looks at mail from the last two days that has none of your labels. For each
-message it decides which of your existing labels fits, creates a Gmail filter for that sender, and
+Every five minutes it looks at all mail that has none of your labels, however old. For each
+message it decides which of your labels fits (or makes one), creates a Gmail filter for that sender, and
 applies the filter to the older mail it matches — like ticking "also apply to matching
 conversations". Mail from amazon.de goes under Orders because your amazon.nl filter already does.
 

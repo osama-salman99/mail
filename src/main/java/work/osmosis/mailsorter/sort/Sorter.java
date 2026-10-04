@@ -41,8 +41,11 @@ public class Sorter {
 
     private static final Logger log = LoggerFactory.getLogger(Sorter.class);
 
-    /** New mail with no label of the user's: what this service exists to look at. */
-    static final String NEW_UNLABELLED = "has:nouserlabels newer_than:2d -in:sent -in:chats -in:drafts";
+    /**
+     * Mail with no label of the user's, however old: nothing is to stay unlabelled, and mail that
+     * arrived before the sorter (or while it was down) counts as much as today's.
+     */
+    static final String NEW_UNLABELLED = "has:nouserlabels -in:sent -in:chats -in:drafts";
 
     /** The most older messages a new filter is applied to in one go. */
     static final int RETRO_LIMIT = 5000;
