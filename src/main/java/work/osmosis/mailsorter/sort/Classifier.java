@@ -146,7 +146,13 @@ public class Classifier {
         Map.Entry<String, Double> near = best != null && best.getValue() >= MIN_NEIGHBOUR_CONFIDENCE ? best : null;
 
         // 3. Nothing fits well enough.
-        return sender.shared() ? personal(sender, near) : ownLabel(sender, near);
+        if (sender.shared()) {
+            return personal(sender, near);
+        }
+        // No one label is close, but a group of them may be: Northbank reads a little like Southbank, a
+        // little like Eastbank and a little like Payco, which together is Banking.
+        Map.Entry<String, Double> group = near == null && posterior != null ? closestGroup(posterior) : null;
+        return ownLabel(sender, near, group);
     }
 
     /** A person on gmail.com and the like: the closest label for that one address, else Other. */
@@ -173,12 +179,14 @@ public class Classifier {
      * A site nothing fits: a label named after it, beside the closest label or under Miscellaneous.
      * A label with that name already somewhere (made by hand, with no filter yet) is used instead.
      */
-    private Decision ownLabel(Sender sender, Map.Entry<String, Double> near) {
+    private Decision ownLabel(Sender sender, Map.Entry<String, Double> near, Map.Entry<String, Double> group) {
         String from = sender.site();
         String name = displayName(sender);
         String nearName = near == null ? null : model.labelName(near.getKey());
         String parent;
-        if (nearName != null && model.hasChildren(nearName)) {
+        if (group != null) {
+            parent = group.getKey();
+        } else if (nearName != null && model.hasChildren(nearName)) {
             parent = nearName;
         } else if (nearName != null && nearName.lastIndexOf('/') > 0) {
             parent = nearName.substring(0, nearName.lastIndexOf('/'));
@@ -198,7 +206,10 @@ public class Classifier {
         if (blocked.contains(from)) {
             return Decision.leave(existing, "You undid the filter for " + from + " before.");
         }
-        String why = nearName == null
+        String why = group != null
+                ? String.format("No one label is close, but it reads like your %s labels (%.0f%% together)",
+                        group.getKey(), group.getValue() * 100)
+                : nearName == null
                 ? "Nothing like it has been filed before"
                 : String.format("Closest is %s, but only %.0f%% sure", nearName, near.getValue() * 100);
         if (existing != null) {
@@ -219,6 +230,28 @@ public class Classifier {
         }
         return new Decision(true, null, from, Scope.SITE, "NEW_LABEL", near == null ? 0 : near.getValue(),
                 why + ", so it gets a label of its own: " + full + ".", template, full);
+    }
+
+    /**
+     * The group of labels (Banking, for Banking/Southbank, Banking/Eastbank…) that together hold at least
+     * {@link #MIN_NEIGHBOUR_CONFIDENCE} of the word reader's belief, or null. The catch-all group
+     * does not count: landing there is what happens anyway when nothing is close.
+     */
+    Map.Entry<String, Double> closestGroup(Map<String, Double> posterior) {
+        Map<String, Double> groups = new HashMap<>();
+        for (Map.Entry<String, Double> e : posterior.entrySet()) {
+            String name = model.labelName(e.getKey());
+            if (name == null) {
+                continue;
+            }
+            int slash = name.lastIndexOf('/');
+            String group = slash > 0 ? name.substring(0, slash) : model.hasChildren(name) ? name : null;
+            if (group != null && !group.equalsIgnoreCase(CATCH_ALL_PARENT)) {
+                groups.merge(group, e.getValue(), Double::sum);
+            }
+        }
+        return groups.entrySet().stream().max(Map.Entry.comparingByValue())
+                .filter(e -> e.getValue() >= MIN_NEIGHBOUR_CONFIDENCE).orElse(null);
     }
 
     /** How the sender writes its own name when the display name has it (Payco, not Payco). */

@@ -76,6 +76,29 @@ class ClassifierTest {
     }
 
     @Test
+    void aSenderLikeSeveralBanksAtOnceGoesUnderBanking() {
+        String eastbank = "Label_7";
+        String payco = "Label_8";
+        Map<String, String> labels = new java.util.HashMap<>(NESTED);
+        labels.put(eastbank, "Banking/Eastbank");
+        labels.put(payco, "Banking/Payco");
+        Model model = new Model();
+        model.addFilters(List.of(fromFilter("southbank.example", SOUTHBANK), fromFilter("eastbank.example", eastbank),
+                fromFilter("payco.example", payco), fromFilter("amazon.nl", ORDERS)), labels);
+        for (int i = 0; i < 20; i++) {
+            model.addSample(SOUTHBANK, Sender.parse("Southbank <no-reply@southbank.example>"), "your statement is ready");
+            model.addSample(eastbank, Sender.parse("Eastbank <info@eastbank.example>"), "your statement is ready");
+            model.addSample(payco, Sender.parse("Payco <service@payco.example>"), "your statement is ready");
+            model.addSample(ORDERS, Sender.parse("Amazon <ship@amazon.nl>"), "your order has shipped");
+        }
+
+        var d = classifier(model).decide(Sender.parse("Northbank <no-reply@northbank.example>"), "your statement is ready");
+
+        assertEquals("Banking/Northbank", d.newLabel(), d.reason());
+        assertTrue(d.reason().contains("Banking labels"), d.reason());
+    }
+
+    @Test
     void aSenderLikeNothingGoesUnderMiscellaneous() {
         Model model = new Model();
         model.addFilters(List.of(fromFilter("amazon.nl", ORDERS)), NESTED);
