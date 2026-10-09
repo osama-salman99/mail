@@ -47,9 +47,15 @@ public class Classifier {
      *                 {@code newLabel}
      * @param from     the filter's "from" criterion
      * @param newLabel the name of a label to create and file under, or null
+     * @param query    words the mail must also contain, beside the sender, or null
      */
     public record Decision(boolean file, String labelId, String from, Scope scope, String method,
-                           double confidence, String reason, Template template, String newLabel) {
+                           double confidence, String reason, Template template, String newLabel, String query) {
+
+        public Decision(boolean file, String labelId, String from, Scope scope, String method,
+                        double confidence, String reason, Template template, String newLabel) {
+            this(file, labelId, from, scope, method, confidence, reason, template, newLabel, null);
+        }
 
         static Decision leave(String closestLabelId, String reason) {
             return new Decision(false, closestLabelId, null, null, null, 0, reason, null, null);
@@ -70,6 +76,9 @@ public class Classifier {
     public Decision decide(Sender sender, String subject) {
         if (!sender.isKnown()) {
             return Decision.leave(null, "No sender address could be read.");
+        }
+        if (HiringPlatform.isOne(sender)) {
+            return hiring(sender, subject);
         }
 
         // 1. By sender, most specific level first.
@@ -122,6 +131,59 @@ public class Classifier {
         return new Decision(false, null, from, scope, ASK, 0, "A new sender; Claude is asked where it belongs.", null, null);
     }
 
+    /** What an undone filter is remembered by: its sender, and its words when it has any. */
+    static String key(String from, String query) {
+        return query == null ? from : from + " " + query;
+    }
+
+    /**
+     * Mail from a hiring platform, filed by the company named in it: one filter per company, under
+     * that company's label in the group the platform's mail already goes to (Jobs), made if needed.
+     */
+    private Decision hiring(Sender sender, String subject) {
+        String site = sender.site();
+        String company = HiringPlatform.company(sender, subject);
+        if (company == null) {
+            return Decision.leave(null, site + " sends mail for many companies, and this message does not say which.");
+        }
+        String query = "\"" + company + "\"";
+        if (blocked.contains(key(site, query))) {
+            return Decision.leave(null, "You undid the filter for " + company + " mail from " + site + " before.");
+        }
+        String group = hiringGroup(site);
+        String prefix = group.toLowerCase(Locale.ROOT) + "/";
+        String lower = company.toLowerCase(Locale.ROOT);
+        // "Acme Studios" goes under an existing Jobs/Acme.
+        String labelId = model.allLabels.entrySet().stream()
+                .filter(e -> e.getValue().toLowerCase(Locale.ROOT).startsWith(prefix))
+                .filter(e -> {
+                    String leaf = e.getValue().substring(prefix.length()).toLowerCase(Locale.ROOT);
+                    return lower.equals(leaf) || lower.startsWith(leaf + " ");
+                })
+                .map(Map.Entry::getKey).findFirst().orElse(null);
+        String why = site + " sends mail for many companies; this one is from " + company + ".";
+        if (labelId != null) {
+            return new Decision(true, labelId, site, Scope.SITE, "HIRING", 1, why + " Goes under "
+                    + model.allLabels.get(labelId) + ".", model.labelTemplate.get(labelId), null, query);
+        }
+        String name = group + "/" + company;
+        return new Decision(true, null, site, Scope.SITE, "HIRING", 1, why + " Gets a new label: " + name + ".",
+                siblingTemplate(name), name, query);
+    }
+
+    /** The group the platform's mail is mostly filed in — Jobs, from Jobs/Globex and Jobs/Umbrella. */
+    private String hiringGroup(String site) {
+        Map<String, Double> weights = model.evidence.get(Level.SITE).getOrDefault(site, Map.of());
+        Map<String, Double> groups = new java.util.HashMap<>();
+        weights.forEach((labelId, w) -> {
+            String name = model.allLabels.get(labelId);
+            if (name != null && name.contains("/")) {
+                groups.merge(name.substring(0, name.lastIndexOf('/')), w, Double::sum);
+            }
+        });
+        return groups.entrySet().stream().max(Map.Entry.comparingByValue()).map(Map.Entry::getKey).orElse("Jobs");
+    }
+
     /**
      * Claude's answer as a decision: its existing label, or a new label to make. A personal mailbox
      * never gets a label of its own, and a new label whose name you already use somewhere (made by
@@ -170,8 +232,8 @@ public class Classifier {
         String prefix = name.substring(0, slash + 1).toLowerCase(Locale.ROOT);
         return model.allLabels.entrySet().stream()
                 .filter(e -> e.getValue().toLowerCase(Locale.ROOT).startsWith(prefix))
-                .map(e -> Map.entry(e.getKey(), model.labelTemplate.get(e.getKey())))
-                .filter(e -> e.getValue() != null).findFirst()
+                .filter(e -> model.labelTemplate.get(e.getKey()) != null)
+                .map(e -> Map.entry(e.getKey(), model.labelTemplate.get(e.getKey()))).findFirst()
                 .map(e -> new Template(e.getValue().addLabelIds().stream().filter(id -> !id.equals(e.getKey())).toList(),
                         e.getValue().removeLabelIds(), null, null))
                 .orElse(null);

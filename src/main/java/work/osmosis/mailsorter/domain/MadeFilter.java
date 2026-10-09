@@ -31,6 +31,9 @@ public class MadeFilter {
     /** The filter's "from" criterion: a domain such as {@code amazon.de}, or one full address. */
     private String criteriaFrom;
 
+    /** Words the mail must also contain — the company, for a hiring platform's mail — or null. */
+    private String criteriaQuery;
+
     /** SITE when the filter covers a whole domain, ADDRESS when only one sender. */
     private String scope;
 
@@ -96,6 +99,8 @@ public class MadeFilter {
     public void setLabelName(String v) { labelName = v; }
     public String getCriteriaFrom() { return criteriaFrom; }
     public void setCriteriaFrom(String v) { criteriaFrom = v; }
+    public String getCriteriaQuery() { return criteriaQuery; }
+    public void setCriteriaQuery(String v) { criteriaQuery = v; }
     public String getScope() { return scope; }
     public void setScope(String v) { scope = v; }
     public String getReason() { return reason; }

@@ -213,4 +213,49 @@ class ClassifierTest {
         assertNull(Model.sendersOnly(new Filter("x", "amazon.nl", null, "invoice", null, List.of(ORDERS), List.of(), null)));
         assertNull(Model.sendersOnly(new Filter("x", null, null, null, "from:amazon.nl invoice", List.of(ORDERS), List.of(), null)));
     }
+
+    private static final String JOBS = "Label_10";
+    private static final String GLOBEX = "Label_11";
+    private static final String ACME = "Label_12";
+    private static final String GYM = "Label_15";
+    private static final Map<String, String> JOB_LABELS = Map.of(JOBS, "Jobs", GLOBEX, "Jobs/Globex", ACME, "Jobs/Acme",
+            GYM, "Fitness/Umbrella");
+    private static final Sender GREENHOUSE = Sender.parse("Greenhouse <no-reply@us.greenhouse-mail.io>");
+
+    private static Model greenhouseFiledUnderGlobex() {
+        Model model = new Model();
+        model.addFilters(List.of(fromFilter("no-reply@us.greenhouse-mail.io", GLOBEX)), JOB_LABELS);
+        return model;
+    }
+
+    @Test
+    void aHiringPlatformsMailIsFiledByTheCompanyNotByWhereMostOfItWent() {
+        // Greenhouse mail mostly filed under Globex must not take an Initech application with it.
+        var d = new Classifier(greenhouseFiledUnderGlobex(), Set.of("no-reply@us.greenhouse-mail.io"))
+                .decide(GREENHOUSE, "Thank you for applying to Initech");
+
+        assertTrue(d.file(), d.reason());
+        assertNull(d.labelId());
+        assertEquals("Jobs/Initech", d.newLabel());
+        assertEquals("greenhouse-mail.io", d.from());
+        assertEquals("\"Initech\"", d.query());
+    }
+
+    @Test
+    void aHiringPlatformsMailGoesUnderTheCompanysExistingJobsLabelOnly() {
+        Classifier classifier = classifier(greenhouseFiledUnderGlobex());
+
+        assertEquals(GLOBEX, classifier.decide(GREENHOUSE, "Globex: Update on your job application").labelId());
+        assertEquals(ACME, classifier.decide(GREENHOUSE, "GDPR Notification from Acme Studios").labelId());
+        // Fitness/Umbrella is the gym membership, not the job.
+        assertEquals("Jobs/Umbrella", classifier.decide(GREENHOUSE, "Yes, you applied to Umbrella!").newLabel());
+    }
+
+    @Test
+    void aHiringPlatformsMailNamingNoCompanyIsLeftAndAnUndoneCompanyStaysUndone() {
+        assertFalse(classifier(greenhouseFiledUnderGlobex()).decide(GREENHOUSE, "We want to know what you think").file());
+        var d = new Classifier(greenhouseFiledUnderGlobex(), Set.of("greenhouse-mail.io \"Initech\""))
+                .decide(GREENHOUSE, "Thank you for applying to Initech");
+        assertFalse(d.file(), d.reason());
+    }
 }

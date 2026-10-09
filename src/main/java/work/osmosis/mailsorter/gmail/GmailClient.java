@@ -121,10 +121,14 @@ public class GmailClient {
     }
 
     /** Creates a filter on the sender alone and returns its id. */
-    public String createFilter(String from, List<String> addLabelIds, List<String> removeLabelIds, String forward)
-            throws IOException, InterruptedException {
+    /** @param query words the mail must also contain, or null for the sender alone */
+    public String createFilter(String from, String query, List<String> addLabelIds, List<String> removeLabelIds,
+                               String forward) throws IOException, InterruptedException {
         ObjectNode body = json.createObjectNode();
-        body.putObject("criteria").put("from", from);
+        ObjectNode criteria = body.putObject("criteria").put("from", from);
+        if (query != null) {
+            criteria.put("query", query);
+        }
         ObjectNode action = body.putObject("action");
         addLabelIds.forEach(action.putArray("addLabelIds")::add);
         if (!removeLabelIds.isEmpty()) {

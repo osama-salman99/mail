@@ -1,0 +1,44 @@
+package work.osmosis.mailsorter.sort;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+
+import org.junit.jupiter.api.Test;
+
+class HiringPlatformTest {
+
+    private static final Sender GREENHOUSE = Sender.parse("Greenhouse <no-reply@us.greenhouse-mail.io>");
+
+    private static String company(String subject) {
+        return HiringPlatform.company(GREENHOUSE, subject);
+    }
+
+    @Test
+    void readsTheCompanyFromCommonSubjects() {
+        assertEquals("Initech", company("Thank you for applying to Initech"));
+        assertEquals("Hooli", company("Security code for your application to Hooli"));
+        assertEquals("Umbrella", company("Yes, you applied to Umbrella!"));
+        assertEquals("Acme Studios", company("Regarding your application to Acme Studios!"));
+        assertEquals("Acme Studios", company("GDPR Notification from Acme Studios"));
+        assertEquals("Globex", company("Globex: Update on your job application for Software Engineer"));
+    }
+
+    @Test
+    void readsOtherCommonShapes() {
+        assertEquals("Hooli", company("Thank you for your interest in Hooli"));
+        assertEquals("Soylent", company("Your application to Soylent for Backend Engineer"));
+        assertEquals("Umbrella", company("Thanks for applying to the Java Developer role at Umbrella"));
+    }
+
+    @Test
+    void aSubjectNamingNoCompanyGivesNone() {
+        assertNull(company("We want to know what you think"));
+        assertNull(company(null));
+    }
+
+    @Test
+    void falsBackToTheSendersNameButNotThePlatformsOwn() {
+        assertEquals("Initech", HiringPlatform.company(Sender.parse("Initech Recruiting <no-reply@hire.lever.co>"), "Hello"));
+        assertNull(HiringPlatform.company(GREENHOUSE, "Hello"));
+    }
+}

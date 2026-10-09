@@ -193,7 +193,8 @@ public class Sorter {
 
     /** The senders of undone filters, never to be filed again — except those undone to decide again. */
     static Set<String> heldBack(List<MadeFilter> undone) {
-        return undone.stream().filter(f -> !f.isDecideAgain()).map(MadeFilter::getCriteriaFrom)
+        return undone.stream().filter(f -> !f.isDecideAgain())
+                .map(f -> Classifier.key(f.getCriteriaFrom(), f.getCriteriaQuery()))
                 .collect(Collectors.toSet());
     }
 
@@ -272,7 +273,12 @@ public class Sorter {
             labelId = existingLabel(decision.newLabel());
             if (labelId == null) {
                 // A label named after a company wears its colour; the shared Other label has none.
-                BrandColour.Colour colour = "NEW_LABEL".equals(decision.method()) ? brandColour.of(decision.from()) : null;
+                String colourSite = switch (decision.method()) {
+                    case "NEW_LABEL" -> decision.from();
+                    case "HIRING" -> HiringPlatform.guessSite(labelName.substring(labelName.lastIndexOf('/') + 1));
+                    default -> null;
+                };
+                BrandColour.Colour colour = colourSite == null ? null : brandColour.of(colourSite);
                 labelId = gmail.createLabel(decision.newLabel(), colour == null ? null : colour.background(),
                         colour == null ? null : colour.text());
                 createdLabelId = labelId;
@@ -290,10 +296,11 @@ public class Sorter {
             forward = template.forward();
         }
         String from = decision.from();
+        String words = decision.query();
 
         String filterId;
         try {
-            filterId = gmail.createFilter(from, List.copyOf(add), remove, forward);
+            filterId = gmail.createFilter(from, words, List.copyOf(add), remove, forward);
         } catch (GmailException e) {
             if (forward == null || e.status >= 500) {
                 throw e;
@@ -301,12 +308,12 @@ public class Sorter {
             // Gmail can refuse a forward the account may not use any more; the label is what matters.
             log.warn("Filter with forward to {} refused ({}); making it without", forward, e.getMessage());
             forward = null;
-            filterId = gmail.createFilter(from, List.copyOf(add), remove, null);
+            filterId = gmail.createFilter(from, words, List.copyOf(add), remove, null);
         }
 
         // Apply it to the older mail, the way Gmail's "also apply to matching conversations" does —
         // and remember exactly what changed, so undo can put back only that.
-        String query = "from:(" + from + ")";
+        String query = "from:(" + from + ")" + (words == null ? "" : " " + words);
         Set<String> already = new HashSet<>(gmail.search(query, labelId, RETRO_LIMIT));
         List<String> changed = gmail.search(query, null, RETRO_LIMIT).stream()
                 .filter(m -> !already.contains(m)).toList();
@@ -322,6 +329,7 @@ public class Sorter {
         record.setLabelName(labelName);
         record.setCreatedLabelId(createdLabelId);
         record.setCriteriaFrom(from);
+        record.setCriteriaQuery(words);
         record.setScope(decision.scope().name());
         record.setReason(clip(decision.reason(), 1000));
         record.setMethod(decision.method());
@@ -338,8 +346,10 @@ public class Sorter {
         record.setArchivedMessageIds(String.join(",", archived));
         record.setMarkedReadMessageIds(String.join(",", markedRead));
         made.save(record);
-        model.addMadeFilter(from, labelId, labelName, new Template(List.copyOf(add), remove, forward, from));
-        log.info("Filter from:{} -> {} ({}); applied to {} older messages", from, record.getLabelName(),
+        if (words == null) {
+            model.addMadeFilter(from, labelId, labelName, new Template(List.copyOf(add), remove, forward, from));
+        }
+        log.info("Filter from:{}{} -> {} ({}); applied to {} older messages", from, words == null ? "" : " " + words, record.getLabelName(),
                 decision.method(), changed.size());
         return record;
     }
