@@ -103,25 +103,34 @@
     return b;
   }
 
+  function num(n) { return Number(n).toLocaleString('en-GB'); }
+
   function renderHeader(s) {
     var status = document.getElementById('status');
     var actions = document.getElementById('actions');
     actions.replaceChildren();
     if (!s.configured) {
+      status.classList.remove('chips');
       status.textContent = 'Waiting for the Google client ID and secret to be set on the server.';
     } else if (!s.connected) {
+      status.classList.remove('chips');
       status.textContent = 'Not connected to Gmail.';
       var a = el('a', 'btn primary', 'Connect Gmail');
       a.href = '/oauth/start';
       actions.append(a);
     } else {
-      var parts = ['Watching ' + (s.account || 'Gmail')];
-      if (s.activity) { parts.push(s.activity + '…'); }
-      else if (s.lastCheck) { parts.push('checked ' + ago(s.lastCheck)); }
+      // Three small chips instead of one dotted sentence: who is watched (the dot pulses while it
+      // works), when it last looked, and how much it has learned.
+      var who = el('span', 'chip who' + (s.activity ? ' busy' : ''));
+      who.append(el('span', 'dot'), el('span', '', s.account || 'Gmail'));
+      var chips = [who];
+      if (s.activity) { chips.push(el('span', 'chip', s.activity + '…')); }
+      else if (s.lastCheck) { chips.push(el('span', 'chip', 'Checked ' + ago(s.lastCheck))); }
       if (s.labels != null) {
-        parts.push('learned ' + s.labels + ' labels from ' + s.samples + ' emails');
+        chips.push(el('span', 'chip', num(s.labels) + ' labels · ' + num(s.samples) + ' emails learned'));
       }
-      status.textContent = parts.join(' · ');
+      status.replaceChildren.apply(status, chips);
+      status.classList.add('chips');
       // The rarely needed actions sit folded away under "More"; the page redraws every 15 s, so
       // whether it is open is kept across redraws.
       var more = el('details', 'more');
