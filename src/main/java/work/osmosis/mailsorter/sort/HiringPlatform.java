@@ -13,11 +13,14 @@ import java.util.regex.Pattern;
  */
 final class HiringPlatform {
 
-    /** Sites whose mail is written for whichever company is hiring. */
-    static final Set<String> SITES = Set.of(
-            "greenhouse-mail.io", "greenhouse.io", "lever.co", "ashbyhq.com", "myworkday.com",
-            "smartrecruiters.com", "workablemail.com", "workable.com", "recruitee.com", "teamtailor.com",
-            "teamtailor-mail.com", "personio.de", "bamboohr.com", "jobvite.com", "icims.com");
+    /**
+     * Brands whose mail is written for whichever company is hiring. Matched on the brand, so that
+     * every country's site is covered: iCIMS writes from icims.com and icims.eu alike.
+     */
+    static final Set<String> BRANDS = Set.of(
+            "greenhouse-mail", "greenhouse", "lever", "ashbyhq", "myworkday", "workday", "smartrecruiters",
+            "workablemail", "workable", "recruitee", "teamtailor", "teamtailor-mail", "personio", "bamboohr",
+            "jobvite", "icims", "successfactors", "taleo", "jazzhr", "breezy", "homerun", "join");
 
     /** The company in a subject, most telling shape first. */
     private static final List<Pattern> SUBJECT = List.of(
@@ -28,7 +31,10 @@ final class HiringPlatform {
             // "Globex: Update on your job application for Software Engineer"
             Pattern.compile("^(.+?)\\s*(?::|\\s-)\\s+.*\\b(?:application|interview|candidate)", Pattern.CASE_INSENSITIVE),
             // "GDPR Notification from Acme Studios", "Your interview at Soylent"
-            Pattern.compile("(?i)\\b(?:from|at)\\s+(.+?)\\s*[!.?]?$"));
+            Pattern.compile("(?i)\\b(?:from|at)\\s+(.+?)\\s*[!.?]?$"),
+            // "Your action needed: Wonka referral job link - Software Engineer"
+            Pattern.compile("(?:^|:\\s+)(\\p{Lu}[\\w.&-]*(?:\\s\\p{Lu}[\\w.&-]*){0,2})\\s+"
+                    + "(?i:referral|job|jobs|careers?|recruit\\w*|hiring|vacanc\\w*)\\b"));
 
     /** Display names that are the platform or a mailbox, not a company. */
     private static final Pattern NOT_A_COMPANY = Pattern.compile(
@@ -41,7 +47,7 @@ final class HiringPlatform {
     private HiringPlatform() { }
 
     static boolean isOne(Sender sender) {
-        return SITES.contains(sender.site());
+        return BRANDS.contains(sender.brand());
     }
 
     /** The company this message is about, or null when neither the subject nor the sender's name says. */
@@ -58,8 +64,10 @@ final class HiringPlatform {
             }
         }
         // Lever and Ashby put the company in the display name: "Initech <no-reply@hire.lever.co>".
+        // Only on a no-reply address: from a person's own address the name is the recruiter's.
         String name = sender.name();
-        if (name != null && !name.isBlank() && !NOT_A_COMPANY.matcher(name).matches()) {
+        boolean automatic = sender.address().matches("(?i)^(?:no-?reply|notifications?|do-?not-?reply)\\b.*");
+        if (automatic && name != null && !name.isBlank() && !NOT_A_COMPANY.matcher(name).matches()) {
             return clean(HIRING_SUFFIX.matcher(name).replaceAll(""));
         }
         return null;
@@ -67,7 +75,7 @@ final class HiringPlatform {
 
     /** A plausible company name, or null: short, a few words, not a phrase out of a sentence. */
     static String clean(String raw) {
-        String s = raw.replaceAll("^(?i)the\\s+", "").replaceAll("[\\s\"'!.?:,]+$", "").replaceAll("^[\\s\"']+", "").trim();
+        String s = raw.replaceAll("^(?i)the\\s+", "").replaceAll("(?i)\\.(?:com|nl|io|co|eu|de|org|net)$", "").replaceAll("[\\s\"'!.?:,]+$", "").replaceAll("^[\\s\"']+", "").trim();
         if (s.length() < 2 || s.length() > 40 || s.split("\\s+").length > 4 || !Character.isLetterOrDigit(s.charAt(0))) {
             return null;
         }

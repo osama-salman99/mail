@@ -2,6 +2,7 @@ package work.osmosis.mailsorter.sort;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
@@ -40,5 +41,14 @@ class HiringPlatformTest {
     void falsBackToTheSendersNameButNotThePlatformsOwn() {
         assertEquals("Initech", HiringPlatform.company(Sender.parse("Initech Recruiting <no-reply@hire.lever.co>"), "Hello"));
         assertNull(HiringPlatform.company(GREENHOUSE, "Hello"));
+    }
+
+    @Test
+    void readsTheCompanyFromAnIcimsReferralSentByARecruiter() {
+        Sender recruiter = Sender.parse("\"Sam Taylor\" <user135@example.com>");
+        assertTrue(HiringPlatform.isOne(recruiter), "icims.eu is iCIMS too");
+        assertEquals("Wonka", HiringPlatform.company(recruiter,
+                "Your action needed: Wonka referral job link - Software Engineer"));
+        assertNull(HiringPlatform.company(recruiter, "Hello"), "the recruiter's own name is not the company");
     }
 }
