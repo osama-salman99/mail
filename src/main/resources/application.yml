@@ -45,6 +45,8 @@ sorter:
     redirect-uri: ${GOOGLE_REDIRECT_URI:https://sorter.example.test/oauth/callback}
   # How often new mail is looked at, and how often the picture of the labels is relearned.
   check-every: ${SORTER_CHECK_EVERY:PT5M}
+  # How often Gmail is asked whether new mail came in; new mail starts a check at once.
+  watch-every: ${SORTER_WATCH_EVERY:PT20S}
   relearn-every: ${SORTER_RELEARN_EVERY:PT12H}
   # A ceiling on filters made per day. A bug or an odd day of mail should cost an evening of undo
   # at worst, not a thousand filters (Gmail's own limit).

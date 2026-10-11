@@ -114,14 +114,50 @@ public class Sorter {
         runPass(false);
     }
 
+    /** Where Gmail's change history stood at the last look; null until the first. */
+    private volatile String historyId;
+
+    /**
+     * Asks Gmail every few seconds whether anything changed, and starts a pass the moment new mail is
+     * in, instead of waiting for the next scheduled one. Asking costs next to nothing; a pass does not.
+     */
+    @Scheduled(initialDelay = 60_000, fixedDelayString = "${sorter.watch-every}")
+    public void watch() {
+        // A pass under way now finds the new mail itself, or the next look sees it again.
+        if (!auth.isConnected() || lock.isLocked()) {
+            return;
+        }
+        try {
+            if (historyId == null) {
+                historyId = gmail.historyId();
+                return;
+            }
+            GmailClient.Changes changes = gmail.changesSince(historyId);
+            if (changes == null) {
+                // Too far behind to say what changed (down for a week): look at everything once.
+                historyId = gmail.historyId();
+                runPass(false);
+            } else if (!changes.newMail() || runPass(false)) {
+                historyId = changes.historyId();
+            }
+        } catch (GoogleAuth.NotConnectedException e) {
+            // The page says so; nothing to watch until reconnected.
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } catch (Exception e) {
+            log.warn("Could not ask Gmail what changed: {}", e.getMessage());
+        }
+    }
+
     /** Starts a pass now, in the background. {@code relearn} rebuilds the model first. */
     public void runSoon(boolean relearn) {
         background.submit(() -> runPass(relearn));
     }
 
-    private void runPass(boolean relearn) {
+    /** Runs a pass unless one is running already; whether it ran. */
+    private boolean runPass(boolean relearn) {
         if (!auth.isConnected() || !lock.tryLock()) {
-            return;
+            return false;
         }
         try {
             if (relearn || relearnNext || model == null || model.builtAt().isBefore(Instant.now().minus(relearnEvery))) {
@@ -145,6 +181,7 @@ public class Sorter {
             activity = null;
             lock.unlock();
         }
+        return true;
     }
 
     private void pass() throws IOException, InterruptedException {

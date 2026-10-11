@@ -40,4 +40,15 @@ class GmailClientTest {
         assertNull(plain.background());
         assertNull(plain.text());
     }
+
+    @Test
+    void arrivedMailCountsAsNewButSentAndDraftedMailDoesNot() throws Exception {
+        var mapper = new ObjectMapper();
+        assertTrue(GmailClient.hasIncoming(mapper.readTree("""
+                {"history":[{"messagesAdded":[{"message":{"id":"a","labelIds":["DRAFT"]}}]},
+                            {"messagesAdded":[{"message":{"id":"b","labelIds":["INBOX","UNREAD"]}}]}]}""")));
+        assertFalse(GmailClient.hasIncoming(mapper.readTree("""
+                {"history":[{"messagesAdded":[{"message":{"id":"a","labelIds":["SENT"]}}]}]}""")));
+        assertFalse(GmailClient.hasIncoming(mapper.readTree("{\"historyId\":\"42\"}")), "nothing changed");
+    }
 }

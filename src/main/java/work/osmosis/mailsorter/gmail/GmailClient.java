@@ -92,6 +92,56 @@ public class GmailClient {
         return call("GET", "profile", null).path("emailAddress").asText();
     }
 
+    /** Where the mailbox's change history stands now: the point to ask for changes since. */
+    public String historyId() throws IOException, InterruptedException {
+        return call("GET", "profile", null).path("historyId").asText();
+    }
+
+    /**
+     * @param historyId where the history stands after these changes
+     * @param newMail   whether any of them is mail that arrived, not mail sent or drafted
+     */
+    public record Changes(String historyId, boolean newMail) { }
+
+    /**
+     * What changed since {@code historyId}: a call of two quota units, cheap enough to make every few
+     * seconds. Null when that point is too old for Gmail to answer from (it keeps about a week).
+     */
+    public Changes changesSince(String historyId) throws IOException, InterruptedException {
+        String latest = historyId;
+        boolean newMail = false;
+        String pageToken = null;
+        do {
+            JsonNode page;
+            try {
+                page = call("GET", "history?historyTypes=messageAdded&maxResults=" + PAGE + "&startHistoryId="
+                        + enc(historyId) + (pageToken == null ? "" : "&pageToken=" + enc(pageToken)), null);
+            } catch (GmailException e) {
+                if (e.status == 404) {
+                    return null;
+                }
+                throw e;
+            }
+            newMail |= hasIncoming(page);
+            latest = page.path("historyId").asText(latest);
+            pageToken = text(page, "nextPageToken");
+        } while (pageToken != null);
+        return new Changes(latest, newMail);
+    }
+
+    /** Whether a page of history holds a message that arrived: not one of the user's own sent or drafted. */
+    static boolean hasIncoming(JsonNode page) {
+        for (JsonNode record : page.path("history")) {
+            for (JsonNode added : record.path("messagesAdded")) {
+                List<String> labels = strings(added.path("message").path("labelIds"));
+                if (!labels.contains("SENT") && !labels.contains("DRAFT") && !labels.contains("CHAT")) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     public List<Label> labels() throws IOException, InterruptedException {
         List<Label> labels = new ArrayList<>();
         for (JsonNode node : call("GET", "labels", null).path("labels")) {
