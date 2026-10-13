@@ -140,7 +140,10 @@ h2::before {
     touch-action: manipulation;
     transition: background 200ms ease, border-color 200ms ease, box-shadow 200ms ease, transform 200ms cubic-bezier(.2, .8, .3, 1);
 }
-.btn:hover { background: rgba(255, 255, 255, .10); border-color: rgba(255, 255, 255, .22); }
+@media (hover: hover) and (pointer: fine) {
+    .btn:hover { background: rgba(255, 255, 255, .10); border-color: rgba(255, 255, 255, .22); }
+}
+.btn:active { background: rgba(255, 255, 255, .10); border-color: rgba(255, 255, 255, .22); transition-duration: 60ms; }
 .btn:active { transform: scale(.985); transition-duration: 90ms; }
 .btn.primary {
     background: var(--gold);
@@ -149,7 +152,10 @@ h2::before {
     font-weight: 800;
     letter-spacing: -.01em;
 }
-.btn.primary:hover { box-shadow: 0 0 26px color-mix(in srgb, var(--gold) 45%, transparent); transform: translateY(-1px); }
+@media (hover: hover) and (pointer: fine) {
+    .btn.primary:hover { box-shadow: 0 0 26px color-mix(in srgb, var(--gold) 45%, transparent); transform: translateY(-1px); }
+}
+.btn.primary:active { box-shadow: 0 0 26px color-mix(in srgb, var(--gold) 45%, transparent); transform: translateY(-1px); transition-duration: 60ms; }
 .btn.small { padding: 5px 12px; font-size: 13px; border-radius: 10px; }
 /* .btn's display would otherwise override the hidden attribute and show "Show undone (0)". */
 .btn[hidden] { display: none; }
@@ -171,7 +177,11 @@ h2::before {
 .more summary::-webkit-details-marker { display: none; }
 .more summary::after { content: " ▾"; }
 .more[open] summary::after { content: " ▴"; }
-.more summary:hover, .more[open] summary { color: var(--text); background: rgba(255, 255, 255, .06); }
+.more[open] summary { color: var(--text); background: rgba(255, 255, 255, .06); }
+@media (hover: hover) and (pointer: fine) {
+    .more summary:hover { color: var(--text); background: rgba(255, 255, 255, .06); }
+}
+.more summary:active { color: var(--text); background: rgba(255, 255, 255, .06); transition-duration: 60ms; }
 .more summary:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 .moremenu {
     position: absolute;
@@ -198,7 +208,10 @@ h2::before {
     background: none;
     color: var(--text);
 }
-.btn.menuitem:hover { background: rgba(255, 255, 255, .08); }
+@media (hover: hover) and (pointer: fine) {
+    .btn.menuitem:hover { background: rgba(255, 255, 255, .08); }
+}
+.btn.menuitem:active { background: rgba(255, 255, 255, .08); transition-duration: 60ms; }
 .btn.menuitem:focus-visible { outline-offset: -2px; }
 .btn.menuitem.danger { color: color-mix(in srgb, var(--ember) 80%, var(--text)); }
 
@@ -245,7 +258,10 @@ h2::before {
     opacity: .22;
     pointer-events: none;
 }
-.card:hover { background: rgba(255, 255, 255, .065); border-color: rgba(255, 255, 255, .16); }
+@media (hover: hover) and (pointer: fine) {
+    .card:hover { background: rgba(255, 255, 255, .065); border-color: rgba(255, 255, 255, .16); }
+}
+.card:active { background: rgba(255, 255, 255, .065); border-color: rgba(255, 255, 255, .16); transition-duration: 60ms; }
 .card.undone { opacity: .5; }
 .card.undone::before { opacity: 0; }
 
@@ -271,8 +287,10 @@ h2::before {
     transform-origin: bottom center;
     transition: transform 220ms cubic-bezier(.2, .8, .3, 1);
 }
-.deck:hover .peek { transform: translateY(calc(var(--i) * 10px)) scaleX(calc(1 - var(--i) * .035)); }
-.deck:hover { margin-bottom: calc(var(--peeks) * 10px); }
+@media (hover: hover) and (pointer: fine) {
+    .deck:hover .peek { transform: translateY(calc(var(--i) * 10px)) scaleX(calc(1 - var(--i) * .035)); }
+    .deck:hover { margin-bottom: calc(var(--peeks) * 10px); }
+}
 .deck { transition: margin-bottom 220ms cubic-bezier(.2, .8, .3, 1); }
 .btn.spreadbtn { margin-left: auto; color: var(--gold); border-color: color-mix(in srgb, var(--gold) 35%, transparent); }
 /* Spread out: the label's cards in a column; a click on any of them gathers the stack again. */
@@ -314,7 +332,11 @@ a { color: var(--gold); }
 
 @media (prefers-reduced-motion: reduce) {
     .field { animation: none; }
-    .btn, .btn.primary:hover, .btn:active { transition: none; transform: none; }
+    .btn,
+    .btn:active { transition: none; transform: none; }
+    @media (hover: hover) and (pointer: fine) {
+        .btn.primary:hover { transition: none; transform: none; }
+    }
 }
 
 /* The fleet's build chip: same look on every example.test page. */

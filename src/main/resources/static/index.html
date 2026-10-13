@@ -294,5 +294,9 @@
   setInterval(function () { if (!document.hidden) { load(); } }, 15000);
 })();
 </script>
+<script>
+  // iOS Safari only applies :active (the pressed look) once some touch listener exists.
+  document.addEventListener('touchstart', function () {}, { passive: true });
+</script>
 </body>
 </html>
