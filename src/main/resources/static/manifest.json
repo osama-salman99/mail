@@ -1,0 +1,16 @@
+{
+  "name": "Mail sorter",
+  "short_name": "Sorter",
+  "description": "Files new Gmail under the right label, and asks Claude when the sender is new.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#120E1A",
+  "theme_color": "#120E1A",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
