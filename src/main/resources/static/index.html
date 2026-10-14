@@ -122,15 +122,15 @@
       a.href = '/oauth/start';
       actions.append(a);
     } else {
-      // Three small chips instead of one dotted sentence: who is watched (the dot pulses while it
-      // works), when it last looked, and how much it has learned.
+      // Small chips instead of one dotted sentence: who is watched (the dot pulses while it works),
+      // when it last looked, and how many labels and emails it has learned from.
       var who = el('span', 'chip who' + (s.activity ? ' busy' : ''));
       who.append(el('span', 'dot'), el('span', '', s.account || 'Gmail'));
       var chips = [who];
       if (s.activity) { chips.push(el('span', 'chip', s.activity + '…')); }
       else if (s.lastCheck) { chips.push(el('span', 'chip', 'Checked ' + ago(s.lastCheck))); }
       if (s.labels != null) {
-        chips.push(el('span', 'chip', num(s.labels) + ' labels · ' + num(s.samples) + ' emails learned'));
+        chips.push(el('span', 'chip', num(s.labels) + ' labels'), el('span', 'chip', num(s.samples) + ' emails'));
       }
       status.replaceChildren.apply(status, chips);
       status.classList.add('chips');
