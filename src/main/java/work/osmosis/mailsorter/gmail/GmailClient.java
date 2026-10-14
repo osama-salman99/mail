@@ -170,6 +170,13 @@ public class GmailClient {
         return filters;
     }
 
+    /** Every filter as Gmail gives it: all its criteria and actions, for showing rather than sorting. */
+    public List<JsonNode> rawFilters() throws IOException, InterruptedException {
+        List<JsonNode> filters = new ArrayList<>();
+        call("GET", "settings/filters", null).path("filter").forEach(filters::add);
+        return filters;
+    }
+
     /** Creates a filter on the sender alone and returns its id. */
     /** @param query words the mail must also contain, or null for the sender alone */
     public String createFilter(String from, String query, List<String> addLabelIds, List<String> removeLabelIds,
