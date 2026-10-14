@@ -102,9 +102,11 @@ public class ApiController {
         out.put("label", label != null ? label.name() : f.getLabelName());
         out.put("labelBackground", label != null ? label.background() : null);
         out.put("labelText", label != null ? label.text() : null);
-        out.put("from", f.getCriteriaQuery() == null ? f.getCriteriaFrom()
-                : f.getCriteriaQuery().equals(Classifier.NOT_JOB_MAIL) ? f.getCriteriaFrom() + ", not about a job"
-                : f.getCriteriaFrom() + " mentioning " + f.getCriteriaQuery());
+        // As chips: the senders, then whether job mail is kept out or which words must appear.
+        String query = f.getCriteriaQuery();
+        out.put("fromValues", LabelRules.alternatives(f.getCriteriaFrom() == null ? "" : f.getCriteriaFrom()));
+        out.put("notJobs", Classifier.NOT_JOB_MAIL.equals(query));
+        out.put("words", query == null || Classifier.NOT_JOB_MAIL.equals(query) ? null : query);
         out.put("scope", f.getScope());
         out.put("reason", f.getReason());
         out.put("method", f.getMethod());

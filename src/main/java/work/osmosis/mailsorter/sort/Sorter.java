@@ -161,12 +161,12 @@ public class Sorter {
         }
         try {
             if (relearn || relearnNext || model == null || model.builtAt().isBefore(Instant.now().minus(relearnEvery))) {
-                activity = "Learning your labels";
+                activity = "Learning";
                 auth.rememberAccount(gmail.accountEmail());
                 relearnNext = false;
                 model = learner.learn(step -> activity = step);
             }
-            activity = "Checking new mail";
+            activity = "Checking";
             pass();
             lastCheck = Instant.now();
             lastProblem = null;
@@ -242,7 +242,7 @@ public class Sorter {
      * be reached they are left for the next pass: a wrong label is worse than one a few minutes late.
      */
     private void ask(Classifier classifier, Map<String, Asked> asking) throws IOException, InterruptedException {
-        activity = "Asking Claude about " + asking.size() + (asking.size() == 1 ? " new sender" : " new senders");
+        activity = "Asking Claude · " + asking.size();
         List<LabelAdvisor.Case> cases = new ArrayList<>();
         for (Asked a : asking.values()) {
             List<String> subjects = gmail.messages(gmail.search("from:(" + a.decision().from() + ")", null, SUBJECTS_SHOWN))

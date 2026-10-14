@@ -311,7 +311,42 @@ h2::before {
 
 .from { font-weight: 500; overflow-wrap: anywhere; }
 .when { margin-left: auto; color: var(--soft); font-size: 13px; font-weight: 300; white-space: nowrap; }
-.why { margin: 8px 0 0; font-weight: 300; }
+/* A card's facts, as small tags instead of sentences. */
+.card .rule { margin-top: 10px; }
+.tags { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 6px; margin-top: 10px; }
+.tag {
+    font-size: 12px;
+    padding: 1px 9px;
+    border-radius: 999px;
+    color: var(--soft);
+    border: 1px solid rgba(255, 255, 255, .14);
+    white-space: nowrap;
+}
+.tag.how { color: var(--text); background: rgba(255, 255, 255, .08); }
+.tags .pill { font-size: 12px; padding: 1px 8px; }
+/* The email that started it, in quotes, cut to one line. */
+.subject {
+    margin: 10px 0 0;
+    color: var(--soft);
+    font-size: 13px;
+    font-weight: 300;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.subject::before { content: '“'; }
+.subject::after { content: '”'; }
+.key.notkey { color: color-mix(in srgb, var(--ember) 70%, var(--text)); }
+.val.struck {
+    text-decoration: line-through;
+    text-decoration-color: color-mix(in srgb, var(--ember) 80%, transparent);
+    background: color-mix(in srgb, var(--ember) 12%, transparent);
+    border-color: color-mix(in srgb, var(--ember) 28%, transparent);
+    color: color-mix(in srgb, var(--ember) 35%, var(--text));
+}
+.problemfold summary { cursor: pointer; font-weight: 800; list-style: none; }
+.problemfold summary::-webkit-details-marker { display: none; }
+.problemtext { margin-top: 6px; font-weight: 300; overflow-wrap: anywhere; }
 .meta { margin: 6px 0 0; color: var(--soft); font-size: 13px; font-weight: 300; overflow-wrap: anywhere; }
 .cardfoot { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .cardfoot .btn { padding: 5px 12px; font-size: 13px; border-radius: 10px; }

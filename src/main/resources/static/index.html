@@ -36,12 +36,12 @@
       <h2>Filters made</h2>
       <button type="button" class="btn small" id="toggle-undone" hidden></button>
     </div>
-    <div class="list" id="filters"><div class="empty">None yet.</div></div>
+    <div class="list" id="filters"><div class="empty">—</div></div>
   </section>
 
   <section>
     <h2>Left alone</h2>
-    <div class="list" id="left"><div class="empty">Nothing yet.</div></div>
+    <div class="list" id="left"><div class="empty">—</div></div>
   </section>
   </div>
 
@@ -126,10 +126,10 @@
     actions.replaceChildren();
     if (!s.configured) {
       status.classList.remove('chips');
-      status.textContent = 'Waiting for the Google client ID and secret to be set on the server.';
+      status.textContent = 'Not set up';
     } else if (!s.connected) {
       status.classList.remove('chips');
-      status.textContent = 'Not connected to Gmail.';
+      status.textContent = 'Not connected';
       var a = el('a', 'btn primary', 'Connect Gmail');
       a.href = '/oauth/start';
       actions.append(a);
@@ -155,11 +155,11 @@
       more.append(el('summary', '', 'More'), menu);
       menu.append(
         button('Relearn labels', 'menuitem', function (b) {
-          if (!confirm('Read all your labels and filters again? It takes about 20 seconds; nothing in Gmail changes.')) { return; }
+          if (!confirm('Relearn labels?')) { return; }
           b.disabled = true; post('/api/relearn').then(load);
         }),
         button('Disconnect', 'menuitem danger', function (b) {
-          if (!confirm('Stop sorting and forget the Gmail sign-in?')) { return; }
+          if (!confirm('Disconnect Gmail?')) { return; }
           b.disabled = true; post('/api/disconnect').then(load);
         }));
       actions.append(
@@ -171,8 +171,40 @@
     var text = fromUrl || s.problem;
     problem.hidden = !text;
     document.getElementById('field').classList.toggle('fail', !!text);
-    problem.textContent = text || '';
+    // A short tag up front; the full message folded away under it.
+    if (text) {
+      var fold = el('details', 'problemfold');
+      fold.append(el('summary', '', '⚠ ' + problemTag(text)), el('div', 'problemtext', text));
+      problem.replaceChildren(fold);
+    } else {
+      problem.replaceChildren();
+    }
   }
+
+  function problemTag(text) {
+    if (/Claude/.test(text)) { return 'Claude unreachable'; }
+    if (/daily limit/.test(text)) { return 'Daily limit'; }
+    if (/connect|token|sign/i.test(text)) { return 'Gmail sign-in'; }
+    return 'Error';
+  }
+
+  // How a filter came about, as one tag.
+  var HOW = { SENDER: 'same sender', CLAUDE: 'Claude', NEW_LABEL: 'Claude', OTHER: 'Claude', HIRING: 'hiring site' };
+
+  // Why mail was left alone, as one tag; the full reason stays in the data.
+  function whyTag(why) {
+    if (!why) { return null; }
+    if (/^You undid/.test(why)) { return 'undone before'; }
+    if (/many companies/.test(why)) { return 'unknown company'; }
+    if (/^Waiting for Claude/.test(why)) { return 'waiting for Claude'; }
+    if (/^Claude/.test(why)) { return 'Claude unsure'; }
+    if (/split between labels|about jobs and about other/.test(why)) { return 'mixed sender'; }
+    if (/No sender address/.test(why)) { return 'no sender'; }
+    if (/personal|mailbox/i.test(why)) { return 'person'; }
+    return 'unsure';
+  }
+
+  function tag(text, cls) { return el('span', 'tag' + (cls ? ' ' + cls : ''), text); }
 
   // In the label's own Gmail colours; a label with none looks the way Gmail shows it, plain grey.
   function labelPill(f) {
@@ -189,12 +221,12 @@
     var undone = all.filter(function (f) { return f.undoneAt; }).length;
     var toggle = document.getElementById('toggle-undone');
     toggle.hidden = !undone;
-    toggle.textContent = (showUndone ? 'Hide' : 'Show') + ' undone (' + undone + ')';
+    toggle.textContent = 'Undone · ' + undone;
     toggle.setAttribute('aria-pressed', showUndone ? 'true' : 'false');
     var list = showUndone ? all : all.filter(function (f) { return !f.undoneAt; });
     var box = document.getElementById('filters');
     if (!list.length) {
-      box.replaceChildren(el('div', 'empty', all.length ? 'None active; ' + undone + ' undone.' : 'None yet.'));
+      box.replaceChildren(el('div', 'empty', '—'));
       return;
     }
     // One stack per label, newest card on top; the stack with the newest card comes first.
@@ -245,27 +277,33 @@
     // Each card is lit from below in its label's own Gmail colour.
     if (f.labelBackground) { card.style.setProperty('--c', f.labelBackground); }
     var head = el('div', 'cardhead');
-    head.append(labelPill(f), el('span', 'from', 'from ' + f.from), el('span', 'when', ago(f.createdAt)));
-    card.append(head, el('p', 'why', f.reason));
-    var meta = [];
-    meta.push('Started by “' + (f.triggerSubject || '(no subject)') + '”');
-    if (f.newLabel) { meta.push('new label'); }
-    meta.push('labelled ' + f.changed + (f.changed === 1 ? ' email' : ' emails'));
-    if (f.archives) { meta.push('skips the inbox'); }
-    if (f.forwardTo) { meta.push('forwards to ' + f.forwardTo); }
-    card.append(el('p', 'meta', meta.join(' · ')));
+    head.append(labelPill(f), el('span', 'when', ago(f.createdAt)));
+    var rule = el('div', 'rule');
+    rule.append(el('span', 'key', 'from'));
+    f.fromValues.forEach(function (v) { rule.append(el('span', 'val', v)); });
+    if (f.notJobs) { rule.append(el('span', 'key notkey', 'not'), el('span', 'val struck', 'job mail')); }
+    if (f.words) { rule.append(el('span', 'key', 'has'), el('span', 'val', f.words)); }
+    card.append(head, rule);
+    // A card's facts as tags: how it came about, what it did, and the email that started it.
+    var tags = el('div', 'tags');
+    tags.append(tag(HOW[f.method] || f.method, 'how'));
+    if (f.newLabel) { tags.append(tag('new label', 'how')); }
+    tags.append(tag(num(f.changed) + ' ✉'));
+    if (f.archives) { tags.append(tag('skip inbox')); }
+    if (f.forwardTo) { tags.append(tag('→ ' + f.forwardTo)); }
+    card.append(tags);
+    if (f.triggerSubject) { card.append(el('p', 'subject', f.triggerSubject)); }
     var foot = el('div', 'cardfoot');
     if (f.undoneAt) {
-      foot.append(el('span', 'meta', 'Undone ' + ago(f.undoneAt) + (f.decideAgain
-        ? '. Its sender is decided again at the next check.' : '. It will not be made again.')));
+      foot.append(tag('undone ' + ago(f.undoneAt)), f.decideAgain ? tag('↻ next check') : tag('never again'));
     } else {
       foot.append(button('Undo', '', function (b) {
-        if (!confirm('Delete this filter and take “' + f.label + '” off the ' + f.changed + ' emails it labelled?')) { return; }
+        if (!confirm('Undo · ' + f.label + ' · ' + f.changed + ' ✉')) { return; }
         b.disabled = true;
         b.textContent = 'Undoing…';
         post('/api/filters/' + f.id + '/undo').then(load, function () { b.textContent = 'Undo failed'; });
       }), button('Decide again', '', function (b) {
-        if (!confirm('Delete this filter, take “' + f.label + '” off the ' + f.changed + ' emails it labelled, and file them afresh at the next check?')) { return; }
+        if (!confirm('Decide again · ' + f.label + ' · ' + f.changed + ' ✉')) { return; }
         b.disabled = true;
         b.textContent = 'Undoing…';
         post('/api/filters/' + f.id + '/decide-again').then(load, function () { b.textContent = 'Failed'; });
@@ -277,12 +315,18 @@
 
   function renderLeft(list) {
     var box = document.getElementById('left');
-    if (!list.length) { box.replaceChildren(el('div', 'empty', 'Nothing yet.')); return; }
+    if (!list.length) { box.replaceChildren(el('div', 'empty', '—')); return; }
     box.replaceChildren.apply(box, list.map(function (m) {
       var card = el('div', 'card');
       var head = el('div', 'cardhead');
-      head.append(el('span', 'from', m.from || '(unknown sender)'), el('span', 'when', ago(m.seenAt)));
-      card.append(head, el('p', 'meta', m.subject || '(no subject)'), el('p', 'why', m.why));
+      head.append(el('span', 'from', m.from || '—'), el('span', 'when', ago(m.seenAt)));
+      card.append(head);
+      if (m.subject) { card.append(el('p', 'subject', m.subject)); }
+      var tags = el('div', 'tags');
+      var t = whyTag(m.why);
+      if (t) { tags.append(tag(t, 'how')); }
+      if (m.closest) { tags.append(el('span', 'key', 'closest'), labelPill({ label: m.closest })); }
+      card.append(tags);
       return card;
     }));
   }
@@ -296,7 +340,7 @@
         renderLeft(s.left || []);
       })
       .catch(function () {
-        document.getElementById('status').textContent = 'Could not reach the sorter.';
+        document.getElementById('status').textContent = 'Offline';
       });
   }
 
