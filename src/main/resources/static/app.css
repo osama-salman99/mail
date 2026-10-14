@@ -489,6 +489,11 @@ a { color: var(--gold); }
     color: #f87171;
 }
 
+/* Opened from the home screen, the page runs into the phone's rounded corners and under the
+   home bar, which clip a tab pinned to the corner. There it floats as a small badge instead,
+   above the home bar and clear of the curve. */
+@media (display-mode:standalone){#osmosis-ver{left:14px;bottom:max(10px,env(safe-area-inset-bottom));margin-bottom:0;border:1px solid rgba(128,128,128,.28);border-radius:6px}}
+
 /* The phone turns addresses and site names into underlined links on its own; keep them plain text. */
 a[x-apple-data-detectors], a[href^="mailto:"], a[href^="tel:"], .chip a, .v a, .val a, .from a, .lpeek a {
     color: inherit !important;
