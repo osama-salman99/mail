@@ -11,8 +11,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.boot.context.event.ApplicationReadyEvent;
-import org.springframework.context.event.EventListener;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 import work.osmosis.mailsorter.domain.MadeFilter;
@@ -48,9 +47,10 @@ public class LabelsController {
         this.made = made;
     }
 
-    /** Read once at start-up, so even the first visit after a restart is instant. */
-    @EventListener(ApplicationReadyEvent.class)
-    public void warm() {
+    /** Read at start-up and every five minutes after, so even a visit after a quiet spell finds a recent
+     *  copy; edits made straight in Gmail show up within that time. Two Gmail calls each time. */
+    @Scheduled(initialDelay = 0, fixedDelay = 300_000)
+    public void keepFresh() {
         refreshLater();
     }
 
