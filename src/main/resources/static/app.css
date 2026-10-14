@@ -422,7 +422,6 @@ a { color: var(--gold); }
 .chev { color: var(--soft); font-size: 18px; line-height: 1; transition: transform .2s; }
 .lhead[aria-expanded="true"] .chev { transform: rotate(90deg); }
 .lrow.bare .lhead { cursor: default; opacity: .45; }
-.lrow.undone .lhead { opacity: .45; }
 .lgrp { color: var(--soft); font-weight: 300; }
 .lname.small { font-size: 13px; }
 .lbody .subject { margin: 0; }

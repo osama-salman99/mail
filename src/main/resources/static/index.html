@@ -35,7 +35,6 @@
   <section>
     <div class="sectionhead">
       <h2>Filters made</h2>
-      <button type="button" class="btn small" id="toggle-undone" hidden></button>
     </div>
     <div class="list" id="filters"><div class="empty">—</div></div>
   </section>
@@ -59,7 +58,6 @@
   'use strict';
 
   var csrf = null;
-  var showUndone = false;
   var moreOpen = false;
   // A click anywhere else, or Escape, closes the More menu.
   function closeMore() {
@@ -70,11 +68,6 @@
   document.addEventListener('click', function (e) { if (!e.target.closest('.more')) { closeMore(); } });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { closeMore(); } });
   var lastFilters = [];
-
-  document.getElementById('toggle-undone').addEventListener('click', function () {
-    showUndone = !showUndone;
-    renderFilters(lastFilters);
-  });
 
   function csrfToken(force) {
     if (csrf && !force) { return Promise.resolve(csrf); }
@@ -249,12 +242,8 @@
 
   function renderFilters(all) {
     lastFilters = all;
-    var undone = all.filter(function (f) { return f.undoneAt; }).length;
-    var toggle = document.getElementById('toggle-undone');
-    toggle.hidden = !undone;
-    toggle.textContent = 'Undone · ' + undone;
-    toggle.setAttribute('aria-pressed', showUndone ? 'true' : 'false');
-    var list = showUndone ? all : all.filter(function (f) { return !f.undoneAt; });
+    // A filter that was taken back is gone from Gmail, so it is gone from here too.
+    var list = all.filter(function (f) { return !f.undoneAt; });
     var box = document.getElementById('filters');
     if (!list.length) {
       box.replaceChildren(el('div', 'empty', '—'));
@@ -269,7 +258,7 @@
   function filterRow(f) {
     var peek = peekChips(f.fromValues, num(f.changed) + ' ✉');
     return slimRow('f' + f.id, f.labelBackground, labelName(f.label), peek,
-      f.undoneAt ? 'undone' : ago(f.createdAt), function () { return filterBody(f); }, f.undoneAt ? 'undone' : '');
+      ago(f.createdAt), function () { return filterBody(f); });
   }
 
   function filterBody(f) {
@@ -283,23 +272,20 @@
     if (f.newLabel) { tags.append(tag('new label')); }
     if (f.archives) { tags.append(tag('skip inbox')); }
     if (f.forwardTo) { tags.append(tag('→ ' + f.forwardTo)); }
-    if (f.undoneAt) { tags.append(tag('undone ' + ago(f.undoneAt)), tag(f.decideAgain ? '↻ next check' : 'never again')); }
     b.append(tags);
-    if (!f.undoneAt) {
-      var acts = el('div', 'vals acts');
-      acts.append(button('Undo', 'small', function (btn) {
-        if (!confirm('Undo · ' + f.label + ' · ' + f.changed + ' ✉')) { return; }
-        btn.disabled = true;
-        btn.textContent = 'Undoing…';
-        post('/api/filters/' + f.id + '/undo').then(load, function () { btn.textContent = 'Undo failed'; });
-      }), button('Decide again', 'small', function (btn) {
-        if (!confirm('Decide again · ' + f.label + ' · ' + f.changed + ' ✉')) { return; }
-        btn.disabled = true;
-        btn.textContent = 'Undoing…';
-        post('/api/filters/' + f.id + '/decide-again').then(load, function () { btn.textContent = 'Failed'; });
-      }));
-      b.append(acts);
-    }
+    var acts = el('div', 'vals acts');
+    acts.append(button('Undo', 'small', function (btn) {
+      if (!confirm('Undo · ' + f.label + ' · ' + f.changed + ' ✉')) { return; }
+      btn.disabled = true;
+      btn.textContent = 'Undoing…';
+      post('/api/filters/' + f.id + '/undo').then(load, function () { btn.textContent = 'Undo failed'; });
+    }), button('Decide again', 'small', function (btn) {
+      if (!confirm('Decide again · ' + f.label + ' · ' + f.changed + ' ✉')) { return; }
+      btn.disabled = true;
+      btn.textContent = 'Undoing…';
+      post('/api/filters/' + f.id + '/decide-again').then(load, function () { btn.textContent = 'Failed'; });
+    }));
+    b.append(acts);
     return b;
   }
 
