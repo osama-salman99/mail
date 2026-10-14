@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Mail sorter</title>
 <meta name="color-scheme" content="dark">
+<meta name="format-detection" content="telephone=no, date=no, email=no, address=no, url=no">
 <meta name="theme-color" content="#120E1A">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -344,13 +345,14 @@
       });
   }
 
-  // ── Labels: every label, and the rules that file mail under it, as chips ──
+  // ── Labels: one slim row per label, its rules opened by a tap ──
   var lastLabels = null;
   var opened = {};
   var KEYS = { from: 'from', to: 'to', subject: 'subject', has: 'has' };
   var ALSO = { archive: 'skip inbox', read: 'mark read', star: '★', important: 'important',
     unimportant: 'not important', trash: 'delete', notspam: 'never spam' };
-  var SHOWN = 6;
+  // The words the sorter keeps job mail out with; a "not" list holding them reads as "job mail".
+  var JOB_WORDS = ['recruiter', 'vacancy', 'sollicitatie'];
 
   function loadLabels() {
     return fetch('/api/labels', { credentials: 'same-origin', cache: 'no-store' })
@@ -371,72 +373,131 @@
       groups.get(top).push(l);
     });
     if (!groups.size) { box.replaceChildren(el('div', 'empty', '—')); return; }
-    box.replaceChildren.apply(box, Array.from(groups.entries()).map(function (g) {
-      var group = el('section', 'lgroup');
-      var h = el('h2', '', g[0]);
-      h.append(el('span', 'count', String(g[1].length)));
-      var list = el('div', 'list');
-      g[1].forEach(function (l) { list.append(labelCard(l, g[0], q)); });
-      group.append(h, list);
-      return group;
-    }));
+    // Labels with nothing under them share one panel up top; a family of labels gets its own heading.
+    var single = [];
+    var families = [];
+    groups.forEach(function (ls, top) {
+      if (ls.length === 1 && ls[0].name === top) { single.push(ls[0]); } else { families.push([top, ls]); }
+    });
+    var out = [];
+    if (single.length) { out.push(panel(null, single, q)); }
+    families.forEach(function (g) { out.push(panel(g[0], g[1], q)); });
+    box.replaceChildren.apply(box, out);
+  }
+
+  function panel(top, ls, q) {
+    var group = el('section', 'lgroup');
+    if (top) {
+      var h = el('h2', '', top);
+      h.append(el('span', 'count', String(ls.length)));
+      group.append(h);
+    }
+    var list = el('div', 'lbox');
+    // A family's own label with no rules of its own only repeats the heading.
+    ls.forEach(function (l) { if (!(top && l.name === top && !l.rules.length)) { list.append(labelRow(l, top, q)); } });
+    group.append(list);
+    return group;
   }
 
   function matches(l, q) {
     if (l.name.toLowerCase().indexOf(q) >= 0) { return true; }
-    return l.rules.some(function (r) {
-      return r.when.some(function (c) { return c.values.some(function (v) { return v.toLowerCase().indexOf(q) >= 0; }); });
-    });
+    return l.rules.some(function (r) { return r.when.some(function (c) { return c.values.some(function (v) { return hit(v, q); }); }); });
   }
 
-  function labelCard(l, group, q) {
-    var card = el('div', 'lcard');
-    if (l.background) { card.style.setProperty('--c', l.background); }
-    var name = l.name === group ? l.name : l.name.slice(group.length + 1);
-    var pill = labelPill({ label: name, labelBackground: l.background, labelText: l.text });
-    pill.title = l.name;
-    card.append(pill);
-    if (!l.rules.length) {
-      card.classList.add('bare');
-      return card;
-    }
-    l.rules.forEach(function (r, i) {
-      var row = el('div', 'rule');
-      if (r.sorter) {
-        var mark = el('span', 'mine');
-        mark.title = 'Made by the sorter';
-        row.append(mark);
+  function hit(v, q) { return !!q && v.toLowerCase().indexOf(q) >= 0; }
+
+  // A label's rules sorted for showing: plain "from" lists pooled into one set of senders, the rest as lines.
+  function shape(l) {
+    var senders = [];
+    var lines = [];
+    l.rules.forEach(function (r) {
+      var c = r.when[0];
+      if (r.when.length === 1 && c.key === 'from' && !c.not && !r.also.length) {
+        c.values.forEach(function (v) { senders.push({ v: v, mine: r.sorter }); });
+      } else {
+        lines.push(r);
       }
-      r.when.forEach(function (c, j) { row.append(condition(c, l.id + ':' + i + ':' + j, q)); });
+    });
+    return { senders: senders, lines: lines };
+  }
+
+  function labelRow(l, top, q) {
+    var row = el('div', 'lrow');
+    if (l.background) { row.style.setProperty('--c', l.background); }
+    var sh = shape(l);
+    var count = sh.senders.length + sh.lines.length;
+    var name = top && l.name !== top ? l.name.slice(top.length + 1) : l.name;
+    var head = el('button', 'lhead');
+    head.type = 'button';
+    var text = el('span', 'ltext');
+    text.append(el('span', 'lname', name));
+    var peek = Array.from(new Set(sh.senders.map(function (s) { return s.v; }).concat(sh.lines.map(lineFirst)))).slice(0, 4).join(' · ');
+    if (peek) { text.append(el('span', 'lpeek', peek)); }
+    head.append(el('span', 'ldot'), text);
+    if (!count) {
+      row.classList.add('bare');
+      head.disabled = true;
+      row.append(head);
+      return row;
+    }
+    // A search opens every row it found something in, so the match shows straight away.
+    var open = !!opened[l.id] || (!!q && l.name.toLowerCase().indexOf(q) < 0);
+    head.setAttribute('aria-expanded', String(open));
+    head.append(el('span', 'lcount', String(count)), el('span', 'chev', '›'));
+    head.addEventListener('click', function () {
+      if (opened[l.id]) { delete opened[l.id]; } else { opened[l.id] = true; }
+      renderLabels();
+    });
+    row.append(head);
+    if (open) { row.append(body(sh, q)); }
+    return row;
+  }
+
+  function lineFirst(r) { return r.when[0].values[0] || ''; }
+
+  function body(sh, q) {
+    var b = el('div', 'lbody');
+    if (sh.senders.length) {
+      var vals = el('div', 'vals');
+      sh.senders.forEach(function (s) { vals.append(chip(s.v, s.mine, q)); });
+      b.append(vals);
+    }
+    sh.lines.forEach(function (r) {
+      var line = el('div', 'vals line');
+      var jobsOut = false;
+      r.when.forEach(function (c) {
+        // Everything that keeps job mail out (job words, hiring sites) reads as one struck-through "job mail".
+        if (c.not && (JOB_WORDS.every(function (w) { return c.values.indexOf(w) >= 0; })
+            || c.values.every(function (v) { return /icims|greenhouse|workday|lever\.co|recruit/i.test(v); }))) {
+          if (!jobsOut) { line.append(el('span', 'k no', 'not'), Object.assign(chip('job mail', false, q), { className: 'v no' })); }
+          jobsOut = true;
+          return;
+        }
+        if (c.not || c.key !== 'from') { line.append(el('span', 'k' + (c.not ? ' no' : ''), (c.not ? 'not ' : '') + (KEYS[c.key] || c.key))); }
+        c.values.forEach(function (v) {
+          var x = chip(v, false, q);
+          if (c.not) { x.classList.add('no'); }
+          line.append(x);
+        });
+      });
       r.also.forEach(function (a) {
         if (a.indexOf('label:') === 0) {
           var other = lastLabels.find(function (x) { return x.name === a.slice(6); });
-          row.append(labelPill({ label: '+ ' + a.slice(6), labelBackground: other && other.background, labelText: other && other.text }));
-        } else if (a.indexOf('forward:') === 0) {
-          row.append(el('span', 'also', '→ ' + a.slice(8)));
+          line.append(labelPill({ label: '+ ' + a.slice(6), labelBackground: other && other.background, labelText: other && other.text }));
         } else {
-          row.append(el('span', 'also', ALSO[a] || a));
+          line.append(tag(a.indexOf('forward:') === 0 ? '→ ' + a.slice(8) : (ALSO[a] || a)));
         }
       });
-      card.append(row);
+      if (r.sorter) { line.firstChild.classList.add('mine'); }
+      b.append(line);
     });
-    return card;
+    return b;
   }
 
-  // One condition: its key, then each alternative as a chip; struck through when it keeps mail out.
-  function condition(c, id, q) {
-    var span = el('span', 'cond' + (c.not ? ' not' : ''));
-    span.append(el('span', 'key', (c.not ? 'not ' : '') + (KEYS[c.key] || c.key)));
-    var all = !!q || opened[id] || c.values.length <= SHOWN + 1;
-    (all ? c.values : c.values.slice(0, SHOWN)).forEach(function (v) {
-      var chip = el('span', 'val', v);
-      if (q && v.toLowerCase().indexOf(q) >= 0) { chip.classList.add('hit'); }
-      span.append(chip);
-    });
-    if (!all) {
-      span.append(button('+' + (c.values.length - SHOWN), 'small morevals', function () { opened[id] = true; renderLabels(); }));
-    }
-    return span;
+  // One value; the sorter's own carry a small gold dot.
+  function chip(v, mine, q) {
+    var x = el('span', 'v' + (mine ? ' mine' : '') + (hit(v, q) ? ' hit' : ''), v);
+    return x;
   }
 
   document.getElementById('find').addEventListener('input', renderLabels);

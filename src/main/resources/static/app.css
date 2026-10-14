@@ -359,8 +359,8 @@ a { color: var(--gold); }
 /* Touch: backdrop blur over an animating field is the one expensive thing here;
    a phone gets tinted glass instead, as on the launcher. */
 @media (hover: none) {
-    .card, .lcard, .moremenu { -webkit-backdrop-filter: none; backdrop-filter: none; }
-    .lcard { background: rgba(28, 22, 40, .42); border-color: rgba(255, 255, 255, .13); }
+    .card, .lbox, .moremenu { -webkit-backdrop-filter: none; backdrop-filter: none; }
+    .lbox { background: rgba(28, 22, 40, .42); border-color: rgba(255, 255, 255, .13); }
     .card { background: rgba(28, 22, 40, .42); border-color: rgba(255, 255, 255, .13); }
     .card::before { opacity: .26; }
     .moremenu { background: rgb(30, 24, 42); }
@@ -419,72 +419,92 @@ a { color: var(--gold); }
 .find::placeholder { color: var(--soft); }
 .find:focus { outline: 2px solid var(--gold); outline-offset: 1px; }
 .lgroup h2 { margin-top: 28px; }
+.lgroup:first-child .lbox:first-child { margin-top: 18px; }
 .lgroup h2 .count { color: color-mix(in srgb, var(--soft) 60%, transparent); letter-spacing: .05em; }
-.lcard {
-    --c: var(--soft);
-    position: relative;
-    isolation: isolate;
-    overflow: hidden;
-    display: grid;
-    justify-items: start;
-    gap: 8px;
-    padding: 12px 14px;
+/* One glass panel per family of labels, a hairline between its rows. */
+.lbox {
     border-radius: 16px;
     background: var(--glass);
     border: 1px solid var(--glass-edge);
     -webkit-backdrop-filter: blur(18px) saturate(160%);
     backdrop-filter: blur(18px) saturate(160%);
+    overflow: hidden;
 }
-.lcard::before {
+.lrow { --c: var(--soft); }
+.lrow + .lrow { border-top: 1px solid rgba(255, 255, 255, .07); }
+.lhead {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 11px 14px;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: background .2s;
+}
+.lhead:active { background: rgba(255, 255, 255, .06); transition-duration: 60ms; }
+@media (hover: hover) and (pointer: fine) {
+    .lhead:not(:disabled):hover { background: rgba(255, 255, 255, .04); }
+}
+.lhead:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
+.ldot { width: 10px; height: 10px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 1px rgba(255, 255, 255, .22); }
+.ltext { display: grid; min-width: 0; }
+.lname { font-weight: 500; }
+.lpeek {
+    font-size: 13px;
+    font-weight: 300;
+    color: var(--soft);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.lcount { font-size: 13px; color: var(--soft); font-variant-numeric: tabular-nums; }
+.chev { color: var(--soft); font-size: 18px; line-height: 1; transition: transform .2s; }
+.lhead[aria-expanded="true"] .chev { transform: rotate(90deg); }
+.lrow.bare .lhead { cursor: default; opacity: .45; }
+.lbody { display: grid; gap: 10px; padding: 0 14px 14px 36px; }
+.vals { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+.v {
+    font-size: 13px;
+    padding: 2px 8px;
+    border-radius: 6px;
+    background: rgba(255, 255, 255, .06);
+    overflow-wrap: anywhere;
+}
+.v.hit { box-shadow: inset 0 0 0 1px var(--gold); }
+/* The sorter's own rules carry its pulse colour. */
+.v.mine::before {
     content: '';
-    position: absolute;
-    z-index: -1;
-    inset: -40%;
-    background: radial-gradient(45% 45% at 8% 105%, var(--c) 0%, transparent 70%);
-    opacity: .2;
-    pointer-events: none;
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    margin: 0 6px 1px 0;
+    border-radius: 50%;
+    background: var(--gold);
+    vertical-align: middle;
 }
-/* A label no filter fills: only its name, dimmed. */
-.lcard.bare { padding: 8px 14px; opacity: .55; }
-.rule { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 8px; }
-/* A condition's key and chips flow straight into the row, so they wrap like words. */
-.cond { display: contents; }
-.key {
+.v.no {
+    text-decoration: line-through;
+    text-decoration-color: color-mix(in srgb, var(--ember) 80%, transparent);
+    background: color-mix(in srgb, var(--ember) 12%, transparent);
+    color: color-mix(in srgb, var(--ember) 35%, var(--text));
+}
+.k {
     font-size: 10.5px;
     font-weight: 500;
     letter-spacing: .14em;
     text-transform: uppercase;
     color: var(--soft);
-    margin-right: 2px;
+    margin: 0 2px 0 4px;
 }
-.val {
-    font-size: 13px;
-    padding: 1px 8px;
-    border-radius: 7px;
-    background: rgba(255, 255, 255, .07);
-    border: 1px solid rgba(255, 255, 255, .10);
-    overflow-wrap: anywhere;
-}
-.val.hit { border-color: var(--gold); }
-.cond.not .key { color: color-mix(in srgb, var(--ember) 70%, var(--text)); }
-.cond.not .val {
-    text-decoration: line-through;
-    text-decoration-color: color-mix(in srgb, var(--ember) 80%, transparent);
-    background: color-mix(in srgb, var(--ember) 12%, transparent);
-    border-color: color-mix(in srgb, var(--ember) 28%, transparent);
-    color: color-mix(in srgb, var(--ember) 35%, var(--text));
-}
-.also {
-    font-size: 12px;
-    padding: 1px 8px;
-    border-radius: 999px;
-    color: var(--soft);
-    border: 1px dashed rgba(255, 255, 255, .2);
-}
-.rule .pill { font-size: 12px; padding: 1px 8px; }
-.btn.morevals { padding: 0 8px; font-size: 12px; border-radius: 7px; color: var(--gold); }
-/* The sorter's own rules carry its pulse colour. */
-.mine { width: 7px; height: 7px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 6px var(--gold); flex: none; }
+.k:first-child { margin-left: 0; }
+.k.no { color: color-mix(in srgb, var(--ember) 70%, var(--text)); }
+.vals .pill { font-size: 12px; padding: 1px 8px; }
 
 /* The fleet's build chip: same look on every example.test page. */
 #osmosis-ver {
@@ -508,3 +528,11 @@ a { color: var(--gold); }
 #osmosis-ver.stale {
     color: #f87171;
 }
+
+/* The phone turns addresses and site names into underlined links on its own; keep them plain text. */
+a[x-apple-data-detectors], a[href^="mailto:"], a[href^="tel:"], .chip a, .v a, .val a, .from a, .lpeek a {
+    color: inherit !important;
+    text-decoration: none !important;
+    font: inherit !important;
+}
+.chip, .v, .val, .lname, .lpeek, .from { text-decoration: none; }
