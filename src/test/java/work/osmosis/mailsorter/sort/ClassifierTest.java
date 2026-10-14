@@ -73,16 +73,17 @@ class ClassifierTest {
         Model model = new Model();
         model.addFilters(List.of(fromFilter("amazon.nl", ORDERS, "INBOX")), NESTED);
         Classifier c = classifier(model);
-        var asked = c.decide(Sender.parse("Shop <noreply@shop.app>"), "123456 is your Shop login code");
+        Sender sender = Sender.parse("Shop <noreply@shop.app>");
+        var asked = c.decide(sender, "123456 is your Shop login code");
 
-        var d = c.fromAdvice(asked, new LabelAdvisor.Advice("orders", null, "Shopify's order-tracking app."));
+        var d = c.fromAdvice(asked, sender, new LabelAdvisor.Advice("orders", null, "Shopify's order-tracking app."));
 
         assertTrue(d.file(), d.reason());
         assertEquals(ORDERS, d.labelId());
         assertNull(d.newLabel());
         assertEquals("shop.app", d.from());
         assertEquals(List.of("INBOX"), d.template().removeLabelIds());
-        assertEquals("Claude: Shopify's order-tracking app. Goes under Orders.", d.reason());
+        assertEquals("Claude: Shopify's order-tracking app. Goes under Orders. Mail about a job is left out.", d.reason());
     }
 
     @Test
@@ -90,9 +91,10 @@ class ClassifierTest {
         Model model = new Model();
         model.addFilters(List.of(fromFilter("southbank.example", SOUTHBANK, "INBOX")), NESTED);
         Classifier c = classifier(model);
-        var asked = c.decide(Sender.parse("Northbank <no-reply@northbank.example>"), "Your statement");
+        Sender sender = Sender.parse("Northbank <no-reply@northbank.example>");
+        var asked = c.decide(sender, "Your statement");
 
-        var d = c.fromAdvice(asked, brandNew("Banking / Northbank"));
+        var d = c.fromAdvice(asked, sender, brandNew("Banking / Northbank"));
 
         assertTrue(d.file(), d.reason());
         assertNull(d.labelId());
@@ -107,9 +109,10 @@ class ClassifierTest {
         Model model = new Model();
         model.addFilters(List.of(), NESTED);
         Classifier c = classifier(model);
-        var asked = c.decide(Sender.parse("Friend <friend@gmail.com>"), "dinner on friday");
+        Sender sender = Sender.parse("Friend <friend@gmail.com>");
+        var asked = c.decide(sender, "dinner on friday");
 
-        var d = c.fromAdvice(asked, brandNew("Friends/Friend"));
+        var d = c.fromAdvice(asked, sender, brandNew("Friends/Friend"));
 
         assertTrue(d.file(), d.reason());
         assertEquals(OTHER, d.labelId());
@@ -125,9 +128,10 @@ class ClassifierTest {
         Model model = new Model();
         model.addFilters(List.of(), labels);
         Classifier c = classifier(model);
-        var asked = c.decide(Sender.parse("Homely Lettings <rentals@homelylettings.example>"), "Sorry, the flat went to someone else");
+        Sender sender = Sender.parse("Homely Lettings <rentals@homelylettings.example>");
+        var asked = c.decide(sender, "Sorry, the flat went to someone else");
 
-        assertEquals("Label_8", c.fromAdvice(asked, existing("Home/Housing/Search")).labelId());
+        assertEquals("Label_8", c.fromAdvice(asked, sender, existing("Home/Housing/Search")).labelId());
     }
 
     @Test
@@ -135,9 +139,10 @@ class ClassifierTest {
         Model model = new Model();
         model.addFilters(List.of(), NESTED);
         Classifier c = classifier(model);
-        var asked = c.decide(Sender.parse("Uber Receipts <noreply@uber.com>"), "your trip");
+        Sender sender = Sender.parse("Uber Receipts <noreply@uber.com>");
+        var asked = c.decide(sender, "your trip");
 
-        var d = c.fromAdvice(asked, brandNew("Transport/Uber"));
+        var d = c.fromAdvice(asked, sender, brandNew("Transport/Uber"));
 
         assertEquals(UBER, d.labelId(), d.reason());
         assertNull(d.newLabel());
@@ -148,10 +153,11 @@ class ClassifierTest {
         Model model = new Model();
         model.addFilters(List.of(), NESTED);
         Classifier c = classifier(model);
-        var asked = c.decide(Sender.parse("x@fittrack.example"), "zzz");
+        Sender sender = Sender.parse("x@fittrack.example");
+        var asked = c.decide(sender, "zzz");
 
-        assertFalse(c.fromAdvice(asked, null).file());
-        assertFalse(c.fromAdvice(asked, new LabelAdvisor.Advice(null, null, "unsure")).file());
+        assertFalse(c.fromAdvice(asked, sender, null).file());
+        assertFalse(c.fromAdvice(asked, sender, new LabelAdvisor.Advice(null, null, "unsure")).file());
     }
 
     @Test
@@ -257,5 +263,124 @@ class ClassifierTest {
         var d = new Classifier(greenhouseFiledUnderGlobex(), Set.of("greenhouse-mail.io \"Initech\""))
                 .decide(GREENHOUSE, "Thank you for applying to Initech");
         assertFalse(d.file(), d.reason());
+    }
+
+    private static final String BOOKS = "Label_13";
+    private static final String GLOBEX_STREAMING = "Label_14";
+    /** Shaped like a real mailbox: companies that hired, and the same companies as services. */
+    private static final Map<String, String> BOTH = Map.of(JOBS, "Jobs", GLOBEX, "Jobs/Globex", ORDERS, "Orders",
+            BOOKS, "Reading/Books", GLOBEX_STREAMING, "Entertainment/Globex", OTHER, "Other");
+
+    @Test
+    void aReceiptFromACompanyYouAppliedToIsAskedAboutNotFiledUnderJobs() {
+        Model model = new Model();
+        model.addFilters(List.of(fromFilter("jane.roe@globex.example", GLOBEX)), BOTH);
+
+        var d = classifier(model).decide(Sender.parse("Globex <billing@globex.example>"), "New episodes this week");
+
+        assertEquals(Classifier.ASK, d.method(), d.reason());
+        assertEquals("billing@globex.example", d.from(), "this address alone, not all of globex.example");
+        assertEquals(Classifier.Scope.ADDRESS, d.scope());
+    }
+
+    @Test
+    void aRecruiterAtACompanyFiledAsAServiceIsAskedAbout() {
+        Model model = new Model();
+        model.addFilters(List.of(fromFilter("wonka.example", BOOKS)), BOTH);
+
+        var d = classifier(model).decide(Sender.parse("Jane Doe <jane.doe@wonka.example>"), "Your interview at Wonka");
+
+        assertEquals(Classifier.ASK, d.method(), d.reason());
+        assertEquals("jane.doe@wonka.example", d.from());
+    }
+
+    @Test
+    void aSiteWithBothKindsOfMailNeverDecidesForANewAddress() {
+        Model model = new Model();
+        model.addFilters(List.of(fromFilter("ta@globex.example", GLOBEX), fromFilter("transactional.globex.example", GLOBEX_STREAMING),
+                fromFilter("go@globex.example", GLOBEX_STREAMING)), BOTH);
+
+        var d = classifier(model).decide(Sender.parse("Globex <members@globex.example>"), "Your Globex subscription renews soon");
+
+        assertEquals(Classifier.ASK, d.method(), d.reason());
+        assertEquals("members@globex.example", d.from());
+    }
+
+    @Test
+    void sameKindMailStillFollowsTheSiteFilterButLeavesJobMailOut() {
+        Model model = new Model();
+        model.addFilters(List.of(fromFilter("wonka.example", BOOKS)), BOTH);
+
+        var d = classifier(model).decide(Sender.parse("Wonka <noreply@wonka.example>"), "Your book has shipped");
+
+        assertTrue(d.file(), d.reason());
+        assertEquals(BOOKS, d.labelId());
+        assertEquals("wonka.example", d.from());
+        assertEquals(Classifier.NOT_JOB_MAIL, d.query());
+    }
+
+    @Test
+    void claudesJobLabelCoversOnlyTheRecruitersAddress() {
+        // A job label's filter for all of wayne.example would take the company's other mail with it.
+        Model model = new Model();
+        model.addFilters(List.of(), BOTH);
+        Classifier c = classifier(model);
+        Sender sender = Sender.parse("Wayne Recruiting <recruiting@wayne.example>");
+        var asked = c.decide(sender, "Thank you for applying");
+
+        var d = c.fromAdvice(asked, sender, brandNew("Jobs/Wayne"));
+
+        assertTrue(d.file(), d.reason());
+        assertEquals("Jobs/Wayne", d.newLabel());
+        assertEquals("NEW_LABEL", d.method(), "still a company's label, with its colour");
+        assertEquals("recruiting@wayne.example", d.from());
+        assertEquals(Classifier.Scope.ADDRESS, d.scope());
+    }
+
+    @Test
+    void aHiringOnlyDomainKeepsItsWholeDomainFilter() {
+        Model model = new Model();
+        model.addFilters(List.of(), BOTH);
+        Classifier c = classifier(model);
+        Sender sender = Sender.parse("Massive <no-reply@hiring.massive.example>");
+        var asked = c.decide(sender, "We got your application");
+
+        var d = c.fromAdvice(asked, sender, brandNew("Jobs/Massive"));
+
+        assertEquals("hiring.massive.example", d.from(), "never all of massive.example");
+    }
+
+    @Test
+    void claudesServiceLabelForANewAddressOfABothKindsSiteIsKeptNotTurnedIntoOtherOrJobs() {
+        Map<String, String> labels = Map.of(JOBS, "Jobs", GLOBEX, "Jobs/Globex", OTHER, "Other");
+        Model model = new Model();
+        model.addFilters(List.of(fromFilter("ta@globex.example", GLOBEX)), labels);
+        Classifier c = classifier(model);
+        Sender sender = Sender.parse("Globex <billing@globex.example>");
+        var asked = c.decide(sender, "Your monthly receipt");
+
+        var d = c.fromAdvice(asked, sender, brandNew("Streaming/Globex"));
+
+        assertNull(d.labelId(), "not Jobs/Globex, though the last part matches");
+        assertEquals("Streaming/Globex", d.newLabel(), d.reason());
+        assertEquals("NEW_LABEL", d.method());
+        assertEquals("billing@globex.example", d.from());
+        assertNull(d.query(), "one address needs no exclusion");
+    }
+
+    @Test
+    void aFilterThatOnlyLeavesSomeMailOutStillCountsAsSenderEvidence() {
+        assertEquals(List.of("wonka.example"), Model.sendersOnly(
+                new Filter("x", "wonka.example", null, null, Classifier.NOT_JOB_MAIL, List.of(BOOKS), List.of(), null)));
+    }
+
+    @Test
+    void everySubjectTheExclusionKeepsOutLooksLikeJobMail() {
+        // Otherwise the sorter would see that mail, file it by the site again, and make the same filter twice.
+        Sender anyone = Sender.parse("x@shop.example");
+        for (String word : Classifier.JOB_WORDS) {
+            assertTrue(Classifier.looksLikeJobMail(anyone, "Re: " + word + " update"), word);
+        }
+        assertFalse(Classifier.looksLikeJobMail(anyone, "New episodes this week"));
     }
 }

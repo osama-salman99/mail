@@ -263,7 +263,7 @@ public class Sorter {
         }
         for (Map.Entry<String, Asked> e : asking.entrySet()) {
             Asked a = e.getValue();
-            Decision decision = classifier.fromAdvice(a.decision(), answers.get(e.getKey().toLowerCase(java.util.Locale.ROOT)));
+            Decision decision = classifier.fromAdvice(a.decision(), a.sender(), answers.get(e.getKey().toLowerCase(java.util.Locale.ROOT)));
             if (!decision.file()) {
                 leave(a.record(), decision.reason(), decision.labelId());
                 continue;
@@ -311,7 +311,7 @@ public class Sorter {
             if (labelId == null) {
                 // A label named after a company wears its colour; the shared Other label has none.
                 String colourSite = switch (decision.method()) {
-                    case "NEW_LABEL" -> decision.from();
+                    case "NEW_LABEL" -> decision.from().substring(decision.from().indexOf('@') + 1);
                     case "HIRING" -> HiringPlatform.guessSite(labelName.substring(labelName.lastIndexOf('/') + 1));
                     default -> null;
                 };

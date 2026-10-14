@@ -95,6 +95,9 @@ public class LabelAdvisor {
                 belongs to. Miscellaneous/<Name> only when no group fits at all.
                 5. A person writing from a personal mailbox never gets a label of their own: choose \
                 the existing label that fits what they write about, else Other.
+                6. A company can write to me both as an employer (applications, interviews, recruiters) \
+                and as a service I use (orders, subscriptions). Judge by this sender's subjects which \
+                of the two its mail is: job mail goes under Jobs, the rest under that kind of service.
 
                 Senders:
                 """);

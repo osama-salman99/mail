@@ -14,6 +14,7 @@ import work.osmosis.mailsorter.domain.SeenMessage;
 import work.osmosis.mailsorter.domain.SeenMessageRepository;
 import work.osmosis.mailsorter.gmail.GmailClient;
 import work.osmosis.mailsorter.gmail.GoogleAuth;
+import work.osmosis.mailsorter.sort.Classifier;
 import work.osmosis.mailsorter.sort.Model;
 import work.osmosis.mailsorter.sort.Sorter;
 
@@ -102,6 +103,7 @@ public class ApiController {
         out.put("labelBackground", label != null ? label.background() : null);
         out.put("labelText", label != null ? label.text() : null);
         out.put("from", f.getCriteriaQuery() == null ? f.getCriteriaFrom()
+                : f.getCriteriaQuery().equals(Classifier.NOT_JOB_MAIL) ? f.getCriteriaFrom() + ", not about a job"
                 : f.getCriteriaFrom() + " mentioning " + f.getCriteriaQuery());
         out.put("scope", f.getScope());
         out.put("reason", f.getReason());

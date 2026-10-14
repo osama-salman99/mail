@@ -1,8 +1,10 @@
 package work.osmosis.mailsorter.sort;
 
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 import work.osmosis.mailsorter.sort.Model.Level;
 import work.osmosis.mailsorter.sort.Model.Template;
 
@@ -24,6 +26,12 @@ import work.osmosis.mailsorter.sort.Model.Template;
  *
  * <p>The filter covers the whole site (from:amazon.de) unless the sender is on a shared domain, or
  * the site's other senders are filed differently — then only the one address.
+ *
+ * <p>Many companies write both as an employer and as a service: a streaming service can send interview
+ * invitations and subscription receipts from the same site. So job mail and other mail never vouch for each other:
+ * a job label's filter covers only the one address (or a hiring-only domain), another label's site
+ * filter skips subjects about a job, and a site whose mail is of both kinds, or of the other kind
+ * than this message, sends Claude this one address to judge.
  */
 public class Classifier {
 
@@ -40,6 +48,29 @@ public class Classifier {
     static final String ASK = "ASK";
 
     public enum Scope { SITE, ADDRESS }
+
+    /**
+     * Subject words of job mail. A site filter for anything but a job label skips subjects with any
+     * of them, so that mail comes to the sorter to be judged on its own.
+     */
+    static final List<String> JOB_WORDS = List.of("interview", "application", "applied", "applying", "recruiter",
+            "recruitment", "recruiting", "vacancy", "vacancies", "vacature", "sollicitatie", "candidate", "hiring",
+            "careers", "job");
+
+    /** Kept out of a site filter for a label that is not about jobs. */
+    public static final String NOT_JOB_MAIL = "-subject:{" + String.join(" ", JOB_WORDS) + "}";
+
+    /**
+     * Job mail by its subject or sender. Matches every subject {@link #NOT_JOB_MAIL} keeps out (each
+     * word as the start of a word, where Gmail matches whole words), and more.
+     */
+    private static final Pattern JOB_MAIL = Pattern.compile("(?iU)\\b(?:" + String.join("|", JOB_WORDS)
+            + "|appl(?:y|ication)|recruit|talent|opportunit|offer letter|job offer|assessment|developer|engineer"
+            + "|onboarding|position)");
+
+    /** A domain whose mail is only about jobs: hiring.massive.example, careers.example.com. */
+    private static final Pattern HIRING_HOST = Pattern.compile(
+            "(?i)(?:^|\\.)(?:hiring|careers?|jobs|recruit\\w*|talent)\\.");
 
     /**
      * @param file     whether to act
@@ -97,6 +128,17 @@ public class Classifier {
                     .max(Map.Entry.comparingByValue()).orElseThrow();
             double share = top.getValue() / total;
             String labelId = top.getKey();
+            if (level != Level.ADDRESS) {
+                String why = otherKind(weights, labelId, sender, subject);
+                if (why != null) {
+                    String from = sender.address();
+                    if (blocked.contains(from)) {
+                        return Decision.leave(labelId, "You undid the filter for " + from + " before.");
+                    }
+                    return new Decision(false, null, from, Scope.ADDRESS, ASK, 0, "Mail from " + describe(level, key)
+                            + " " + why + "; Claude is asked about this address alone.", null, null);
+                }
+            }
             if (share < MIN_SHARE) {
                 // Split: the most common label, for this one address only, so the site's other
                 // senders are not dragged along.
@@ -118,8 +160,8 @@ public class Classifier {
             if (template == null || !template.addLabelIds().contains(labelId)) {
                 template = model.labelTemplate.get(labelId);
             }
-            return new Decision(true, labelId, from, scope, "SENDER", share,
-                    reasonFor(level, key, sender, labelId, model.filterAt.get(level).get(key)), template, null);
+            return shape(new Decision(true, labelId, from, scope, "SENDER", share,
+                    reasonFor(level, key, sender, labelId, model.filterAt.get(level).get(key)), template, null), sender);
         }
 
         // 2. Nothing is known about this sender: Claude is asked, together with the pass's other new senders.
@@ -189,7 +231,7 @@ public class Classifier {
      * never gets a label of its own, and a new label whose name you already use somewhere (made by
      * hand) is that label.
      */
-    public Decision fromAdvice(Decision asked, LabelAdvisor.Advice advice) {
+    public Decision fromAdvice(Decision asked, Sender sender, LabelAdvisor.Advice advice) {
         String from = asked.from();
         if (advice == null) {
             return Decision.leave(null, "Claude gave no answer for this sender; asked again next time.");
@@ -201,23 +243,90 @@ public class Classifier {
         name = name.replaceAll("\\s*/\\s*", "/").replaceAll("^/+|/+$", "").trim();
         String why = "Claude: " + (advice.why() == null ? "fits " + name : advice.why().replaceAll("[.\\s]+$", "")) + ".";
         String labelId = model.labelIdNamed(name);
-        if (labelId == null && asked.scope() == Scope.ADDRESS) {
+        if (labelId == null && sender.shared()) {
             // A person, not a company: no label per person.
             name = PERSONAL_LABEL;
             labelId = model.labelIdNamed(name);
         }
         if (labelId == null) {
             String leaf = name.substring(name.lastIndexOf('/') + 1);
+            boolean jobs = isJobs(name);
+            // Streaming/Globex is not Jobs/Globex: the same company, the other kind of mail.
             labelId = model.allLabels.entrySet().stream()
                     .filter(e -> e.getValue().substring(e.getValue().lastIndexOf('/') + 1).equalsIgnoreCase(leaf))
+                    .filter(e -> isJobs(e.getValue()) == jobs)
                     .map(Map.Entry::getKey).findFirst().orElse(null);
         }
         if (labelId != null) {
-            return new Decision(true, labelId, from, asked.scope(), "CLAUDE", 1, why + " Goes under "
-                    + model.allLabels.get(labelId) + ".", model.labelTemplate.get(labelId), null);
+            return shape(new Decision(true, labelId, from, asked.scope(), "CLAUDE", 1, why + " Goes under "
+                    + model.allLabels.get(labelId) + ".", model.labelTemplate.get(labelId), null), sender);
         }
-        return new Decision(true, null, from, asked.scope(), asked.scope() == Scope.SITE ? "NEW_LABEL" : "OTHER", 1,
-                why + " Gets a new label: " + name + ".", siblingTemplate(name), name);
+        return shape(new Decision(true, null, from, asked.scope(), sender.shared() ? "OTHER" : "NEW_LABEL", 1,
+                why + " Gets a new label: " + name + ".", siblingTemplate(name), name), sender);
+    }
+
+    /** Whether a label is for job mail: Jobs, or anything under it. */
+    static boolean isJobs(String labelName) {
+        return labelName != null && (labelName.equalsIgnoreCase("Jobs") || labelName.regionMatches(true, 0, "Jobs/", 0, 5));
+    }
+
+    static boolean looksLikeJobMail(Sender sender, String subject) {
+        return JOB_MAIL.matcher(subject == null ? "" : subject).find()
+                || JOB_MAIL.matcher(sender.name() == null ? "" : sender.name()).find();
+    }
+
+    private String nameOf(String labelId) {
+        return model.allLabels.getOrDefault(labelId, model.labelName(labelId));
+    }
+
+    /**
+     * Why this site's mail cannot vouch for this message — it holds both job mail and other mail, or
+     * the other kind than this one — or null when it can.
+     */
+    private String otherKind(Map<String, Double> weights, String labelId, Sender sender, String subject) {
+        boolean jobs = isJobs(nameOf(labelId));
+        if (weights.keySet().stream().anyMatch(id -> isJobs(nameOf(id)) != jobs)) {
+            return "is about jobs and about other things";
+        }
+        if (jobs != looksLikeJobMail(sender, subject)) {
+            return jobs ? "is about jobs, and this message does not look like it"
+                    : "is filed under " + nameOf(labelId) + ", and this message looks like it is about a job";
+        }
+        return null;
+    }
+
+    /**
+     * Keeps job mail and other mail apart in the filter: a job label gets only this address (or a
+     * domain that only hires), any other label's site filter skips subjects about a job.
+     */
+    private Decision shape(Decision d, Sender sender) {
+        if (!d.file() || d.scope() != Scope.SITE || sender.shared() || d.query() != null) {
+            return d;
+        }
+        String from;
+        Scope scope;
+        String query = null;
+        String why;
+        if (isJobs(d.labelId() != null ? nameOf(d.labelId()) : d.newLabel())) {
+            if (sender.site().endsWith(".jobs")) {
+                return d;
+            }
+            boolean hiringHost = HIRING_HOST.matcher(sender.domain()).find();
+            from = hiringHost ? sender.domain() : sender.address();
+            scope = hiringHost ? Scope.SITE : Scope.ADDRESS;
+            why = hiringHost ? " Only " + from + ", which only hires."
+                    : " Only this address: " + sender.site() + " may also send mail that is not about a job.";
+        } else {
+            from = d.from();
+            scope = d.scope();
+            query = NOT_JOB_MAIL;
+            why = " Mail about a job is left out.";
+        }
+        if (blocked.contains(from) || blocked.contains(key(from, query))) {
+            return Decision.leave(d.labelId(), "You undid the filter for " + from + " before.");
+        }
+        return new Decision(true, d.labelId(), from, scope, d.method(), d.confidence(), d.reason() + why,
+                d.template(), d.newLabel(), query);
     }
 
     /**

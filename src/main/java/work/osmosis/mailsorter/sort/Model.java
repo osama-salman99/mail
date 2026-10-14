@@ -177,6 +177,7 @@ public class Model {
 
     private static final Pattern FROM_IN_QUERY = Pattern.compile("(?i)from:\\s*(\\([^)]*\\)|\\{[^}]*}|\\S+)");
     private static final Pattern SENDER_TOKEN = Pattern.compile("[A-Za-z0-9._%+*@-]+");
+    private static final Pattern NEGATED = Pattern.compile("(?<!\\S)-(?:\\w+:)?(?:\\{[^}]*}|\\([^)]*\\)|\"[^\"]*\"|\\S+)");
     private static final Set<String> OPERATORS = Set.of("or", "and", "not");
 
     /**
@@ -189,8 +190,10 @@ public class Model {
             return null;
         }
         StringBuilder from = new StringBuilder(filter.from() == null ? "" : filter.from());
-        if (filter.query() != null) {
-            Matcher m = FROM_IN_QUERY.matcher(filter.query());
+        // Leaving some mail out ("but not about a job") still says where the rest of it goes.
+        String query = filter.query() == null ? null : NEGATED.matcher(filter.query()).replaceAll(" ");
+        if (query != null) {
+            Matcher m = FROM_IN_QUERY.matcher(query);
             String rest = m.replaceAll(" ").trim();
             if (!rest.isEmpty()) {
                 return null;
