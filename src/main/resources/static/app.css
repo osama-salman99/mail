@@ -233,70 +233,8 @@ h2::before {
     color: var(--text);
 }
 
-/* ── cards: the fleet's glass tile, lit from below by the label's own colour ── */
+/* ── lists of rows: see the labels section below for the row itself ── */
 .list { display: grid; gap: 10px; }
-
-.card {
-    --c: var(--soft);
-    position: relative;
-    isolation: isolate;
-    overflow: hidden;
-    padding: 16px 18px;
-    border-radius: 18px;
-    background: var(--glass);
-    border: 1px solid var(--glass-edge);
-    -webkit-backdrop-filter: blur(18px) saturate(160%);
-    backdrop-filter: blur(18px) saturate(160%);
-    transition: border-color 220ms ease, background 220ms ease;
-}
-.card::before {
-    content: '';
-    position: absolute;
-    z-index: -1;
-    inset: -40%;
-    background: radial-gradient(45% 45% at 12% 105%, var(--c) 0%, transparent 70%);
-    opacity: .22;
-    pointer-events: none;
-}
-@media (hover: hover) and (pointer: fine) {
-    .card:hover { background: rgba(255, 255, 255, .065); border-color: rgba(255, 255, 255, .16); }
-}
-.card:active { background: rgba(255, 255, 255, .065); border-color: rgba(255, 255, 255, .16); transition-duration: 60ms; }
-.card.undone { opacity: .5; }
-.card.undone::before { opacity: 0; }
-
-/* ── a label's stack: the newest card on top, older ones peeking out below like a deck ── */
-.deck {
-    --peeks: 1;
-    position: relative;
-    isolation: isolate;
-    margin-bottom: calc(var(--peeks) * 7px);
-    cursor: pointer;
-}
-/* On a stack the cards are solid, so the ones underneath show only at the edge. */
-.deck .card.top { background: rgb(29, 23, 40); z-index: 1; }
-.peek {
-    --c: var(--soft);
-    position: absolute;
-    inset: 0;
-    z-index: calc(-1 * var(--i));
-    border-radius: 18px;
-    background: color-mix(in srgb, var(--c) calc(14% - var(--i) * 3%), rgb(24, 19, 33));
-    border: 1px solid rgba(255, 255, 255, .11);
-    transform: translateY(calc(var(--i) * 7px)) scaleX(calc(1 - var(--i) * .035));
-    transform-origin: bottom center;
-    transition: transform 220ms cubic-bezier(.2, .8, .3, 1);
-}
-@media (hover: hover) and (pointer: fine) {
-    .deck:hover .peek { transform: translateY(calc(var(--i) * 10px)) scaleX(calc(1 - var(--i) * .035)); }
-    .deck:hover { margin-bottom: calc(var(--peeks) * 10px); }
-}
-.deck { transition: margin-bottom 220ms cubic-bezier(.2, .8, .3, 1); }
-.btn.spreadbtn { margin-left: auto; color: var(--gold); border-color: color-mix(in srgb, var(--gold) 35%, transparent); }
-/* Spread out: the label's cards in a column; a click on any of them gathers the stack again. */
-.deck.open { display: grid; gap: 8px; margin-bottom: 0; }
-
-.cardhead { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
 
 .pill {
     font-weight: 800;
@@ -359,9 +297,8 @@ a { color: var(--gold); }
 /* Touch: backdrop blur over an animating field is the one expensive thing here;
    a phone gets tinted glass instead, as on the launcher. */
 @media (hover: none) {
-    .card, .lbox, .moremenu { -webkit-backdrop-filter: none; backdrop-filter: none; }
+    .lbox, .moremenu { -webkit-backdrop-filter: none; backdrop-filter: none; }
     .lbox { background: rgba(28, 22, 40, .42); border-color: rgba(255, 255, 255, .13); }
-    .card { background: rgba(28, 22, 40, .42); border-color: rgba(255, 255, 255, .13); }
     .card::before { opacity: .26; }
     .moremenu { background: rgb(30, 24, 42); }
 }
@@ -467,6 +404,12 @@ a { color: var(--gold); }
 .chev { color: var(--soft); font-size: 18px; line-height: 1; transition: transform .2s; }
 .lhead[aria-expanded="true"] .chev { transform: rotate(90deg); }
 .lrow.bare .lhead { cursor: default; opacity: .45; }
+.lrow.undone .lhead { opacity: .45; }
+.lgrp { color: var(--soft); font-weight: 300; }
+.lname.small { font-size: 13px; }
+.lbody .subject { margin: 0; }
+.lbody .tag { font-size: 12px; }
+.lbody .acts { margin-top: 2px; }
 .lbody { display: grid; gap: 10px; padding: 0 14px 14px 36px; }
 .vals { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
 .v {

@@ -70,8 +70,6 @@
   document.addEventListener('click', function (e) { if (!e.target.closest('.more')) { closeMore(); } });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { closeMore(); } });
   var lastFilters = [];
-  // The labels whose stack is spread out; kept across the 15-second redraw.
-  var spread = {};
 
   document.getElementById('toggle-undone').addEventListener('click', function () {
     showUndone = !showUndone;
@@ -217,6 +215,38 @@
     return pill;
   }
 
+  // The rows opened by a tap; kept across the 15-second redraw.
+  var actOpen = {};
+
+  /** One slim row: a colour dot, a name over a faded line, something small on the right; a tap opens its body. */
+  function slimRow(key, color, name, peek, right, body, cls) {
+    var row = el('div', 'lrow' + (cls ? ' ' + cls : ''));
+    if (color) { row.style.setProperty('--c', color); }
+    var head = el('button', 'lhead');
+    head.type = 'button';
+    var text = el('span', 'ltext');
+    text.append(name);
+    if (peek) { text.append(el('span', 'lpeek', peek)); }
+    head.append(el('span', 'ldot'), text, el('span', 'lcount', right), el('span', 'chev', '›'));
+    head.setAttribute('aria-expanded', String(!!actOpen[key]));
+    head.addEventListener('click', function () {
+      if (actOpen[key]) { delete actOpen[key]; } else { actOpen[key] = true; }
+      row.replaceWith(slimRow(key, color, name, peek, right, body, cls));
+    });
+    row.append(head);
+    if (actOpen[key]) { row.append(body()); }
+    return row;
+  }
+
+  // "Jobs/Initech" as a soft "Jobs" before a plain "Initech".
+  function labelName(full) {
+    var name = el('span', 'lname');
+    var cut = full.lastIndexOf('/');
+    if (cut > 0) { name.append(el('span', 'lgrp', full.slice(0, cut) + ' / ')); }
+    name.append(full.slice(cut + 1));
+    return name;
+  }
+
   function renderFilters(all) {
     lastFilters = all;
     var undone = all.filter(function (f) { return f.undoneAt; }).length;
@@ -230,106 +260,80 @@
       box.replaceChildren(el('div', 'empty', '—'));
       return;
     }
-    // One stack per label, newest card on top; the stack with the newest card comes first.
-    var groups = new Map();
+    var panel = el('div', 'lbox');
     list.slice().sort(function (a, b) { return new Date(b.createdAt) - new Date(a.createdAt); })
-      .forEach(function (f) {
-        if (!groups.has(f.label)) { groups.set(f.label, []); }
-        groups.get(f.label).push(f);
-      });
-    box.replaceChildren.apply(box, Array.from(groups.entries()).map(function (g) { return deck(g[0], g[1]); }));
+      .forEach(function (f) { panel.append(filterRow(f)); });
+    box.replaceChildren(panel);
   }
 
-  /** A label's filters as a stack of cards: the newest on top, the next few peeking out below it. */
-  function deck(label, fs) {
-    if (fs.length === 1) { return cardFor(fs[0]); }
-    var d = el('div', 'deck');
-    // A click anywhere on the label's cards, other than on a button, spreads the stack or gathers it again.
-    d.addEventListener('click', function (e) {
-      if (e.target.closest('button') || String(window.getSelection())) { return; }
-      if (spread[label]) { delete spread[label]; } else { spread[label] = true; }
-      renderFilters(lastFilters);
-    });
-    if (spread[label]) {
-      d.classList.add('open');
-      fs.forEach(function (f) { d.append(cardFor(f)); });
-      return d;
-    }
-    var open = function () { spread[label] = true; renderFilters(lastFilters); };
-    var top = cardFor(fs[0]);
-    top.classList.add('top');
-    top.querySelector('.cardfoot').append(
-      button('+' + (fs.length - 1) + ' more', 'small spreadbtn', open));
-    var peeks = Math.min(fs.length - 1, 3);
-    d.style.setProperty('--peeks', peeks);
-    d.append(top);
-    for (var i = 1; i <= peeks; i++) {
-      var p = el('div', 'peek');
-      p.style.setProperty('--i', i);
-      if (fs[i].labelBackground) { p.style.setProperty('--c', fs[i].labelBackground); }
-      p.setAttribute('aria-hidden', 'true');
-      d.append(p);
-    }
-    return d;
+  function filterRow(f) {
+    var peek = f.fromValues.join(' · ') + ' · ' + num(f.changed) + ' ✉';
+    return slimRow('f' + f.id, f.labelBackground, labelName(f.label), peek,
+      f.undoneAt ? 'undone' : ago(f.createdAt), function () { return filterBody(f); }, f.undoneAt ? 'undone' : '');
   }
 
-  function cardFor(f) {
-    var card = el('div', 'card' + (f.undoneAt ? ' undone' : ''));
-    // Each card is lit from below in its label's own Gmail colour.
-    if (f.labelBackground) { card.style.setProperty('--c', f.labelBackground); }
-    var head = el('div', 'cardhead');
-    head.append(labelPill(f), el('span', 'when', ago(f.createdAt)));
-    var rule = el('div', 'rule');
-    rule.append(el('span', 'key', 'from'));
-    f.fromValues.forEach(function (v) { rule.append(el('span', 'val', v)); });
-    if (f.notJobs) { rule.append(el('span', 'key notkey', 'not'), el('span', 'val struck', 'job mail')); }
-    if (f.words) { rule.append(el('span', 'key', 'has'), el('span', 'val', f.words)); }
-    card.append(head, rule);
-    // A card's facts as tags: how it came about, what it did, and the email that started it.
-    var tags = el('div', 'tags');
-    tags.append(tag(HOW[f.method] || f.method, 'how'));
-    if (f.newLabel) { tags.append(tag('new label', 'how')); }
-    tags.append(tag(num(f.changed) + ' ✉'));
+  function filterBody(f) {
+    var b = el('div', 'lbody');
+    if (f.triggerSubject) { b.append(el('p', 'subject', f.triggerSubject)); }
+    // The senders are on the row already; here only how it came about and anything it adds.
+    var tags = el('div', 'vals');
+    tags.append(tag(HOW[f.method] || f.method));
+    if (f.notJobs) { tags.append(el('span', 'k no', 'not'), el('span', 'v no', 'job mail')); }
+    if (f.words) { tags.append(el('span', 'k', 'has'), el('span', 'v', f.words)); }
+    if (f.newLabel) { tags.append(tag('new label')); }
     if (f.archives) { tags.append(tag('skip inbox')); }
     if (f.forwardTo) { tags.append(tag('→ ' + f.forwardTo)); }
-    card.append(tags);
-    if (f.triggerSubject) { card.append(el('p', 'subject', f.triggerSubject)); }
-    var foot = el('div', 'cardfoot');
-    if (f.undoneAt) {
-      foot.append(tag('undone ' + ago(f.undoneAt)), f.decideAgain ? tag('↻ next check') : tag('never again'));
-    } else {
-      foot.append(button('Undo', '', function (b) {
+    if (f.undoneAt) { tags.append(tag('undone ' + ago(f.undoneAt)), tag(f.decideAgain ? '↻ next check' : 'never again')); }
+    b.append(tags);
+    if (!f.undoneAt) {
+      var acts = el('div', 'vals acts');
+      acts.append(button('Undo', 'small', function (btn) {
         if (!confirm('Undo · ' + f.label + ' · ' + f.changed + ' ✉')) { return; }
-        b.disabled = true;
-        b.textContent = 'Undoing…';
-        post('/api/filters/' + f.id + '/undo').then(load, function () { b.textContent = 'Undo failed'; });
-      }), button('Decide again', '', function (b) {
+        btn.disabled = true;
+        btn.textContent = 'Undoing…';
+        post('/api/filters/' + f.id + '/undo').then(load, function () { btn.textContent = 'Undo failed'; });
+      }), button('Decide again', 'small', function (btn) {
         if (!confirm('Decide again · ' + f.label + ' · ' + f.changed + ' ✉')) { return; }
-        b.disabled = true;
-        b.textContent = 'Undoing…';
-        post('/api/filters/' + f.id + '/decide-again').then(load, function () { b.textContent = 'Failed'; });
+        btn.disabled = true;
+        btn.textContent = 'Undoing…';
+        post('/api/filters/' + f.id + '/decide-again').then(load, function () { btn.textContent = 'Failed'; });
       }));
+      b.append(acts);
     }
-    card.append(foot);
-    return card;
+    return b;
   }
 
   function renderLeft(list) {
     var box = document.getElementById('left');
     if (!list.length) { box.replaceChildren(el('div', 'empty', '—')); return; }
-    box.replaceChildren.apply(box, list.map(function (m) {
-      var card = el('div', 'card');
-      var head = el('div', 'cardhead');
-      head.append(el('span', 'from', m.from || '—'), el('span', 'when', ago(m.seenAt)));
-      card.append(head);
-      if (m.subject) { card.append(el('p', 'subject', m.subject)); }
-      var tags = el('div', 'tags');
-      var t = whyTag(m.why);
-      if (t) { tags.append(tag(t, 'how')); }
-      if (m.closest) { tags.append(el('span', 'key', 'closest'), labelPill({ label: m.closest })); }
-      card.append(tags);
-      return card;
-    }));
+    // The closest label wears its own colour when one of the filters shows what that is.
+    var colours = {};
+    lastFilters.forEach(function (f) { if (f.labelBackground) { colours[f.label] = f.labelBackground; } });
+    var panel = el('div', 'lbox');
+    list.forEach(function (m) {
+      var who = (m.from || '—').replace(/\s*<[^>]*>$/, '').replace(/^"|"$/g, '') || m.from;
+      var name = el('span', 'lname', who);
+      panel.append(slimRow('m' + m.from + m.seenAt, null, name, m.subject || '', ago(m.seenAt), function () {
+        var b = el('div', 'lbody');
+        var line = el('div', 'vals');
+        var addr = /<([^>]+)>/.exec(m.from || '');
+        line.append(el('span', 'v', addr ? addr[1] : (m.from || '—')));
+        var t = whyTag(m.why);
+        if (t) { line.append(tag(t)); }
+        b.append(line);
+        if (m.closest) {
+          var c = el('div', 'vals');
+          var dot = el('span', 'ldot');
+          if (colours[m.closest]) { dot.style.setProperty('--c', colours[m.closest]); }
+          var ln = labelName(m.closest);
+          ln.classList.add('small');
+          c.append(el('span', 'k', 'closest'), dot, ln);
+          b.append(c);
+        }
+        return b;
+      }));
+    });
+    box.replaceChildren(panel);
   }
 
   function load() {
