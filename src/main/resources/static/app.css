@@ -400,6 +400,24 @@ a { color: var(--gold); }
     overflow: hidden;
     text-overflow: ellipsis;
 }
+.lpeek.chips {
+    display: flex;
+    gap: 4px;
+    margin-top: 3px;
+    overflow: hidden;
+    -webkit-mask-image: linear-gradient(to right, #000 85%, transparent);
+    mask-image: linear-gradient(to right, #000 85%, transparent);
+}
+.pk {
+    flex: none;
+    font-size: 12px;
+    line-height: 1.5;
+    padding: 0 7px;
+    border-radius: 5px;
+    background: rgba(255, 255, 255, .07);
+    color: var(--soft);
+}
+.pkn { flex: none; font-size: 12px; line-height: 1.5; color: var(--soft); margin-left: 2px; }
 .lcount { font-size: 13px; color: var(--soft); font-variant-numeric: tabular-nums; }
 .chev { color: var(--soft); font-size: 18px; line-height: 1; transition: transform .2s; }
 .lhead[aria-expanded="true"] .chev { transform: rotate(90deg); }
@@ -479,3 +497,5 @@ a[x-apple-data-detectors], a[href^="mailto:"], a[href^="tel:"], .chip a, .v a, .
     font: inherit !important;
 }
 .chip, .v, .val, .lname, .lpeek, .from { text-decoration: none; }
+/* An opened row shows its senders in full below, so the preview line steps aside. */
+.lhead[aria-expanded="true"] .lpeek.chips { display: none; }

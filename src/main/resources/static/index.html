@@ -226,7 +226,7 @@
     head.type = 'button';
     var text = el('span', 'ltext');
     text.append(name);
-    if (peek) { text.append(el('span', 'lpeek', peek)); }
+    if (peek) { text.append(typeof peek === 'string' ? el('span', 'lpeek', peek) : peek.cloneNode(true)); }
     head.append(el('span', 'ldot'), text, el('span', 'lcount', right), el('span', 'chev', '›'));
     head.setAttribute('aria-expanded', String(!!actOpen[key]));
     head.addEventListener('click', function () {
@@ -267,7 +267,7 @@
   }
 
   function filterRow(f) {
-    var peek = f.fromValues.join(' · ') + ' · ' + num(f.changed) + ' ✉';
+    var peek = peekChips(f.fromValues, num(f.changed) + ' ✉');
     return slimRow('f' + f.id, f.labelBackground, labelName(f.label), peek,
       f.undoneAt ? 'undone' : ago(f.createdAt), function () { return filterBody(f); }, f.undoneAt ? 'undone' : '');
   }
@@ -435,8 +435,8 @@
     head.type = 'button';
     var text = el('span', 'ltext');
     text.append(el('span', 'lname', name));
-    var peek = Array.from(new Set(sh.senders.map(function (s) { return s.v; }).concat(sh.lines.map(lineFirst)))).slice(0, 4).join(' · ');
-    if (peek) { text.append(el('span', 'lpeek', peek)); }
+    var peek = Array.from(new Set(sh.senders.map(function (s) { return s.v; }).concat(sh.lines.map(lineFirst)))).slice(0, 6);
+    if (peek.length) { text.append(peekChips(peek)); }
     head.append(el('span', 'ldot'), text);
     if (!count) {
       row.classList.add('bare');
@@ -455,6 +455,14 @@
     row.append(head);
     if (open) { row.append(body(sh, q)); }
     return row;
+  }
+
+  // A row's senders as small separate chips on one line, fading out at the edge.
+  function peekChips(items, after) {
+    var p = el('span', 'lpeek chips');
+    items.forEach(function (v) { p.append(el('span', 'pk', v)); });
+    if (after) { p.append(el('span', 'pkn', after)); }
+    return p;
   }
 
   function lineFirst(r) { return r.when[0].values[0] || ''; }
