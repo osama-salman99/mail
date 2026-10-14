@@ -32,6 +32,19 @@ class SenderTest {
     }
 
     @Test
+    void servicesThatSendForManyUnrelatedCompaniesAreShared() {
+        // Stripe sends a restaurant's receipt and a room rental's from the one domain: a filter for
+        // stripe.com would file both under the same label.
+        assertTrue(Sender.parse("Roomly <user773@example.com>").shared());
+        assertTrue(Sender.parse("user428@example.com").shared());
+        assertTrue(Sender.parse("user976@example.com").shared());
+        assertTrue(Sender.parse("scheduling@acuityscheduling.com").shared());
+        assertTrue(Sender.parse("noreply@mews.li").shared());
+        assertTrue(Sender.parse("noreply@zynyo.com").shared());
+        assertFalse(Sender.parse("noreply@uber.com").shared());
+    }
+
+    @Test
     void noAddressIsUnknown() {
         assertFalse(Sender.parse("Undisclosed recipients").isKnown());
     }

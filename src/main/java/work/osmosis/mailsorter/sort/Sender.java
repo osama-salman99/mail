@@ -43,7 +43,13 @@ public record Sender(String address, String name, String domain, String site, St
             "kabelfoon", "zeelandnet", "delta", "onsbrabantnet", "versatel", "wanadoo",
             // platforms where many unrelated senders share one domain
             "substack", "beehiiv", "ghost", "buttondown", "googlegroups", "groups", "mailchimpapp",
-            "convertkit", "kit", "medium", "patreon", "linktr", "sendinblue", "brevo", "mailerlite");
+            "convertkit", "kit", "medium", "patreon", "linktr", "sendinblue", "brevo", "mailerlite",
+            // services that send receipts, bookings, tickets and signing requests for whichever
+            // business uses them: a filter for stripe.com would file a room rental's receipt with a restaurant's
+            "stripe", "shopifyemail", "shopify", "sjef", "paddle", "lightspeedhq", "moneybird", "mijnwefact",
+            "zendesk", "freshdesk", "trustpilot", "trustpilotmail", "medallia", "acuityscheduling",
+            "acuityscheduling-mail", "calendly", "cal", "mews", "docusign", "zohosign", "signhost", "stiply",
+            "zynyo");
 
     public static Sender parse(String fromHeader) {
         String header = fromHeader == null ? "" : fromHeader.trim();

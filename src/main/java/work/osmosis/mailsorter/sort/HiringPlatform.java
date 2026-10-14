@@ -20,7 +20,9 @@ final class HiringPlatform {
     static final Set<String> BRANDS = Set.of(
             "greenhouse-mail", "greenhouse", "lever", "ashbyhq", "myworkday", "workday", "smartrecruiters",
             "workablemail", "workable", "recruitee", "teamtailor", "teamtailor-mail", "personio", "bamboohr",
-            "jobvite", "icims", "successfactors", "taleo", "jazzhr", "breezy", "homerun", "join");
+            "jobvite", "icims", "successfactors", "taleo", "jazzhr", "breezy", "homerun", "join",
+            // coding tests set for whichever company is hiring: "Globex via Codility <robot@codility.com>"
+            "codility", "hackerrank", "hackerrankforwork", "codesignal", "testgorilla");
 
     /** The company in a subject, most telling shape first. */
     private static final List<Pattern> SUBJECT = List.of(
@@ -39,7 +41,7 @@ final class HiringPlatform {
     /** Display names that are the platform or a mailbox, not a company. */
     private static final Pattern NOT_A_COMPANY = Pattern.compile(
             "(?i).*\\b(?:no-?reply|notifications?|greenhouse|lever|ashby|workday|smartrecruiters|workable|recruitee|"
-                    + "teamtailor|personio|bamboohr|jobvite|icims)\\b.*");
+                    + "teamtailor|personio|bamboohr|jobvite|icims|codility|hackerrank|codesignal|testgorilla)\\b.*");
 
     private static final Pattern HIRING_SUFFIX = Pattern.compile(
             "(?i)\\s+(?:recruiting|recruitment|hiring(?:\\s+team)?|talent(?:\\s+acquisition)?|careers|jobs|hr)$");
@@ -61,6 +63,14 @@ final class HiringPlatform {
                         return company;
                     }
                 }
+            }
+        }
+        // "Globex via Codility": the name says who the platform writes for, whatever the address.
+        String via = sender.name() == null ? null : sender.name().replaceFirst("(?i)^(.+?)\\s+via\\s+.+$", "$1");
+        if (via != null && !via.equals(sender.name())) {
+            String company = clean(via);
+            if (company != null && !NOT_A_COMPANY.matcher(company).matches()) {
+                return company;
             }
         }
         // Lever and Ashby put the company in the display name: "Initech <no-reply@hire.lever.co>".

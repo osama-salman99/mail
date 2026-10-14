@@ -51,4 +51,12 @@ class HiringPlatformTest {
                 "Your action needed: Wonka referral job link - Software Engineer"));
         assertNull(HiringPlatform.company(recruiter, "Hello"), "the recruiter's own name is not the company");
     }
+
+    @Test
+    void readsTheCompanyACodingTestIsSentFor() {
+        Sender codility = Sender.parse("Globex via Codility <robot@codility.com>");
+        assertTrue(HiringPlatform.isOne(codility), "Codility sets tests for many companies");
+        assertEquals("Globex", HiringPlatform.company(codility, "Globex Take Home Test"));
+        assertTrue(HiringPlatform.isOne(Sender.parse("support@hackerrankforwork.com")));
+    }
 }
