@@ -127,25 +127,25 @@
       a.href = '/oauth/start';
       actions.append(a);
     } else {
-      // Small chips instead of one dotted sentence: who is watched (the dot pulses while it works),
-      // when it last looked, and how many labels and emails it has learned from.
-      var who = el('span', 'chip who' + (s.activity ? ' busy' : ''));
-      who.append(el('span', 'dot'), el('span', '', s.account || 'Gmail'));
-      var chips = [who];
-      if (s.activity) { chips.push(el('span', 'chip', s.activity + '…')); }
-      else if (s.lastCheck) { chips.push(el('span', 'chip', 'Checked ' + ago(s.lastCheck))); }
-      if (s.labels != null) {
-        chips.push(el('span', 'chip', num(s.labels) + ' labels'), el('span', 'chip', num(s.samples) + ' emails'));
-      }
-      status.replaceChildren.apply(status, chips);
-      status.classList.add('chips');
-      // The rarely needed actions sit folded away under "More"; the page redraws every 15 s, so
+      // One glass panel like the rows below: the account with its two buttons, then three figures.
+      var busy = !!s.activity;
+      var top = el('div', 'hrow');
+      top.append(el('span', 'dot' + (busy ? ' busy' : '')), el('span', 'who', s.account || 'Gmail'));
+      var check = button('↻', 'icon' + (busy ? ' spinning' : ''), function (b) {
+        b.disabled = true; b.classList.add('spinning'); post('/api/check').then(load);
+      });
+      check.setAttribute('aria-label', 'Check now');
+      check.title = 'Check now';
+      check.disabled = busy;
+      // The rarely needed actions sit folded away under "⋯"; the page redraws every 15 s, so
       // whether it is open is kept across redraws.
       var more = el('details', 'more');
       more.open = moreOpen;
       more.addEventListener('toggle', function () { moreOpen = more.open; });
       var menu = el('div', 'moremenu');
-      more.append(el('summary', '', 'More'), menu);
+      var sum = el('summary', 'icon', '⋯');
+      sum.setAttribute('aria-label', 'More');
+      more.append(sum, menu);
       menu.append(
         button('Relearn labels', 'menuitem', function (b) {
           if (!confirm('Relearn labels?')) { return; }
@@ -155,9 +155,22 @@
           if (!confirm('Disconnect Gmail?')) { return; }
           b.disabled = true; post('/api/disconnect').then(load);
         }));
-      actions.append(
-        button('Check now', 'primary', function (b) { b.disabled = true; post('/api/check').then(load); }),
-        more);
+      top.append(check, more);
+      var stats = el('div', 'stats');
+      function stat(value, label) {
+        var c = el('div', 'stat');
+        c.append(el('span', 'sv', value), el('span', 'sl', label));
+        stats.append(c);
+      }
+      if (busy) {
+        var asking = /^Asking (.*)$/.exec(s.activity);
+        if (asking) { stat(asking[1], 'asking'); } else { stat(s.activity, 'now'); }
+      }
+      else { stat(s.lastCheck ? ago(s.lastCheck).replace(/ ago$/, '') : '—', 'checked'); }
+      if (s.labels != null) { stat(num(s.labels), 'labels'); stat(num(s.samples), 'emails'); }
+      var box = el('div', 'hbox');
+      box.append(top, stats);
+      status.replaceChildren(box);
     }
     var problem = document.getElementById('problem');
     var fromUrl = new URLSearchParams(location.search).get('problem');
