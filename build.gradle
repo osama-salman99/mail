@@ -2,7 +2,7 @@ import org.apache.tools.ant.filters.ReplaceTokens
 
 plugins {
     id 'java'
-    id 'org.springframework.boot' version '3.4.4'
+    id 'org.springframework.boot' version '4.1.1'
     id 'io.spring.dependency-management' version '1.1.7'
 }
 
@@ -11,7 +11,7 @@ version = '1.0.0'
 
 java {
     toolchain {
-        languageVersion = JavaLanguageVersion.of(21)
+        languageVersion = JavaLanguageVersion.of(25)
     }
 }
 
@@ -25,7 +25,7 @@ dependencies {
     // The shared /version endpoint, which reads the osmosis-version resource written below.
     implementation project(':version-core')
 
-    implementation 'org.springframework.boot:spring-boot-starter-web'
+    implementation 'org.springframework.boot:spring-boot-starter-webmvc'
     implementation 'org.springframework.boot:spring-boot-starter-actuator'
     implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
 
@@ -37,7 +37,7 @@ dependencies {
     // For the public-suffix list: "amazon.co.uk" and "amazon.de" are both the shop "amazon", and
     // "email.amazon.de" is still amazon.de. Hand-rolling that is how co.uk becomes a company.
     // Also its RateLimiter, which keeps the training pass under Gmail's per-second quota.
-    implementation 'com.google.guava:guava:33.4.0-jre'
+    implementation 'com.google.guava:guava:33.7.2-jre'
 
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
 }

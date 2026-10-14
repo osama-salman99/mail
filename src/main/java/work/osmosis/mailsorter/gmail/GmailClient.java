@@ -1,9 +1,10 @@
 package work.osmosis.mailsorter.gmail;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 import com.google.common.util.concurrent.RateLimiter;
 import java.io.IOException;
 import java.net.URI;
@@ -383,7 +384,7 @@ public class GmailClient {
     private String errorMessage(String body) {
         try {
             return json.readTree(body).path("error").path("message").asText(body);
-        } catch (IOException e) {
+        } catch (JacksonException e) {
             return body.length() > 300 ? body.substring(0, 300) : body;
         }
     }

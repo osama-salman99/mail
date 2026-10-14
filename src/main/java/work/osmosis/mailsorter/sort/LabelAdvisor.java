@@ -1,7 +1,8 @@
 package work.osmosis.mailsorter.sort;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
@@ -135,7 +136,7 @@ public class LabelAdvisor {
         JsonNode answers;
         try {
             answers = new ObjectMapper().readTree(reply.substring(start, end + 1)).path("answers");
-        } catch (IOException e) {
+        } catch (JacksonException e) {
             throw new AdvisorException("Claude's reply was not valid JSON: " + clip(reply));
         }
         Map<String, Advice> out = new LinkedHashMap<>();
@@ -184,7 +185,7 @@ public class LabelAdvisor {
         JsonNode envelope;
         try {
             envelope = json.readTree(out.substring(Math.max(0, out.indexOf('{'))));
-        } catch (IOException e) {
+        } catch (JacksonException e) {
             throw new AdvisorException("Unexpected output from Claude Code: " + clip(out));
         }
         if (envelope.path("is_error").asBoolean(false)) {
