@@ -42,7 +42,7 @@ sorter:
     client-id: ${GOOGLE_CLIENT_ID:}
     client-secret: ${GOOGLE_CLIENT_SECRET:}
     # Must match the redirect URI registered on that client, character for character.
-    redirect-uri: ${GOOGLE_REDIRECT_URI:https://sorter.example.test/oauth/callback}
+    redirect-uri: ${GOOGLE_REDIRECT_URI:https://mail.example.test/oauth/callback}
   # How often new mail is looked at, and how often the picture of the labels is relearned.
   check-every: ${SORTER_CHECK_EVERY:PT5M}
   # How often Gmail is asked whether new mail came in; new mail starts a check at once.

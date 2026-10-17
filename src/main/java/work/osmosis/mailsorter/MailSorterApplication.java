@@ -5,7 +5,7 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.scheduling.annotation.EnableScheduling;
 
 /**
- * sorter.example.test — gives new Gmail mail a label by writing the filter for it.
+ * mail.example.test — gives new Gmail mail a label by writing the filter for it.
  *
  * <p>The mailbox already has labels and filters for most of what arrives. When a message turns up
  * that no filter caught, this service decides which of the existing labels it belongs under, learning

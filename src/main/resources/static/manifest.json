@@ -1,6 +1,6 @@
 {
-  "name": "Mail sorter",
-  "short_name": "Sorter",
+  "name": "Mail",
+  "short_name": "Mail",
   "description": "Files new Gmail under the right label, and asks Claude when the sender is new.",
   "start_url": "/",
   "scope": "/",

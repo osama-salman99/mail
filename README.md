@@ -1,4 +1,4 @@
-# mail-sorter
+# Mail (mail-sorter)
 
 Files new Gmail mail that has no label by making the filter you would have made yourself.
 
@@ -7,7 +7,7 @@ message it decides which of your labels fits (or makes one), creates a Gmail fil
 applies the filter to the older mail it matches — like ticking "also apply to matching
 conversations". Mail from amazon.de goes under Orders because your amazon.nl filter already does.
 
-Page: https://sorter.example.test (behind the example.test sign-in).
+Page: https://mail.example.test (behind the example.test sign-in).
 
 ## How it decides
 
@@ -56,7 +56,7 @@ Applying a filter to older mail only changes labels; it never forwards old mail.
 ## Setup
 
 Needs a Google Cloud OAuth client (Web application, redirect
-`https://sorter.example.test/oauth/callback`) with the Gmail API enabled and the app **published**
+`https://mail.example.test/oauth/callback`) with the Gmail API enabled and the app **published**
 (in "Testing" the sign-in dies after seven days). Put the client in `a secrets file`:
 
 ```
