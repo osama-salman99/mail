@@ -1,4 +1,4 @@
-# Mail (mail-sorter)
+# Mail
 
 Files new Gmail mail that has no label by making the filter you would have made yourself.
 
@@ -46,7 +46,7 @@ Applying a filter to older mail only changes labels; it never forwards old mail.
 
 ## Limits and undo
 
-- At most 25 new filters a day (`sorter.max-filters-per-day`); the rest waits.
+- At most 25 new filters a day (`mail.max-filters-per-day`); the rest waits.
 - **Undo** on the page deletes the filter, takes the label off only the messages it labelled, and
   puts back in the inbox / back to unread only what it archived or marked read. An undone filter is
   never made again.

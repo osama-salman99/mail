@@ -1,0 +1,96 @@
+package work.osmosis.mail.sort;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.time.Duration;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+import work.osmosis.mail.gmail.GmailClient.Filter;
+
+class LabelAdvisorTest {
+
+    /** An advisor whose "Claude" is a shell script. */
+    private static LabelAdvisor answering(String script) {
+        return new LabelAdvisor("c", "claude", "opus", Duration.ofSeconds(5)) {
+            @Override
+            List<String> command() {
+                return List.of("sh", "-c", "cat >/dev/null; " + script);
+            }
+        };
+    }
+
+    private static Model labels() {
+        Model model = new Model();
+        model.addFilters(List.of(new Filter("f", "amazon.nl OR bol.com", null, null, null, List.of("L1"), List.of(), null)),
+                Map.of("L1", "Orders", "L2", "Banking/Southbank", "L3", "Other"));
+        model.addSample("L1", Sender.parse("Amazon <ship@amazon.nl>"));
+        model.addSample("L1", Sender.parse("bol <x@bol.com>"));
+        model.addSample("L3", Sender.parse("Friend <friend@gmail.com>"));
+        return model;
+    }
+
+    @Test
+    void thePromptShowsEveryLabelWithExampleSitesAndEachSendersSubjects() {
+        String prompt = LabelAdvisor.prompt(labels(), List.of(
+                new LabelAdvisor.Case("shop.app", Sender.parse("Shop <noreply@shop.app>"), List.of("123456 is your Shop login code")),
+                new LabelAdvisor.Case("pal@gmail.com", Sender.parse("Pal <pal@gmail.com>"), List.of("dinner?"))));
+
+        assertTrue(prompt.contains("- Orders: amazon.nl, bol.com\n"), prompt);
+        assertTrue(prompt.contains("- Banking/Southbank\n"), prompt);
+        assertTrue(prompt.contains("- Other\n"), "a label filed by hand is offered too");
+        assertFalse(prompt.contains("friend@gmail.com"), "people's addresses are not passed on as examples");
+        assertTrue(prompt.contains("- key: shop.app\n  from: Shop <noreply@shop.app>\n  subjects:\n    123456 is your Shop login code"), prompt);
+        assertTrue(prompt.contains("- key: pal@gmail.com\n  from: Pal <pal@gmail.com>\n  a personal mailbox\n"), prompt);
+    }
+
+    @Test
+    void readsTheAnswersEvenWrappedInProse() throws Exception {
+        Map<String, LabelAdvisor.Advice> answers = LabelAdvisor.parse("""
+                Here you go:
+                ```json
+                {"answers": [{"key": "Shop.app", "label": "Orders", "why": "order tracking"},
+                             {"key": "northbank.example", "newLabel": "Banking/Northbank", "why": "a bank"}]}
+                ```""");
+
+        assertEquals(new LabelAdvisor.Advice("Orders", null, "order tracking"), answers.get("shop.app"));
+        assertEquals(new LabelAdvisor.Advice(null, "Banking/Northbank", "a bank"), answers.get("northbank.example"));
+    }
+
+    @Test
+    void asksClaudeCodeAndReadsItsResult() throws Exception {
+        LabelAdvisor advisor = answering("""
+                printf '%s' '{"type":"result","is_error":false,"result":"{\\"answers\\":[{\\"key\\":\\"shop.app\\",\\"label\\":\\"Orders\\"}]}"}'""");
+
+        var answers = advisor.advise(labels(), List.of(
+                new LabelAdvisor.Case("shop.app", Sender.parse("noreply@shop.app"), List.of("x"))));
+
+        assertEquals("Orders", answers.get("shop.app").label());
+    }
+
+    @Test
+    void aContainerThatIsDownIsAnErrorNotAnAnswer() {
+        assertThrows(LabelAdvisor.AdvisorException.class, () -> answering("echo 'No such container: c' >&2; exit 1")
+                .advise(labels(), List.of(new LabelAdvisor.Case("shop.app", Sender.parse("noreply@shop.app"), List.of("x")))));
+        assertThrows(LabelAdvisor.AdvisorException.class, () -> answering("""
+                printf '%s' '{"type":"result","is_error":true,"result":"Not logged in"}'""")
+                .advise(labels(), List.of(new LabelAdvisor.Case("shop.app", Sender.parse("noreply@shop.app"), List.of("x")))));
+        assertThrows(LabelAdvisor.AdvisorException.class, () -> LabelAdvisor.parse("I am not sure."));
+    }
+
+    @Test
+    void aClaudeThatHangsIsGivenUpOn() {
+        LabelAdvisor slow = new LabelAdvisor("c", "claude", "opus", Duration.ofSeconds(1)) {
+            @Override
+            List<String> command() {
+                return List.of("sh", "-c", "cat >/dev/null; sleep 20");
+            }
+        };
+        long started = System.currentTimeMillis();
+        assertThrows(LabelAdvisor.AdvisorException.class, () -> slow.advise(labels(), List.of()));
+        assertTrue(System.currentTimeMillis() - started < 10_000);
+    }
+}

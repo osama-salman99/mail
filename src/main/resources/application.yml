@@ -1,11 +1,11 @@
 spring:
   application:
-    name: mail-sorter
+    name: mail
   datasource:
-    # Relative to the systemd WorkingDirectory (/opt/mail-sorter), so the Gmail sign-in and the log
+    # Relative to the systemd WorkingDirectory (/opt/mail), so the Gmail sign-in and the log
     # of filters survive a redeploy — the deployer only swaps the jar. WRITE_DELAY=0 for the reason
     # orders-app learned the hard way: a store left mid-write by a restart can fail to open again.
-    url: jdbc:h2:retry:./data/sorter-db;TRACE_LEVEL_FILE=0;DB_CLOSE_ON_EXIT=FALSE;WRITE_DELAY=0
+    url: jdbc:h2:retry:./data/mail-db;TRACE_LEVEL_FILE=0;DB_CLOSE_ON_EXIT=FALSE;WRITE_DELAY=0
     driver-class-name: org.h2.Driver
   jpa:
     hibernate:
@@ -35,7 +35,7 @@ management:
       exposure:
         include: health
 
-sorter:
+mail:
   google:
     # The OAuth client made in Google Cloud for this service. No defaults: without them the page
     # says what is missing instead of sending the browser to Google with an empty client.
@@ -44,24 +44,24 @@ sorter:
     # Must match the redirect URI registered on that client, character for character.
     redirect-uri: ${GOOGLE_REDIRECT_URI:https://mail.example.test/oauth/callback}
   # How often new mail is looked at, and how often the picture of the labels is relearned.
-  check-every: ${SORTER_CHECK_EVERY:PT5M}
+  check-every: ${MAIL_CHECK_EVERY:PT5M}
   # How often Gmail is asked whether new mail came in; new mail starts a check at once.
-  watch-every: ${SORTER_WATCH_EVERY:PT20S}
-  relearn-every: ${SORTER_RELEARN_EVERY:PT12H}
+  watch-every: ${MAIL_WATCH_EVERY:PT20S}
+  relearn-every: ${MAIL_RELEARN_EVERY:PT12H}
   # A ceiling on filters made per day. A bug or an odd day of mail should cost an evening of undo
   # at worst, not a thousand filters (Gmail's own limit).
-  max-filters-per-day: ${SORTER_MAX_FILTERS_PER_DAY:25}
+  max-filters-per-day: ${MAIL_MAX_FILTERS_PER_DAY:25}
   # New senders are asked about Claude Code signed in to a Claude subscription, inside the dev
   # container on the same host (docker exec). No API key; when the container is down, new senders wait.
   claude:
-    container: ${SORTER_CLAUDE_CONTAINER:}
-    binary: ${SORTER_CLAUDE_BINARY:claude}
-    model: ${SORTER_CLAUDE_MODEL:opus}
-    timeout: ${SORTER_CLAUDE_TIMEOUT:PT3M}
+    container: ${MAIL_CLAUDE_CONTAINER:}
+    binary: ${MAIL_CLAUDE_BINARY:claude}
+    model: ${MAIL_CLAUDE_MODEL:opus}
+    timeout: ${MAIL_CLAUDE_TIMEOUT:PT3M}
 
 logging:
   level:
-    work.osmosis.mailsorter: INFO
+    work.osmosis.mail: INFO
 
 # The privacy page has to be reachable without signing in: Google's consent setup links to it. The
 # manifest and its icons too: a phone fetches them without the login cookie when adding to the home screen.

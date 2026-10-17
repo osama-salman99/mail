@@ -358,7 +358,7 @@
   var KEYS = { from: 'from', to: 'to', subject: 'subject', has: 'has' };
   var ALSO = { archive: 'skip inbox', read: 'mark read', star: '★', important: 'important',
     unimportant: 'not important', trash: 'delete', notspam: 'never spam' };
-  // The words the sorter keeps job mail out with; a "not" list holding them reads as "job mail".
+  // The words Mail keeps job mail out with; a "not" list holding them reads as "job mail".
   var JOB_WORDS = ['recruiter', 'vacancy', 'sollicitatie'];
 
   function loadLabels() {
@@ -509,7 +509,7 @@
     return b;
   }
 
-  // One value; the sorter's own carry a small gold dot.
+  // One value; Mail's own carry a small gold dot.
   function chip(v, mine, q) {
     var x = el('span', 'v' + (mine ? ' mine' : '') + (hit(v, q) ? ' hit' : ''), v);
     return x;

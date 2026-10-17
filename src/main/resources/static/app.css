@@ -82,7 +82,7 @@ body {
     will-change: transform;
     animation: drift 48s ease-in-out infinite alternate;
 }
-/* When the sorter has a problem the whole room says so before you read the line. */
+/* When Mail has a problem the whole room says so before you read the line. */
 .field.fail { --gold: var(--ember); --sun: #FF7A46; --amber: #FF4D6A; opacity: .56; }
 .field.rest { animation-play-state: paused; }
 @keyframes drift {
@@ -105,7 +105,7 @@ body {
 h1 { font-size: clamp(28px, 5vw, 40px); font-weight: 800; letter-spacing: -.035em; line-height: 1.1; margin: 0 0 8px; }
 
 .status { color: var(--soft); font-size: 15px; font-weight: 300; }
-/* Connected, the line becomes small glass chips; the first one's dot is the sorter's pulse. */
+/* Connected, the line becomes small glass chips; the first one's dot is Mail's pulse. */
 .status.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
 .chip {
     display: inline-flex;
@@ -500,7 +500,7 @@ a { color: var(--gold-ink, var(--gold)); }
     overflow-wrap: anywhere;
 }
 .v.hit { box-shadow: inset 0 0 0 1px var(--gold); }
-/* The sorter's own rules carry its pulse colour. */
+/* Mail's own rules carry its pulse colour. */
 .v.mine::before {
     content: '';
     display: inline-block;
