@@ -23,18 +23,20 @@
 <body>
 <div class="field" id="field"></div>
 <div class="wrap">
-  <header>
+  <!-- Fixed above the page: the name, the status and the tabs never scroll away; only #page scrolls. -->
+  <header class="bar">
     <h1>Mail</h1>
     <div class="status" id="status">Loading…</div>
     <div class="actions" id="actions"></div>
     <div id="problem" class="notice" hidden></div>
+
+    <nav class="tabs" role="tablist">
+      <button type="button" class="tab" role="tab" data-tab="activity">Activity</button>
+      <button type="button" class="tab" role="tab" data-tab="labels">Labels</button>
+    </nav>
   </header>
 
-  <nav class="tabs" role="tablist">
-    <button type="button" class="tab" role="tab" data-tab="activity">Activity</button>
-    <button type="button" class="tab" role="tab" data-tab="labels">Labels</button>
-  </nav>
-
+  <main id="page">
   <div id="tab-activity">
   <section>
     <div class="sectionhead">
@@ -53,6 +55,7 @@
     <input type="search" id="find" class="find" placeholder="Find" autocomplete="off" spellcheck="false" aria-label="Find a label or sender">
     <div id="labels"><div class="empty">…</div></div>
   </div>
+  </main>
 </div>
 
 <div id="osmosis-ver">@OSMOSIS_VERSION@</div>

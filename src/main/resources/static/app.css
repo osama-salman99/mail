@@ -54,8 +54,9 @@ html { -webkit-text-size-adjust: 100%; background: var(--night); }
 
 body {
     margin: 0;
-    min-height: 100vh;
-    min-height: 100dvh;
+    height: 100vh;
+    height: 100dvh;
+    overflow: hidden;
     background: var(--night);
     color: var(--text);
     font: 500 16px/1.5 'Manrope', system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -95,11 +96,43 @@ body {
     z-index: 1;
     max-width: 760px;
     margin: 0 auto;
-    padding:
-        calc(clamp(22px, 5vw, 48px) + env(safe-area-inset-top))
-        calc(16px + env(safe-area-inset-right))
-        calc(72px + env(safe-area-inset-bottom))
-        calc(16px + env(safe-area-inset-left));
+    padding: 0 calc(16px + env(safe-area-inset-right)) 0 calc(16px + env(safe-area-inset-left));
+    /* The window itself never scrolls: the name and the tabs stay put and only the lists under them move. */
+    height: 100vh;
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+}
+/* A home-screen app on iOS lays the page out 62pt short of the screen (812 of 874) and cuts off
+   anything fixed or sized to the window there, which left a dark band at the bottom. 100vh is the real
+   height there, so the body, the glow and the page take that instead (as Care and Transport do), and
+   the badge is lowered by the same difference. */
+@media (display-mode: standalone) {
+    html, body { overflow: hidden; }
+    body { height: 100vh; }
+    .field { position: absolute; }
+    .wrap { position: absolute; top: 0; left: 0; right: 0; height: 100vh; }
+    html #osmosis-ver { position: absolute; bottom: calc(24px + 100% - 100vh); }
+}
+/* The bar: the name, the status, the actions and the tabs. It sits above the page rather than over
+   it, and above it in stacking too, so the More menu can hang over the lists. */
+.bar {
+    flex: none;
+    position: relative;
+    z-index: 20;
+    padding: calc(clamp(22px, 5vw, 48px) + env(safe-area-inset-top)) 0 6px;
+}
+#page {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    /* Full window width, so the scroll bar runs along the screen's edge rather than the column's. */
+    margin: 0 calc(50% - 50vw);
+    padding: 0 calc(50vw - 50%) calc(72px + env(safe-area-inset-bottom));
+    /* Rows fade out under the bar instead of being cut off at a hard line. */
+    -webkit-mask-image: linear-gradient(to bottom, transparent, #000 14px);
+    mask-image: linear-gradient(to bottom, transparent, #000 14px);
 }
 
 h1 { font-size: clamp(28px, 5vw, 40px); font-weight: 800; letter-spacing: -.035em; line-height: 1.1; margin: 0 0 8px; }
