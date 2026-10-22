@@ -32,6 +32,13 @@ Nothing is left without a label.
    host, reached with `docker exec` — no API key, no tools, no saved session, none of your
    instruction files. If it cannot be reached the new senders wait for the next check rather than
    get a wrong label; the page says so.
+3. **When no rule fits** (a hiring site's mail that names no company, a sender with no readable
+   address, or a sender Claude gave no answer for), nothing stays unlabelled: Claude labels that one
+   email, with no filter made from it. Then, at most once a day, a Claude Code session is started in
+   the dev container to find what the rules are missing and push a tested fix; its two-line summary
+   arrives as a phone notification (ntfy, "Mail rules check"). The sender and subject it is given
+   were written by strangers, so it may only read and edit code and run git and Gradle: no web, no
+   ssh, and not the workspace's own wider permissions. Mail you undid stays left alone.
 
 Samples, relearned every 12 hours, for the sender evidence and Claude's examples: under each label that a filter files to, the latest 100
 messages from 100 different senders (looking back up to 500 messages), topped up with repeat senders

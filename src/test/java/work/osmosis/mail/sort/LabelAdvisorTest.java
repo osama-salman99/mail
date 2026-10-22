@@ -93,4 +93,16 @@ class LabelAdvisorTest {
         assertThrows(LabelAdvisor.AdvisorException.class, () -> slow.advise(labels(), List.of()));
         assertTrue(System.currentTimeMillis() - started < 10_000);
     }
+
+    @Test
+    void oneEmailIsAskedAboutByItsMessageIdAndMayGetANewNestedLabel() {
+        String prompt = LabelAdvisor.emailPrompt(labels(), List.of(
+                new LabelAdvisor.Case("18f2a", Sender.parse("Greenhouse <no-reply@us.greenhouse-mail.io>"), List.of("We want to know what you think"))));
+
+        assertTrue(prompt.contains("- Orders: amazon.nl, bol.com\n"), prompt);
+        assertTrue(prompt.contains("- key: 18f2a\n"), prompt);
+        assertTrue(prompt.contains("We want to know what you think"), prompt);
+        assertTrue(prompt.contains("Jobs/"), prompt);
+        assertTrue(prompt.contains("\"newLabel\""), prompt);
+    }
 }

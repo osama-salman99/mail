@@ -47,6 +47,9 @@ public class Classifier {
     /** The method of a decision that waits for Claude. */
     static final String ASK = "ASK";
 
+    /** Left by the rules for want of a rule, not by choice: Claude labels that one email, and the rules get fixed. */
+    static final String GAP = "GAP";
+
     public enum Scope { SITE, ADDRESS }
 
     /**
@@ -91,6 +94,15 @@ public class Classifier {
         static Decision leave(String closestLabelId, String reason) {
             return new Decision(false, closestLabelId, null, null, null, 0, reason, null, null);
         }
+
+        /** Nothing in the rules says where this goes. Unlike {@link #leave}, the mail must not stay unlabelled. */
+        static Decision gap(String reason) {
+            return new Decision(false, null, null, null, GAP, 0, reason, null, null);
+        }
+
+        public boolean isGap() {
+            return GAP.equals(method);
+        }
     }
 
     private final Model model;
@@ -106,7 +118,7 @@ public class Classifier {
 
     public Decision decide(Sender sender, String subject) {
         if (!sender.isKnown()) {
-            return Decision.leave(null, "No sender address could be read.");
+            return Decision.gap("No sender address could be read.");
         }
         if (HiringPlatform.isOne(sender)) {
             return hiring(sender, subject);
@@ -186,7 +198,7 @@ public class Classifier {
         String site = sender.site();
         String company = HiringPlatform.company(sender, subject);
         if (company == null) {
-            return Decision.leave(null, site + " sends mail for many companies, and this message does not say which.");
+            return Decision.gap(site + " sends mail for many companies, and this message does not say which.");
         }
         String query = "\"" + company + "\"";
         if (blocked.contains(key(site, query))) {
@@ -234,11 +246,11 @@ public class Classifier {
     public Decision fromAdvice(Decision asked, Sender sender, LabelAdvisor.Advice advice) {
         String from = asked.from();
         if (advice == null) {
-            return Decision.leave(null, "Claude gave no answer for this sender; asked again next time.");
+            return Decision.gap("Claude gave no answer for this sender.");
         }
         String name = advice.label() != null ? advice.label() : advice.newLabel();
         if (name == null) {
-            return Decision.leave(null, "Claude named no label for this sender; asked again next time.");
+            return Decision.gap("Claude named no label for this sender.");
         }
         name = name.replaceAll("\\s*/\\s*", "/").replaceAll("^/+|/+$", "").trim();
         String why = "Claude: " + (advice.why() == null ? "fits " + name : advice.why().replaceAll("[.\\s]+$", "")) + ".";

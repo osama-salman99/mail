@@ -259,10 +259,13 @@ class ClassifierTest {
 
     @Test
     void aHiringPlatformsMailNamingNoCompanyIsLeftAndAnUndoneCompanyStaysUndone() {
-        assertFalse(classifier(greenhouseFiledUnderGlobex()).decide(GREENHOUSE, "We want to know what you think").file());
+        var noCompany = classifier(greenhouseFiledUnderGlobex()).decide(GREENHOUSE, "We want to know what you think");
+        assertFalse(noCompany.file());
+        assertTrue(noCompany.isGap(), "no rule covers it: Claude labels it and the rules are looked at");
         var d = new Classifier(greenhouseFiledUnderGlobex(), Set.of("greenhouse-mail.io \"Initech\""))
                 .decide(GREENHOUSE, "Thank you for applying to Initech");
         assertFalse(d.file(), d.reason());
+        assertFalse(d.isGap(), "undone on purpose: left as it is");
     }
 
     private static final String BOOKS = "Label_13";

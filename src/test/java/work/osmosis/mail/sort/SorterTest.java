@@ -61,7 +61,7 @@ class SorterTest {
         when(made.findById(7L)).thenReturn(Optional.of(shop));
         List<SeenMessage> filed = List.of(new SeenMessage("m1"));
         when(seen.findByMadeFilterId(any())).thenReturn(filed);
-        Sorter sorter = new Sorter(gmail, null, null, null, null, made, seen, mock(KnownLabelRepository.class), Duration.ofHours(12), 25);
+        Sorter sorter = new Sorter(gmail, null, null, null, null, null, made, seen, mock(KnownLabelRepository.class), Duration.ofHours(12), 25);
 
         sorter.undo(7L, true);
 
@@ -79,7 +79,7 @@ class SorterTest {
         SeenMessageRepository seen = mock(SeenMessageRepository.class);
         MadeFilter fittrack = filter("fittrack.example");
         when(made.findById(8L)).thenReturn(Optional.of(fittrack));
-        Sorter sorter = new Sorter(mock(GmailClient.class), null, null, null, null, made, seen, mock(KnownLabelRepository.class), Duration.ofHours(12), 25);
+        Sorter sorter = new Sorter(mock(GmailClient.class), null, null, null, null, null, made, seen, mock(KnownLabelRepository.class), Duration.ofHours(12), 25);
 
         sorter.undo(8L);
 
@@ -90,7 +90,7 @@ class SorterTest {
     private static Sorter sorter(GmailClient gmail, KnownLabelRepository known) {
         GoogleAuth auth = mock(GoogleAuth.class);
         when(auth.isConnected()).thenReturn(true);
-        return new Sorter(gmail, auth, null, null, null, mock(MadeFilterRepository.class),
+        return new Sorter(gmail, auth, null, null, null, null, mock(MadeFilterRepository.class),
                 mock(SeenMessageRepository.class), known, Duration.ofHours(12), 25);
     }
 
@@ -124,5 +124,32 @@ class SorterTest {
         sorter.label("Label_2");
         verify(gmail, org.mockito.Mockito.times(1)).labels();
         verify(known).saveAll(any());
+    }
+
+    @Test
+    void anEmailNoRuleCanPlaceIsLabelledAloneAndTheRulesAreSentForRepair() throws Exception {
+        GmailClient gmail = mock(GmailClient.class);
+        GoogleAuth auth = mock(GoogleAuth.class);
+        when(auth.isConnected()).thenReturn(true);
+        Learner learner = mock(Learner.class);
+        Model model = new Model();
+        model.addFilters(List.of(), java.util.Map.of("L1", "Orders"));
+        when(learner.learn(any())).thenReturn(model);
+        when(gmail.search(any(), any(), org.mockito.ArgumentMatchers.anyInt())).thenReturn(List.of("M9"));
+        // No sender address to go on: no rule can place it.
+        when(gmail.message("M9")).thenReturn(new GmailClient.Message("M9", List.of("INBOX"), "", "Your order", java.time.Instant.now()));
+        LabelAdvisor advisor = mock(LabelAdvisor.class);
+        when(advisor.adviseEmails(any(), any())).thenReturn(java.util.Map.of("m9", new LabelAdvisor.Advice("Orders", null, "an order")));
+        RulesRepair repair = mock(RulesRepair.class);
+        SeenMessageRepository seen = mock(SeenMessageRepository.class);
+        Sorter sorter = new Sorter(gmail, auth, learner, null, advisor, repair, mock(MadeFilterRepository.class),
+                seen, mock(KnownLabelRepository.class), Duration.ofHours(12), 25);
+
+        sorter.scheduled();
+
+        verify(gmail).modify(List.of("M9"), List.of("L1"), List.of());
+        verify(gmail, never()).createFilter(any(), any(), any(), any(), any());
+        verify(seen).save(org.mockito.ArgumentMatchers.argThat(r -> "LABELLED".equals(r.getOutcome())));
+        verify(repair).request(List.of(new RulesRepair.Gap("", "Your order", "No sender address could be read.", "Orders")));
     }
 }

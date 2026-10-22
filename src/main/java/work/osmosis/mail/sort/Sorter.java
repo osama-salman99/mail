@@ -62,6 +62,7 @@ public class Sorter {
     private final Learner learner;
     private final BrandColour brandColour;
     private final LabelAdvisor advisor;
+    private final RulesRepair repair;
     private final MadeFilterRepository made;
     private final SeenMessageRepository seen;
     private final KnownLabelRepository knownLabels;
@@ -92,6 +93,7 @@ public class Sorter {
     private volatile boolean relearnNext;
 
     public Sorter(GmailClient gmail, GoogleAuth auth, Learner learner, BrandColour brandColour, LabelAdvisor advisor,
+                  RulesRepair repair,
                   MadeFilterRepository made,
                   SeenMessageRepository seen,
                   KnownLabelRepository knownLabels,
@@ -102,6 +104,7 @@ public class Sorter {
         this.learner = learner;
         this.brandColour = brandColour;
         this.advisor = advisor;
+        this.repair = repair;
         this.made = made;
         this.seen = seen;
         this.knownLabels = knownLabels;
@@ -190,10 +193,13 @@ public class Sorter {
         // New senders, by filter key, with the message that brought each: Claude is asked about them
         // all at once at the end of the pass.
         Map<String, Asked> asking = new LinkedHashMap<>();
+        // Mail no rule could place: Claude labels each email alone at the end of the pass.
+        List<Unplaced> unplaced = new ArrayList<>();
 
         for (String id : gmail.search(NEW_UNLABELLED, null, 200)) {
-            // Mail left alone before (by the old rules, or the daily limit) is looked at again.
-            if (seen.findById(id).map(r -> "FILED".equals(r.getOutcome())).orElse(false)) {
+            // Mail left alone before (by the old rules, or the daily limit) is looked at again. Mail
+            // labelled alone and since unlabelled by hand stays as you left it.
+            if (seen.findById(id).map(r -> DONE.contains(r.getOutcome())).orElse(false)) {
                 continue;
             }
             Message message = gmail.message(id);
@@ -214,18 +220,93 @@ public class Sorter {
                 asking.putIfAbsent(decision.from(), new Asked(decision, sender, message, record));
                 continue;
             }
+            if (decision.isGap()) {
+                unplaced.add(new Unplaced(message, sender, record, decision.reason()));
+                continue;
+            }
             if (!decision.file()) {
                 leave(record, decision.reason(), decision.labelId());
                 continue;
             }
             if (overDailyLimit()) {
+                labelAlone(unplaced);
                 return;
             }
             file(decision, message, record);
         }
         if (!asking.isEmpty()) {
-            ask(classifier, asking);
+            ask(classifier, asking, unplaced);
         }
+        labelAlone(unplaced);
+    }
+
+    /** What a message's record says once it has a label: by a filter, or alone. */
+    private static final Set<String> DONE = Set.of("FILED", "LABELLED");
+
+    private record Unplaced(Message message, Sender sender, SeenMessage record, String reason) { }
+
+    /**
+     * Nothing is to stay unlabelled: Claude labels each email the rules could not place, that email
+     * only, and a fix session is started to find what the rules are missing.
+     */
+    private void labelAlone(List<Unplaced> unplaced) throws IOException, InterruptedException {
+        if (unplaced.isEmpty()) {
+            return;
+        }
+        activity = "Asking Claude · " + unplaced.size();
+        List<LabelAdvisor.Case> cases = unplaced.stream().map(u -> new LabelAdvisor.Case(u.message().id(), u.sender(),
+                java.util.Collections.singletonList(u.message().subject()))).toList();
+        Map<String, LabelAdvisor.Advice> answers = Map.of();
+        try {
+            answers = advisor.adviseEmails(model, cases);
+        } catch (LabelAdvisor.AdvisorException e) {
+            log.warn("Could not ask Claude to label {} emails the rules left: {}", unplaced.size(), e.getMessage());
+        }
+        List<RulesRepair.Gap> gaps = new ArrayList<>();
+        for (Unplaced u : unplaced) {
+            String label = labelOne(u, answers.get(u.message().id().toLowerCase(java.util.Locale.ROOT)));
+            if (label == null) {
+                leave(u.record(), u.reason(), null);
+            }
+            gaps.add(new RulesRepair.Gap(u.message().from(), u.message().subject(), u.reason(), label));
+        }
+        repair.request(gaps);
+    }
+
+    /** Puts Claude's label on this one email, making the label if it is new; its name, or null. */
+    private String labelOne(Unplaced u, LabelAdvisor.Advice advice) throws IOException, InterruptedException {
+        String name = advice == null ? null : advice.label() != null ? advice.label() : advice.newLabel();
+        if (name == null) {
+            return null;
+        }
+        name = name.replaceAll("\\s*/\\s*", "/").replaceAll("^/+|/+$", "").trim();
+        String labelId = model.labelIdNamed(name);
+        if (labelId == null && u.sender().shared()) {
+            // A person, not a company: no label per person.
+            name = Classifier.PERSONAL_LABEL;
+            labelId = model.labelIdNamed(name);
+        }
+        if (labelId == null) {
+            labelId = existingLabel(name);
+        }
+        if (labelId == null) {
+            String leaf = name.substring(name.lastIndexOf('/') + 1);
+            String colourSite = name.startsWith("Jobs/") ? HiringPlatform.guessSite(leaf)
+                    : u.sender().shared() ? null : u.sender().site();
+            BrandColour.Colour colour = colourSite == null ? null : brandColour.of(colourSite);
+            labelId = gmail.createLabel(name, colour == null ? null : colour.background(), colour == null ? null : colour.text());
+            labelsReadAt = Instant.EPOCH;
+            log.info("Created label {} in {}", name, colour == null ? "no colour" : colour.background());
+        }
+        gmail.modify(List.of(u.message().id()), List.of(labelId), List.of());
+        SeenMessage record = u.record();
+        record.setOutcome("LABELLED");
+        record.setNote(clip("The rules left it: " + u.reason() + " Claude labelled this email alone"
+                + (advice.why() == null ? "." : ": " + advice.why().replaceAll("[.\\s]+$", "") + "."), 1000));
+        record.setGuessLabel(name);
+        seen.save(record);
+        log.info("Labelled one email from {} -> {} (CLAUDE, no filter); the rules left it: {}", u.sender().address(), name, u.reason());
+        return name;
     }
 
     /** The senders of undone filters, never to be filed again — except those undone to decide again. */
@@ -241,7 +322,7 @@ public class Sorter {
      * Asks Claude about the pass's new senders in one go and files each as it says. When Claude cannot
      * be reached they are left for the next pass: a wrong label is worse than one a few minutes late.
      */
-    private void ask(Classifier classifier, Map<String, Asked> asking) throws IOException, InterruptedException {
+    private void ask(Classifier classifier, Map<String, Asked> asking, List<Unplaced> unplaced) throws IOException, InterruptedException {
         activity = "Asking Claude · " + asking.size();
         List<LabelAdvisor.Case> cases = new ArrayList<>();
         for (Asked a : asking.values()) {
@@ -264,6 +345,10 @@ public class Sorter {
         for (Map.Entry<String, Asked> e : asking.entrySet()) {
             Asked a = e.getValue();
             Decision decision = classifier.fromAdvice(a.decision(), a.sender(), answers.get(e.getKey().toLowerCase(java.util.Locale.ROOT)));
+            if (decision.isGap()) {
+                unplaced.add(new Unplaced(a.message(), a.sender(), a.record(), decision.reason()));
+                continue;
+            }
             if (!decision.file()) {
                 leave(a.record(), decision.reason(), decision.labelId());
                 continue;
