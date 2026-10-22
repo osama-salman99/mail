@@ -79,13 +79,24 @@ final class HiringPlatform {
         }
         // Lever and Ashby put the company in the display name: "Initech <no-reply@hire.lever.co>", and
         // HackerRank does too: "Soylent <support@hackerrankforwork.com>". Only on a shared mailbox: from a
-        // person's own address the name is the recruiter's.
+        // person's own address the name is the recruiter's. Homerun writes from the company's own name,
+        // "Fabrikam <fabrikam@emails.homerun.co>": an address that spells the name is no person's either.
         String name = sender.name();
-        boolean automatic = sender.address().matches(SHARED_MAILBOX);
+        boolean automatic = sender.address().matches(SHARED_MAILBOX) || spellsName(sender.address(), name);
         if (automatic && name != null && !name.isBlank() && !NOT_A_COMPANY.matcher(name).matches()) {
             return clean(HIRING_SUFFIX.matcher(name).replaceAll(""));
         }
         return null;
+    }
+
+    /** Whether the address before the @ is the name itself: fabrikam@ for "Fabrikam". */
+    private static boolean spellsName(String address, String name) {
+        if (name == null) {
+            return false;
+        }
+        String slug = name.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", "");
+        String local = address.toLowerCase(Locale.ROOT).replaceFirst("@.*$", "").replaceAll("[^a-z0-9]", "");
+        return slug.length() >= 2 && slug.equals(local);
     }
 
     /** A plausible company name, or null: short, a few words, not a phrase out of a sentence. */

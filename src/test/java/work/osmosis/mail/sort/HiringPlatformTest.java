@@ -52,6 +52,15 @@ class HiringPlatformTest {
     }
 
     @Test
+    void readsTheCompanyFromAHomerunAddressThatSpellsItsName() {
+        Sender homerun = Sender.parse("Fabrikam <fabrikam@emails.homerun.co>");
+        assertTrue(HiringPlatform.isOne(homerun));
+        assertEquals("Fabrikam", HiringPlatform.company(homerun, "Thanks for your application"));
+        assertNull(HiringPlatform.company(Sender.parse("Jane Doe <jane@emails.homerun.co>"), "Thanks for your application"),
+                "a person's own address still does not name the company");
+    }
+
+    @Test
     void readsTheCompanyFromAnIcimsReferralSentByARecruiter() {
         Sender recruiter = Sender.parse("\"Sam Taylor\" <user135@example.com>");
         assertTrue(HiringPlatform.isOne(recruiter), "icims.eu is iCIMS too");
