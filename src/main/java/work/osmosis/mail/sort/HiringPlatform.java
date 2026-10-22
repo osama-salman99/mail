@@ -77,6 +77,15 @@ final class HiringPlatform {
                 return company;
             }
         }
+        // Teamtailor writes as "Alex Morgan - Aperture <alex.morgan@aperture.teamtailor-mail.com>": the
+        // name after the dash is the company when the platform's subdomain spells it too.
+        String tail = sender.name() == null ? null : sender.name().replaceFirst("^.+?\\s+[-–|]\\s+(.+)$", "$1");
+        if (tail != null && !tail.equals(sender.name()) && onSubdomain(sender, tail)) {
+            String company = clean(tail);
+            if (company != null) {
+                return company;
+            }
+        }
         // Lever and Ashby put the company in the display name: "Initech <no-reply@hire.lever.co>", and
         // HackerRank does too: "Soylent <support@hackerrankforwork.com>". Only on a shared mailbox: from a
         // person's own address the name is the recruiter's. Homerun writes from the company's own name,
@@ -97,6 +106,21 @@ final class HiringPlatform {
         String slug = name.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", "");
         String local = address.toLowerCase(Locale.ROOT).replaceFirst("@.*$", "").replaceAll("[^a-z0-9]", "");
         return slug.length() >= 2 && slug.equals(local);
+    }
+
+    /** Whether a part of the domain in front of the platform's site is the name: aperture.teamtailor-mail.com. */
+    private static boolean onSubdomain(Sender sender, String name) {
+        String slug = name.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", "");
+        if (slug.length() < 2 || !sender.domain().endsWith("." + sender.site())) {
+            return false;
+        }
+        String sub = sender.domain().substring(0, sender.domain().length() - sender.site().length() - 1);
+        for (String part : sub.split("\\.")) {
+            if (part.replaceAll("[^a-z0-9]", "").equals(slug)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** A plausible company name, or null: short, a few words, not a phrase out of a sentence. */

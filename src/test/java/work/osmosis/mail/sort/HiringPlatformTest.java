@@ -70,6 +70,16 @@ class HiringPlatformTest {
     }
 
     @Test
+    void readsTheCompanyFromATeamtailorRecruiterOnTheCompanysSubdomain() {
+        Sender recruiter = Sender.parse("Alex Morgan - Aperture <alex.morgan@aperture.teamtailor-mail.com>");
+        assertTrue(HiringPlatform.isOne(recruiter));
+        assertEquals("Aperture", HiringPlatform.company(recruiter, "Aperture - We've got it!"));
+        assertEquals("Aperture", HiringPlatform.company(recruiter, "Hello"));
+        assertNull(HiringPlatform.company(Sender.parse("Alex Morgan - Recruiter <user628@example.com>"),
+                "Hello"), "a job title after the dash is not the company");
+    }
+
+    @Test
     void readsTheCompanyACodingTestIsSentFor() {
         Sender codility = Sender.parse("Globex via Codility <robot@codility.com>");
         assertTrue(HiringPlatform.isOne(codility), "Codility sets tests for many companies");
