@@ -25,7 +25,7 @@ public class SeenMessage {
     private Instant receivedAt;
     private Instant seenAt;
 
-    /** FILED (a filter was made or reused) or LEFT (no label fitted well enough). */
+    /** FILED (a filter was made or reused), LABELLED (by Claude, this email only) or LEFT (no label fitted well enough). */
     private String outcome;
 
     @Column(length = 1000)
@@ -35,6 +35,16 @@ public class SeenMessage {
     private String guessLabel;
 
     private Long madeFilterId;
+
+    /**
+     * Why no rule could place it, once Claude has been asked about this one email: it is never asked
+     * about again, and it is handed once to the session that fixes the rules.
+     */
+    @Column(length = 500)
+    private String gapReason;
+
+    /** When it was handed to a rules-fixing session; null while it waits for one. */
+    private Instant reportedAt;
 
     protected SeenMessage() {
     }
@@ -60,4 +70,8 @@ public class SeenMessage {
     public void setGuessLabel(String v) { guessLabel = v; }
     public Long getMadeFilterId() { return madeFilterId; }
     public void setMadeFilterId(Long v) { madeFilterId = v; }
+    public String getGapReason() { return gapReason; }
+    public void setGapReason(String v) { gapReason = v; }
+    public Instant getReportedAt() { return reportedAt; }
+    public void setReportedAt(Instant v) { reportedAt = v; }
 }

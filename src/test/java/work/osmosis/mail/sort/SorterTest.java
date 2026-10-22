@@ -126,8 +126,11 @@ class SorterTest {
         verify(known).saveAll(any());
     }
 
-    @Test
-    void anEmailNoRuleCanPlaceIsLabelledAloneAndTheRulesAreSentForRepair() throws Exception {
+    /** A Sorter whose rules cannot place M9 (no sender address), with Claude answering {@code answer}. */
+    private record Unplaceable(Sorter sorter, GmailClient gmail, LabelAdvisor advisor, RulesRepair repair,
+                               SeenMessageRepository seen, java.util.Map<String, SeenMessage> saved) { }
+
+    private static Unplaceable unplaceable(LabelAdvisor.Advice answer) throws Exception {
         GmailClient gmail = mock(GmailClient.class);
         GoogleAuth auth = mock(GoogleAuth.class);
         when(auth.isConnected()).thenReturn(true);
@@ -136,20 +139,59 @@ class SorterTest {
         model.addFilters(List.of(), java.util.Map.of("L1", "Orders"));
         when(learner.learn(any())).thenReturn(model);
         when(gmail.search(any(), any(), org.mockito.ArgumentMatchers.anyInt())).thenReturn(List.of("M9"));
-        // No sender address to go on: no rule can place it.
         when(gmail.message("M9")).thenReturn(new GmailClient.Message("M9", List.of("INBOX"), "", "Your order", java.time.Instant.now()));
         LabelAdvisor advisor = mock(LabelAdvisor.class);
-        when(advisor.adviseEmails(any(), any())).thenReturn(java.util.Map.of("m9", new LabelAdvisor.Advice("Orders", null, "an order")));
-        RulesRepair repair = mock(RulesRepair.class);
+        if (answer == null) {
+            when(advisor.adviseEmails(any(), any())).thenThrow(new LabelAdvisor.AdvisorException("container down"));
+        } else {
+            when(advisor.adviseEmails(any(), any())).thenReturn(java.util.Map.of("m9", answer));
+        }
+        // The database: what was saved is what the next pass finds.
+        java.util.Map<String, SeenMessage> saved = new java.util.HashMap<>();
         SeenMessageRepository seen = mock(SeenMessageRepository.class);
+        when(seen.save(any())).thenAnswer(i -> { SeenMessage m = i.getArgument(0); saved.put(m.getGmailId(), m); return m; });
+        when(seen.findById(any())).thenAnswer(i -> Optional.ofNullable(saved.get(i.<String>getArgument(0))));
+        RulesRepair repair = mock(RulesRepair.class);
         Sorter sorter = new Sorter(gmail, auth, learner, null, advisor, repair, mock(MadeFilterRepository.class),
                 seen, mock(KnownLabelRepository.class), Duration.ofHours(12), 25);
+        return new Unplaceable(sorter, gmail, advisor, repair, seen, saved);
+    }
 
-        sorter.scheduled();
+    @Test
+    void anEmailNoRuleCanPlaceIsLabelledAloneAndTheRulesAreSentForRepair() throws Exception {
+        Unplaceable u = unplaceable(new LabelAdvisor.Advice("Orders", null, "an order"));
 
-        verify(gmail).modify(List.of("M9"), List.of("L1"), List.of());
-        verify(gmail, never()).createFilter(any(), any(), any(), any(), any());
-        verify(seen).save(org.mockito.ArgumentMatchers.argThat(r -> "LABELLED".equals(r.getOutcome())));
-        verify(repair).request(List.of(new RulesRepair.Gap("", "Your order", "No sender address could be read.", "Orders")));
+        u.sorter().scheduled();
+
+        verify(u.gmail()).modify(List.of("M9"), List.of("L1"), List.of());
+        verify(u.gmail(), never()).createFilter(any(), any(), any(), any(), any());
+        SeenMessage m9 = u.saved().get("M9");
+        assertEquals("LABELLED", m9.getOutcome());
+        assertEquals("No sender address could be read.", m9.getGapReason(), "waits for the rules-fixing session");
+        verify(u.repair()).flush();
+    }
+
+    @Test
+    void anEmailClaudeHasSeenIsNeverAskedAboutAgain() throws Exception {
+        // Claude answered, but with no label: the email stays unlabelled in Gmail and comes up in every search.
+        Unplaceable u = unplaceable(new LabelAdvisor.Advice(null, null, "cannot tell"));
+
+        u.sorter().scheduled();
+        u.sorter().scheduled();
+
+        verify(u.advisor(), org.mockito.Mockito.times(1)).adviseEmails(any(), any());
+        assertEquals("LEFT", u.saved().get("M9").getOutcome());
+        assertEquals("No sender address could be read.", u.saved().get("M9").getGapReason());
+    }
+
+    @Test
+    void anEmailClaudeCouldNotBeReachedForIsAskedAgainAndNotYetReported() throws Exception {
+        Unplaceable u = unplaceable(null);
+
+        u.sorter().scheduled();
+        u.sorter().scheduled();
+
+        verify(u.advisor(), org.mockito.Mockito.times(2)).adviseEmails(any(), any());
+        assertEquals(null, u.saved().get("M9").getGapReason());
     }
 }

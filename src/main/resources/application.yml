@@ -60,10 +60,10 @@ mail:
     timeout: ${MAIL_CLAUDE_TIMEOUT:PT3M}
   # When the rules leave an email unlabelled, Claude labels it alone and a Claude Code session in the
   # same container looks for what the rules are missing, pushes the fix, and reports to the phone.
-  # At most once per "every", so an odd email cannot start a session per check.
+  # Started at once, one at a time, each email handed over once; at most per-day sessions a day.
   repair:
     enabled: ${MAIL_REPAIR_ENABLED:true}
-    every: ${MAIL_REPAIR_EVERY:P1D}
+    per-day: ${MAIL_REPAIR_PER_DAY:6}
     repo: ${MAIL_REPAIR_REPO:}
     dir: ${MAIL_REPAIR_DIR:}
     ntfy-url: ${MAIL_REPAIR_NTFY_URL:}

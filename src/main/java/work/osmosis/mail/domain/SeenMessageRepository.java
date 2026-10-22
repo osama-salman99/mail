@@ -9,4 +9,6 @@ public interface SeenMessageRepository extends JpaRepository<SeenMessage, String
 
     List<SeenMessage> findTop100ByOutcomeOrderBySeenAtDesc(String outcome);
     List<SeenMessage> findByMadeFilterId(Long madeFilterId);
+    /** Emails the rules missed that no rules-fixing session has been told about yet. */
+    List<SeenMessage> findByGapReasonIsNotNullAndReportedAtIsNull();
 }
