@@ -44,6 +44,14 @@ class HiringPlatformTest {
     }
 
     @Test
+    void readsTheCompanyFromTheNameOnAHackerRankSupportAddress() {
+        Sender hackerRank = Sender.parse("Soylent <support@hackerrankforwork.com>");
+        assertTrue(HiringPlatform.isOne(hackerRank));
+        assertEquals("Soylent", HiringPlatform.company(hackerRank,
+                "Your HackerRank Java Software Engineer Test Invitation"));
+    }
+
+    @Test
     void readsTheCompanyFromAnIcimsReferralSentByARecruiter() {
         Sender recruiter = Sender.parse("\"Sam Taylor\" <user135@example.com>");
         assertTrue(HiringPlatform.isOne(recruiter), "icims.eu is iCIMS too");

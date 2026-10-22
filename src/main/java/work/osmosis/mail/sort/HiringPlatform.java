@@ -46,6 +46,10 @@ final class HiringPlatform {
     private static final Pattern HIRING_SUFFIX = Pattern.compile(
             "(?i)\\s+(?:recruiting|recruitment|hiring(?:\\s+team)?|talent(?:\\s+acquisition)?|careers|jobs|hr)$");
 
+    /** Addresses no one person writes from: no-reply@, support@, robot@. */
+    private static final String SHARED_MAILBOX =
+            "(?i)^(?:no-?reply|notifications?|do-?not-?reply|support|robot|team|hello|info)\\b.*";
+
     private HiringPlatform() { }
 
     static boolean isOne(Sender sender) {
@@ -73,10 +77,11 @@ final class HiringPlatform {
                 return company;
             }
         }
-        // Lever and Ashby put the company in the display name: "Initech <no-reply@hire.lever.co>".
-        // Only on a no-reply address: from a person's own address the name is the recruiter's.
+        // Lever and Ashby put the company in the display name: "Initech <no-reply@hire.lever.co>", and
+        // HackerRank does too: "Soylent <support@hackerrankforwork.com>". Only on a shared mailbox: from a
+        // person's own address the name is the recruiter's.
         String name = sender.name();
-        boolean automatic = sender.address().matches("(?i)^(?:no-?reply|notifications?|do-?not-?reply)\\b.*");
+        boolean automatic = sender.address().matches(SHARED_MAILBOX);
         if (automatic && name != null && !name.isBlank() && !NOT_A_COMPANY.matcher(name).matches()) {
             return clean(HIRING_SUFFIX.matcher(name).replaceAll(""));
         }
