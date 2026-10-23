@@ -76,4 +76,4 @@ logging:
 # manifest and its icons too: a phone fetches them without the login cookie when adding to the home screen.
 osmosis:
   auth:
-    public-paths: /privacy.html,/favicon.svg,/manifest.json,/icon-192.png,/icon-512.png,/icon-maskable-512.png
+    public-paths: /privacy.html,/favicon.svg,/manifest.json,/icon-192.png,/icon-512.png,/icon-maskable-512.png,/splash-light.png,/splash-dark.png
