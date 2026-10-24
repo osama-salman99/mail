@@ -59,7 +59,8 @@ mail:
     model: ${MAIL_CLAUDE_MODEL:opus}
     timeout: ${MAIL_CLAUDE_TIMEOUT:PT3M}
   # When the rules leave an email unlabelled, Claude labels it alone, the page lists it under Missed by
-  # the rules, and the phone gets a notice with only the count; at most per-day notices a day.
+  # the rules, and the phone gets a notice with only the count; at most per-day notices a day. It goes
+  # straight to the home-screen app once a phone has signed up there, and to ntfy until then.
   missed:
     per-day: ${MAIL_MISSED_PER_DAY:6}
     ntfy-url: ${MAIL_MISSED_NTFY_URL:}
@@ -70,6 +71,7 @@ logging:
 
 # The privacy page has to be reachable without signing in: Google's consent setup links to it. The
 # manifest and its icons too: a phone fetches them without the login cookie when adding to the home screen.
+# The notification worker too: the browser fetches it to check for updates, without the cookie.
 osmosis:
   auth:
-    public-paths: /privacy.html,/favicon.svg,/manifest.json,/icon-192.png,/icon-512.png,/icon-maskable-512.png
+    public-paths: /privacy.html,/sw.js,/favicon.svg,/manifest.json,/icon-192.png,/icon-512.png,/icon-maskable-512.png

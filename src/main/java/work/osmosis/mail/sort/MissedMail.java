@@ -16,6 +16,7 @@ import org.springframework.stereotype.Component;
 import work.osmosis.mail.domain.SeenMessage;
 import work.osmosis.mail.domain.SeenMessageRepository;
 import work.osmosis.mail.domain.SettingRepository;
+import work.osmosis.mail.push.WebPush;
 
 /**
  * When the rules leave an email unlabelled, tells the phone how many, so the rules can be fixed by
@@ -23,7 +24,8 @@ import work.osmosis.mail.domain.SettingRepository;
  * nothing asks Claude: the sender and subject were written by strangers, and an earlier version that
  * handed them to a Claude Code session could be talked into running commands.
  *
- * <p>The notice holds only a count, since an ntfy topic can be read by anyone who knows its name.
+ * <p>The notice goes straight to the Mail home-screen app once a phone has signed up there, and to ntfy
+ * until then. It holds only a count either way, since an ntfy topic can be read by anyone who knows its name.
  * Each email is counted once, and a ceiling per day keeps a flood of odd mail from buzzing the phone
  * all day: emails missed past it wait for the next notice.
  */
@@ -34,18 +36,21 @@ public class MissedMail {
 
     /** The notices sent in the last day: epoch-seconds, newest last. */
     static final String NOTIFIED = "missed.notified";
+    static final String TITLE = "Mail rules check";
 
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
     private final SettingRepository settings;
     private final SeenMessageRepository seen;
+    private final WebPush push;
     private final int perDay;
     private final String ntfyUrl;
 
-    public MissedMail(SettingRepository settings, SeenMessageRepository seen,
+    public MissedMail(SettingRepository settings, SeenMessageRepository seen, WebPush push,
                       @Value("${mail.missed.per-day}") int perDay,
                       @Value("${mail.missed.ntfy-url}") String ntfyUrl) {
         this.settings = settings;
         this.seen = seen;
+        this.push = push;
         this.perDay = perDay;
         this.ntfyUrl = ntfyUrl;
     }
@@ -95,9 +100,16 @@ public class MissedMail {
         }
     }
 
+    /** To the home-screen app when a phone has signed up there; through ntfy only until one has. */
     void send(String text) throws IOException, InterruptedException {
+        if (!push.send(TITLE, text, "/", "")) {
+            ntfy(text);
+        }
+    }
+
+    void ntfy(String text) throws IOException, InterruptedException {
         HttpRequest request = HttpRequest.newBuilder(URI.create(ntfyUrl)).timeout(Duration.ofSeconds(20))
-                .header("Title", "Mail rules check").header("Tags", "wrench").header("Click", "https://mail.example.test")
+                .header("Title", TITLE).header("Tags", "wrench").header("Click", "https://mail.example.test")
                 .header("Content-Type", "text/plain; charset=utf-8")
                 .POST(HttpRequest.BodyPublishers.ofString(text)).build();
         HttpResponse<Void> response = http.send(request, HttpResponse.BodyHandlers.discarding());

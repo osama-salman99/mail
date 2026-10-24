@@ -35,8 +35,9 @@ Nothing is left without a label.
 3. **When no rule fits** (a hiring site's mail that names no company, a sender with no readable
    address, or a sender Claude gave no answer for), nothing stays unlabelled: Claude labels that one
    email, with no filter made from it. The page lists it under **Missed by the rules**, with why and
-   the label it got, so the rules can be fixed by hand, and the phone gets a notice (ntfy, "Mail rules
-   check") that holds only how many: an ntfy topic can be read by anyone who knows its name. At most 6
+   the label it got, so the rules can be fixed by hand, and the phone gets a notice ("Mail rules
+   check") that holds only how many: straight to the Mail home-screen app once a phone has signed up
+   there (see Notifications below), and to ntfy until then, a topic anyone who knows its name can read. At most 6
    notices a day; emails missed past that wait for the next one. No email goes to Claude twice: one
    Claude has seen is never asked about again. Nothing is ever started to change the code: the sender
    and subject were written by strangers. Mail you undid stays left alone.
@@ -51,6 +52,16 @@ forward), or else the most common actions for that label. It covers the whole si
 sender is on a shared domain, or the site's other mail is filed elsewhere — then just the address.
 
 Applying a filter to older mail only changes labels; it never forwards old mail.
+
+## Notifications
+
+The missed-mail notice goes straight to the Mail home-screen app (standard Web Push, through Apple's push
+service, encrypted so only the phone can read it), with no sound or vibration. Each time the home-screen app
+opens it checks: if notifications are on, it makes sure the phone is still signed up; if not, it shows a
+"Turn on" banner (iOS only shows its permission prompt after a tap). A new sign-up gets a first notification
+at once. Until a phone has signed up, the notice goes to the fleet's ntfy topic instead. A browser tab never
+asks: on iOS only the home-screen app can get notifications. Whether the text shows on the lock screen is the
+phone's setting (Settings › Notifications › Mail › Show Previews › When Unlocked).
 
 ## Limits and undo
 

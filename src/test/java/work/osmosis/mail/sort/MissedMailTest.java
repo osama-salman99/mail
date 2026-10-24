@@ -5,7 +5,10 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import java.time.Duration;
 import java.time.Instant;
@@ -18,6 +21,7 @@ import org.junit.jupiter.api.Test;
 import work.osmosis.mail.domain.SeenMessage;
 import work.osmosis.mail.domain.SeenMessageRepository;
 import work.osmosis.mail.domain.SettingRepository;
+import work.osmosis.mail.push.WebPush;
 
 class MissedMailTest {
 
@@ -25,12 +29,12 @@ class MissedMailTest {
     private static class Recording extends MissedMail {
         final List<String> sent = new ArrayList<>();
 
-        Recording(SettingRepository settings, SeenMessageRepository seen) {
-            super(settings, seen, 3, "https://ntfy.example.test/topic");
+        Recording(SettingRepository settings, SeenMessageRepository seen, WebPush push) {
+            super(settings, seen, push, 3, "https://ntfy.example.test/topic");
         }
 
         @Override
-        void send(String text) {
+        void ntfy(String text) {
             sent.add(text);
         }
     }
@@ -38,6 +42,8 @@ class MissedMailTest {
     /** A settings table and a seen-mail table in memory. */
     private final Map<String, String> settingValues = new HashMap<>();
     private final List<SeenMessage> mail = new ArrayList<>();
+    /** No phone signed up, unless a test says otherwise: the notice goes to ntfy. */
+    private final WebPush push = mock(WebPush.class);
 
     private Recording missedMail() {
         SettingRepository settings = mock(SettingRepository.class);
@@ -46,7 +52,7 @@ class MissedMailTest {
         SeenMessageRepository seen = mock(SeenMessageRepository.class);
         when(seen.findByGapReasonIsNotNullAndReportedAtIsNull()).thenAnswer(i ->
                 mail.stream().filter(m -> m.getGapReason() != null && m.getReportedAt() == null).toList());
-        return new Recording(settings, seen);
+        return new Recording(settings, seen, push);
     }
 
     private SeenMessage missed(String id, String from, String subject) {
@@ -104,5 +110,18 @@ class MissedMailTest {
 
         settingValues.put(MissedMail.NOTIFIED, (now - Duration.ofHours(25).toSeconds()) + "," + (now - 5000) + "," + (now - 4000));
         assertTrue(missed.flush(), "one of them was yesterday");
+    }
+
+    @Test
+    void theNoticeGoesToTheAppOnceAPhoneHasSignedUp() {
+        when(push.send(anyString(), anyString(), anyString(), anyString())).thenReturn(true);
+        SeenMessage m = missed("a", "A <a@x.io>", "first");
+        Recording missed = missedMail();
+
+        assertTrue(missed.flush());
+
+        verify(push).send(eq("Mail rules check"), eq("The rules missed 1 email. Claude labelled it alone; see Missed by the rules on the Mail page."), eq("/"), eq(""));
+        assertTrue(missed.sent.isEmpty(), "nothing on ntfy");
+        assertNotNull(m.getReportedAt());
     }
 }

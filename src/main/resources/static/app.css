@@ -331,6 +331,9 @@ h2::before {
     background: color-mix(in srgb, var(--gold) 12%, transparent);
     color: var(--text);
 }
+.notice.ask { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+.notice.ask[hidden] { display: none; }
+.askbtns { display: flex; gap: 8px; }
 
 /* ── lists of rows: see the labels section below for the row itself ── */
 .list { display: grid; gap: 10px; }
