@@ -51,6 +51,7 @@ public class ApiController {
         }
         out.put("filters", made.findTop200ByOrderByCreatedAtDesc().stream().map(this::filter).toList());
         out.put("left", seen.findTop100ByOutcomeOrderBySeenAtDesc("LEFT").stream().map(ApiController::left).toList());
+        out.put("missed", seen.findTop100ByGapReasonIsNotNullOrderBySeenAtDesc().stream().map(ApiController::missed).toList());
         return out;
     }
 
@@ -129,6 +130,17 @@ public class ApiController {
         out.put("seenAt", m.getSeenAt());
         out.put("why", m.getNote());
         out.put("closest", m.getGuessLabel());
+        return out;
+    }
+
+    /** An email no rule could place: why, and the label Claude gave it alone (null when none). */
+    private static Map<String, Object> missed(SeenMessage m) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("from", m.getFromHeader());
+        out.put("subject", m.getSubject());
+        out.put("seenAt", m.getSeenAt());
+        out.put("why", m.getGapReason());
+        out.put("labelled", "LABELLED".equals(m.getOutcome()) ? m.getGuessLabel() : null);
         return out;
     }
 }

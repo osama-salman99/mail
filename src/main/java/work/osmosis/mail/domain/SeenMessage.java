@@ -38,12 +38,12 @@ public class SeenMessage {
 
     /**
      * Why no rule could place it, once Claude has been asked about this one email: it is never asked
-     * about again, and it is handed once to the session that fixes the rules.
+     * about again, and it is listed on the page as missed by the rules.
      */
     @Column(length = 500)
     private String gapReason;
 
-    /** When it was handed to a rules-fixing session; null while it waits for one. */
+    /** When the phone was told it was missed; null while it waits for a notice. */
     private Instant reportedAt;
 
     protected SeenMessage() {

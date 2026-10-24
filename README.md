@@ -34,14 +34,12 @@ Nothing is left without a label.
    get a wrong label; the page says so.
 3. **When no rule fits** (a hiring site's mail that names no company, a sender with no readable
    address, or a sender Claude gave no answer for), nothing stays unlabelled: Claude labels that one
-   email, with no filter made from it. Right after, a Claude Code session is started in the dev
-   container to find what the rules are missing and push a tested fix, which deploys it; its two-line
-   summary arrives as a phone notification (ntfy, "Mail rules check"). One session at a time, at most
-   6 a day: emails missed meanwhile wait for the next. No email goes to Claude twice: one Claude has
-   seen is never asked about again, and each is handed to one session only. The sender and subject
-   are all either is shown, never the body or its links, and they were written by strangers, so the
-   session may only read and edit code and run git and Gradle: no web, no ssh, and not the
-   workspace's own wider permissions. Mail you undid stays left alone.
+   email, with no filter made from it. The page lists it under **Missed by the rules**, with why and
+   the label it got, so the rules can be fixed by hand, and the phone gets a notice (ntfy, "Mail rules
+   check") that holds only how many: an ntfy topic can be read by anyone who knows its name. At most 6
+   notices a day; emails missed past that wait for the next one. No email goes to Claude twice: one
+   Claude has seen is never asked about again. Nothing is ever started to change the code: the sender
+   and subject were written by strangers. Mail you undid stays left alone.
 
 Samples, relearned every 12 hours, for the sender evidence and Claude's examples: under each label that a filter files to, the latest 100
 messages from 100 different senders (looking back up to 500 messages), topped up with repeat senders

@@ -58,15 +58,11 @@ mail:
     binary: ${MAIL_CLAUDE_BINARY:claude}
     model: ${MAIL_CLAUDE_MODEL:opus}
     timeout: ${MAIL_CLAUDE_TIMEOUT:PT3M}
-  # When the rules leave an email unlabelled, Claude labels it alone and a Claude Code session in the
-  # same container looks for what the rules are missing, pushes the fix, and reports to the phone.
-  # Started at once, one at a time, each email handed over once; at most per-day sessions a day.
-  repair:
-    enabled: ${MAIL_REPAIR_ENABLED:true}
-    per-day: ${MAIL_REPAIR_PER_DAY:6}
-    repo: ${MAIL_REPAIR_REPO:}
-    dir: ${MAIL_REPAIR_DIR:}
-    ntfy-url: ${MAIL_REPAIR_NTFY_URL:}
+  # When the rules leave an email unlabelled, Claude labels it alone, the page lists it under Missed by
+  # the rules, and the phone gets a notice with only the count; at most per-day notices a day.
+  missed:
+    per-day: ${MAIL_MISSED_PER_DAY:6}
+    ntfy-url: ${MAIL_MISSED_NTFY_URL:}
 
 logging:
   level:

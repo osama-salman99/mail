@@ -49,6 +49,11 @@
     <h2>Left alone</h2>
     <div class="list" id="left"><div class="empty">—</div></div>
   </section>
+
+  <section>
+    <h2>Missed by the rules</h2>
+    <div class="list" id="missed"><div class="empty">—</div></div>
+  </section>
   </div>
 
   <div id="tab-labels" hidden>
@@ -309,6 +314,41 @@
     return b;
   }
 
+  // Emails no rule could place, each with why and the label Claude gave it alone.
+  function renderMissed(list) {
+    var box = document.getElementById('missed');
+    if (!list.length) { box.replaceChildren(el('div', 'empty', '—')); return; }
+    var colours = {};
+    lastFilters.forEach(function (f) { if (f.labelBackground) { colours[f.label] = f.labelBackground; } });
+    var panel = el('div', 'lbox');
+    list.forEach(function (m) {
+      var who = (m.from || '—').replace(/\s*<[^>]*>$/, '').replace(/^"|"$/g, '') || m.from;
+      panel.append(slimRow('x' + m.from + m.seenAt, null, el('span', 'lname', who), m.subject || '', ago(m.seenAt), function () {
+        var b = el('div', 'lbody');
+        var line = el('div', 'vals');
+        var addr = /<([^>]+)>/.exec(m.from || '');
+        line.append(el('span', 'v', addr ? addr[1] : (m.from || '—')));
+        var t = whyTag(m.why);
+        if (t) { line.append(tag(t)); }
+        b.append(line);
+        var c = el('div', 'vals');
+        c.append(el('span', 'k', 'labelled'));
+        if (m.labelled) {
+          var dot = el('span', 'ldot');
+          if (colours[m.labelled]) { dot.style.setProperty('--c', colours[m.labelled]); }
+          var ln = labelName(m.labelled);
+          ln.classList.add('small');
+          c.append(dot, ln);
+        } else {
+          c.append(el('span', 'v', 'not labelled'));
+        }
+        b.append(c);
+        return b;
+      }));
+    });
+    box.replaceChildren(panel);
+  }
+
   function renderLeft(list) {
     var box = document.getElementById('left');
     if (!list.length) { box.replaceChildren(el('div', 'empty', '—')); return; }
@@ -349,6 +389,7 @@
         renderHeader(s);
         renderFilters(s.filters || []);
         renderLeft(s.left || []);
+        renderMissed(s.missed || []);
       })
       .catch(function () {
         document.getElementById('status').textContent = 'Offline';

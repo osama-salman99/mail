@@ -62,7 +62,7 @@ public class Sorter {
     private final Learner learner;
     private final BrandColour brandColour;
     private final LabelAdvisor advisor;
-    private final RulesRepair repair;
+    private final MissedMail missed;
     private final MadeFilterRepository made;
     private final SeenMessageRepository seen;
     private final KnownLabelRepository knownLabels;
@@ -93,7 +93,7 @@ public class Sorter {
     private volatile boolean relearnNext;
 
     public Sorter(GmailClient gmail, GoogleAuth auth, Learner learner, BrandColour brandColour, LabelAdvisor advisor,
-                  RulesRepair repair,
+                  MissedMail missed,
                   MadeFilterRepository made,
                   SeenMessageRepository seen,
                   KnownLabelRepository knownLabels,
@@ -104,7 +104,7 @@ public class Sorter {
         this.learner = learner;
         this.brandColour = brandColour;
         this.advisor = advisor;
-        this.repair = repair;
+        this.missed = missed;
         this.made = made;
         this.seen = seen;
         this.knownLabels = knownLabels;
@@ -278,7 +278,7 @@ public class Sorter {
                 leave(u.record(), u.reason(), null);
             }
         }
-        repair.flush();
+        missed.flush();
     }
 
     /** Puts Claude's label on this one email, making the label if it is new; its name, or null. */

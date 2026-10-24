@@ -127,7 +127,7 @@ class SorterTest {
     }
 
     /** A Sorter whose rules cannot place M9 (no sender address), with Claude answering {@code answer}. */
-    private record Unplaceable(Sorter sorter, GmailClient gmail, LabelAdvisor advisor, RulesRepair repair,
+    private record Unplaceable(Sorter sorter, GmailClient gmail, LabelAdvisor advisor, MissedMail missed,
                                SeenMessageRepository seen, java.util.Map<String, SeenMessage> saved) { }
 
     private static Unplaceable unplaceable(LabelAdvisor.Advice answer) throws Exception {
@@ -151,14 +151,14 @@ class SorterTest {
         SeenMessageRepository seen = mock(SeenMessageRepository.class);
         when(seen.save(any())).thenAnswer(i -> { SeenMessage m = i.getArgument(0); saved.put(m.getGmailId(), m); return m; });
         when(seen.findById(any())).thenAnswer(i -> Optional.ofNullable(saved.get(i.<String>getArgument(0))));
-        RulesRepair repair = mock(RulesRepair.class);
-        Sorter sorter = new Sorter(gmail, auth, learner, null, advisor, repair, mock(MadeFilterRepository.class),
+        MissedMail missed = mock(MissedMail.class);
+        Sorter sorter = new Sorter(gmail, auth, learner, null, advisor, missed, mock(MadeFilterRepository.class),
                 seen, mock(KnownLabelRepository.class), Duration.ofHours(12), 25);
-        return new Unplaceable(sorter, gmail, advisor, repair, seen, saved);
+        return new Unplaceable(sorter, gmail, advisor, missed, seen, saved);
     }
 
     @Test
-    void anEmailNoRuleCanPlaceIsLabelledAloneAndTheRulesAreSentForRepair() throws Exception {
+    void anEmailNoRuleCanPlaceIsLabelledAloneAndCountedForThePhone() throws Exception {
         Unplaceable u = unplaceable(new LabelAdvisor.Advice("Orders", null, "an order"));
 
         u.sorter().scheduled();
@@ -167,8 +167,8 @@ class SorterTest {
         verify(u.gmail(), never()).createFilter(any(), any(), any(), any(), any());
         SeenMessage m9 = u.saved().get("M9");
         assertEquals("LABELLED", m9.getOutcome());
-        assertEquals("No sender address could be read.", m9.getGapReason(), "waits for the rules-fixing session");
-        verify(u.repair()).flush();
+        assertEquals("No sender address could be read.", m9.getGapReason(), "listed as missed by the rules");
+        verify(u.missed()).flush();
     }
 
     @Test
