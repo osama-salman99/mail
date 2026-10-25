@@ -9,7 +9,8 @@
     --night: #120E1A;
     --text: #F1EDF7;
     --soft: #A79FBC;
-    --gold: #F2CE3D;   /* the Mail tile's colour, and the only button that is lit */
+    --gold: var(--brand);   /* the Mail tile's colour, and the only button that is lit */
+    --gold-ink: var(--brand-ink);   /* the colour as text; brand.css darkens it on the light page */
     --amber: #FFA426;
     --sun: #FFE27A;
     --flame: #FF8A3D;
@@ -42,7 +43,6 @@
         --menu-solid: #FFFFFF;
         --shadow: rgba(60, 30, 90, .18);
         --field-opacity: .34;
-        --gold-ink: #7A5C00;
         --label-plain-bg: rgba(50, 25, 80, .08);
         --label-plain-ink: #3B3348;
     }
