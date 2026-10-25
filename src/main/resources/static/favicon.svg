@@ -1,10 +1,10 @@
 <!--
-  Mail's logo (three bars, longest to shortest: mail put in order), flat in its own colour with no tile behind it: the browser-tab version.
+  Mail's logo (an envelope), flat in its own colour with no tile behind it: the browser-tab version.
   It takes the app's deeper colour on a light tab bar and its bright one on a dark tab bar. The home-screen
   icons are the same logo drawn as lit glass on a dark tile.
 -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
   <style>.i{color:#DDA62C}@media (prefers-color-scheme:dark){.i{color:#FFE592}}</style>
   <defs></defs>
-  <g transform="translate(32 32) scale(1.4) translate(-32 -32)"><g class="i" transform="translate(32 32) scale(0.74) translate(-50 -50)" fill="currentColor"><rect x="23" y="26" width="54" height="11" rx="5.5"/><rect x="23" y="44.5" width="38" height="11" rx="5.5"/><rect x="23" y="63" width="22" height="11" rx="5.5"/></g></g>
+  <g transform="translate(32 32) scale(1.097) translate(-32 -32.37)"><g class="i" transform="translate(32 32) scale(0.74) translate(-50 -50)" fill="currentColor"><rect x="19" y="28" width="62" height="45" rx="8" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="7"/><path d="M21 32L50 54L79 32" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="7"/></g></g>
 </svg>
