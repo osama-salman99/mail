@@ -122,6 +122,13 @@ body {
     z-index: 20;
     padding: calc(clamp(22px, 5vw, 48px) + env(safe-area-inset-top)) 0 6px;
 }
+/* As an iPhone home-screen app, iOS 27 lays its own frosted blur over the top ~98pt of the screen,
+   whatever the page draws there, and it blurred the name. Nothing on the page turns it off, so there
+   the bar starts 1.75rem lower and the blur only covers plain background (as Transport does).
+   Portrait only: landscape has no status bar to clear. */
+@media (display-mode: standalone) and (orientation: portrait) {
+    .bar { padding-top: calc(clamp(22px, 5vw, 48px) + env(safe-area-inset-top) + 1.75rem); }
+}
 #page {
     flex: 1;
     min-height: 0;
