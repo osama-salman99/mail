@@ -5,7 +5,6 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
-import jakarta.persistence.Lob;
 import java.time.Instant;
 
 /**
@@ -63,20 +62,18 @@ public class MadeFilter {
     private Instant createdAt;
 
     /** Comma-separated ids of the older messages the filter was applied to, for undo. */
-    @Lob
-    @Column(columnDefinition = "clob")
+    // Unbounded text; "text" is a type in both PostgreSQL and H2 ('clob' exists only in H2).
+    @Column(columnDefinition = "text")
     private String changedMessageIds;
 
     private Integer changedCount;
 
     /** Of those, the ones that were in the inbox and were archived by the filter's "skip inbox". */
-    @Lob
-    @Column(columnDefinition = "clob")
+    @Column(columnDefinition = "text")
     private String archivedMessageIds;
 
     /** Of those, the ones that were unread and were marked read by the filter. */
-    @Lob
-    @Column(columnDefinition = "clob")
+    @Column(columnDefinition = "text")
     private String markedReadMessageIds;
 
     private Instant undoneAt;

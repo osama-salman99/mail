@@ -29,10 +29,9 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-actuator'
     implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
 
-    // What this service remembers is tiny and single-writer: the Gmail sign-in, and a log of the
-    // filters it made so each one can be undone. An embedded file database, as in the rest of the
-    // fleet.
-    runtimeOnly 'com.h2database:h2'
+    // What this service remembers is small: the Gmail sign-in, and a log of the filters it made so
+    // each one can be undone. In the VPS's PostgreSQL, so two copies can share it while a deploy hands over.
+    runtimeOnly 'org.postgresql:postgresql'
 
     // For the public-suffix list: "amazon.co.uk" and "amazon.de" are both the shop "amazon", and
     // "email.amazon.de" is still amazon.de. Hand-rolling that is how co.uk becomes a company.

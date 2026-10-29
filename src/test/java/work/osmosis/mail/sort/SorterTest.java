@@ -61,7 +61,7 @@ class SorterTest {
         when(made.findById(7L)).thenReturn(Optional.of(shop));
         List<SeenMessage> filed = List.of(new SeenMessage("m1"));
         when(seen.findByMadeFilterId(any())).thenReturn(filed);
-        Sorter sorter = new Sorter(gmail, null, null, null, null, null, made, seen, mock(KnownLabelRepository.class), Duration.ofHours(12), 25);
+        Sorter sorter = new Sorter(gmail, null, null, null, null, null, new Leader("jdbc:h2:mem:test", "", ""), made, seen, mock(KnownLabelRepository.class), Duration.ofHours(12), 25);
 
         sorter.undo(7L, true);
 
@@ -79,7 +79,7 @@ class SorterTest {
         SeenMessageRepository seen = mock(SeenMessageRepository.class);
         MadeFilter fittrack = filter("fittrack.example");
         when(made.findById(8L)).thenReturn(Optional.of(fittrack));
-        Sorter sorter = new Sorter(mock(GmailClient.class), null, null, null, null, null, made, seen, mock(KnownLabelRepository.class), Duration.ofHours(12), 25);
+        Sorter sorter = new Sorter(mock(GmailClient.class), null, null, null, null, null, new Leader("jdbc:h2:mem:test", "", ""), made, seen, mock(KnownLabelRepository.class), Duration.ofHours(12), 25);
 
         sorter.undo(8L);
 
@@ -90,7 +90,7 @@ class SorterTest {
     private static Sorter sorter(GmailClient gmail, KnownLabelRepository known) {
         GoogleAuth auth = mock(GoogleAuth.class);
         when(auth.isConnected()).thenReturn(true);
-        return new Sorter(gmail, auth, null, null, null, null, mock(MadeFilterRepository.class),
+        return new Sorter(gmail, auth, null, null, null, null, new Leader("jdbc:h2:mem:test", "", ""), mock(MadeFilterRepository.class),
                 mock(SeenMessageRepository.class), known, Duration.ofHours(12), 25);
     }
 
@@ -152,7 +152,7 @@ class SorterTest {
         when(seen.save(any())).thenAnswer(i -> { SeenMessage m = i.getArgument(0); saved.put(m.getGmailId(), m); return m; });
         when(seen.findById(any())).thenAnswer(i -> Optional.ofNullable(saved.get(i.<String>getArgument(0))));
         MissedMail missed = mock(MissedMail.class);
-        Sorter sorter = new Sorter(gmail, auth, learner, null, advisor, missed, mock(MadeFilterRepository.class),
+        Sorter sorter = new Sorter(gmail, auth, learner, null, advisor, missed, new Leader("jdbc:h2:mem:test", "", ""), mock(MadeFilterRepository.class),
                 seen, mock(KnownLabelRepository.class), Duration.ofHours(12), 25);
         return new Unplaceable(sorter, gmail, advisor, missed, seen, saved);
     }

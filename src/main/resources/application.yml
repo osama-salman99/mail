@@ -2,11 +2,14 @@ spring:
   application:
     name: mail
   datasource:
-    # Relative to the systemd WorkingDirectory (/opt/mail), so the Gmail sign-in and the log
-    # of filters survive a redeploy — the deployer only swaps the jar. WRITE_DELAY=0 for the reason
-    # orders-app learned the hard way: a store left mid-write by a restart can fail to open again.
-    url: jdbc:h2:retry:./data/mail-db;TRACE_LEVEL_FILE=0;DB_CLOSE_ON_EXIT=FALSE;WRITE_DELAY=0
-    driver-class-name: org.h2.Driver
+    # PostgreSQL on the same host, which both copies share while one hands over to the other.
+    # The password comes from MAIL_DB_PASSWORD.
+    url: jdbc:postgresql://localhost:5432/mail
+    username: mail
+    password: ${MAIL_DB_PASSWORD:}
+    hikari:
+      # Several apps with two copies each may share the server's 100 connections.
+      maximum-pool-size: 3
   jpa:
     hibernate:
       ddl-auto: update

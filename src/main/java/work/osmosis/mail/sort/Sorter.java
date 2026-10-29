@@ -63,6 +63,7 @@ public class Sorter {
     private final BrandColour brandColour;
     private final LabelAdvisor advisor;
     private final MissedMail missed;
+    private final Leader leader;
     private final MadeFilterRepository made;
     private final SeenMessageRepository seen;
     private final KnownLabelRepository knownLabels;
@@ -93,7 +94,7 @@ public class Sorter {
     private volatile boolean relearnNext;
 
     public Sorter(GmailClient gmail, GoogleAuth auth, Learner learner, BrandColour brandColour, LabelAdvisor advisor,
-                  MissedMail missed,
+                  MissedMail missed, Leader leader,
                   MadeFilterRepository made,
                   SeenMessageRepository seen,
                   KnownLabelRepository knownLabels,
@@ -105,6 +106,7 @@ public class Sorter {
         this.brandColour = brandColour;
         this.advisor = advisor;
         this.missed = missed;
+        this.leader = leader;
         this.made = made;
         this.seen = seen;
         this.knownLabels = knownLabels;
@@ -159,7 +161,8 @@ public class Sorter {
 
     /** Runs a pass unless one is running already; whether it ran. */
     private boolean runPass(boolean relearn) {
-        if (!auth.isConnected() || !lock.tryLock()) {
+        // While a deploy runs two copies, only the one holding the lock touches Gmail.
+        if (!auth.isConnected() || !leader.holds() || !lock.tryLock()) {
             return false;
         }
         try {
