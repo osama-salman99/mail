@@ -526,7 +526,10 @@ a { color: var(--gold-ink, var(--gold)); }
     background: rgba(var(--lift), .07);
     color: var(--soft);
 }
-.pkn { flex: none; font-size: 12px; line-height: 1.5; color: var(--soft); margin-left: 2px; }
+/* The count chip is outlined; its line is 2px shorter so the border keeps it the height of the sender chips. */
+.pkn { flex: none; display: inline-flex; align-items: center; gap: 4px; font-size: 12px; line-height: calc(1.5em - 2px);
+    padding: 0 7px 0 6px; border-radius: 5px; border: 1px solid rgba(var(--lift), .14); color: var(--soft); font-variant-numeric: tabular-nums; }
+.pkn svg { width: 11px; height: 11px; flex: none; opacity: .85; }
 .lcount { font-size: 13px; color: var(--soft); font-variant-numeric: tabular-nums; }
 .chev { color: var(--soft); font-size: 18px; line-height: 1; transition: transform .2s; }
 .lhead[aria-expanded="true"] .chev { transform: rotate(90deg); }

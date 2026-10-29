@@ -287,7 +287,7 @@
   }
 
   function filterRow(f) {
-    var peek = peekChips(f.fromValues, num(f.changed) + ' ✉');
+    var peek = peekChips(f.fromValues, num(f.changed));
     return slimRow('f' + f.id, f.labelBackground, labelName(f.label), peek,
       ago(f.createdAt), function () { return filterBody(f); });
   }
@@ -511,10 +511,20 @@
   }
 
   // A row's senders as small separate chips on one line, fading out at the edge.
-  function peekChips(items, after) {
+  // A filter's senders as chips, led by how many emails it has moved: first, so the fade at the end never hides it,
+  // and outlined with an envelope so it reads as a count rather than one more sender.
+  var ENVELOPE = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="1" y="2.5" width="10" height="7" rx="1.4" fill="none" stroke="currentColor" stroke-width="1.2"/>' +
+    '<path d="M1.6 3.3 6 6.6l4.4-3.3" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>';
+  function peekChips(items, count) {
     var p = el('span', 'lpeek chips');
+    if (count != null) {
+      var n = el('span', 'pkn');
+      n.innerHTML = ENVELOPE;
+      n.append(String(count));
+      n.title = count + ' email' + (count === '1' ? '' : 's') + ' moved';
+      p.append(n);
+    }
     items.forEach(function (v) { p.append(el('span', 'pk', v)); });
-    if (after) { p.append(el('span', 'pkn', after)); }
     return p;
   }
 
