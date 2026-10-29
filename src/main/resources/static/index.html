@@ -128,6 +128,7 @@
   }
 
   function num(n) { return Number(n).toLocaleString('en-GB'); }
+  function emails(n) { return Number(n) === 1 ? 'its 1 email' : 'its ' + num(n) + ' emails'; }
 
   function renderHeader(s) {
     var status = document.getElementById('status');
@@ -305,12 +306,12 @@
     b.append(tags);
     var acts = el('div', 'vals acts');
     acts.append(button('Undo', 'small', function (btn) {
-      if (!confirm('Undo ' + f.label + '? (' + f.changed + ' ✉)')) { return; }
+      if (!confirm('Undo ' + f.label + '?\n\nThis puts ' + emails(f.changed) + ' back where they were.')) { return; }
       btn.disabled = true;
       btn.textContent = 'Undoing…';
       post('/api/filters/' + f.id + '/undo').then(load, function () { btn.textContent = 'Undo failed'; });
     }), button('Decide again', 'small', function (btn) {
-      if (!confirm('Decide again for ' + f.label + '? (' + f.changed + ' ✉)')) { return; }
+      if (!confirm('Decide again for ' + f.label + '?\n\nThis puts ' + emails(f.changed) + ' back where they were and decides afresh.')) { return; }
       btn.disabled = true;
       btn.textContent = 'Undoing…';
       post('/api/filters/' + f.id + '/decide-again').then(load, function () { btn.textContent = 'Failed'; });
