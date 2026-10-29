@@ -305,12 +305,12 @@
     b.append(tags);
     var acts = el('div', 'vals acts');
     acts.append(button('Undo', 'small', function (btn) {
-      if (!confirm('Undo · ' + f.label + ' · ' + f.changed + ' ✉')) { return; }
+      if (!confirm('Undo ' + f.label + '? (' + f.changed + ' ✉)')) { return; }
       btn.disabled = true;
       btn.textContent = 'Undoing…';
       post('/api/filters/' + f.id + '/undo').then(load, function () { btn.textContent = 'Undo failed'; });
     }), button('Decide again', 'small', function (btn) {
-      if (!confirm('Decide again · ' + f.label + ' · ' + f.changed + ' ✉')) { return; }
+      if (!confirm('Decide again for ' + f.label + '? (' + f.changed + ' ✉)')) { return; }
       btn.disabled = true;
       btn.textContent = 'Undoing…';
       post('/api/filters/' + f.id + '/decide-again').then(load, function () { btn.textContent = 'Failed'; });

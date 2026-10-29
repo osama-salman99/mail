@@ -257,7 +257,7 @@ public class Sorter {
         Map<String, LabelAdvisor.Advice> answers = Map.of();
         boolean reached = true;
         if (!toAsk.isEmpty()) {
-            activity = "Asking Claude · " + toAsk.size();
+            activity = "Asking Claude (" + toAsk.size() + ")";
             List<LabelAdvisor.Case> cases = toAsk.stream().map(u -> new LabelAdvisor.Case(u.message().id(), u.sender(),
                     java.util.Collections.singletonList(u.message().subject()))).toList();
             try {
@@ -331,7 +331,7 @@ public class Sorter {
      * be reached they are left for the next pass: a wrong label is worse than one a few minutes late.
      */
     private void ask(Classifier classifier, Map<String, Asked> asking, List<Unplaced> unplaced) throws IOException, InterruptedException {
-        activity = "Asking Claude · " + asking.size();
+        activity = "Asking Claude (" + asking.size() + ")";
         List<LabelAdvisor.Case> cases = new ArrayList<>();
         for (Asked a : asking.values()) {
             List<String> subjects = gmail.messages(gmail.search("from:(" + a.decision().from() + ")", null, SUBJECTS_SHOWN))
