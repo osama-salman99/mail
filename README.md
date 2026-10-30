@@ -88,5 +88,5 @@ Then press **Connect Gmail** on the page once. Scopes: `gmail.modify` (read and 
 
 ## Running
 
-Java 21, Spring Boot. Ports 8260 (app) and 8261 (health), both on localhost. Data in the VPS's
+Java 25, Spring Boot. Ports 8260 (app) and 8261 (health), both on localhost. Data in the VPS's
 PostgreSQL (database `mail`). Build with `./gradlew clean build --parallel`; pushes to `master` are released and deployed.
