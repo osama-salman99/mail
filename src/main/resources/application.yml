@@ -77,4 +77,4 @@ logging:
 # The notification worker too: the browser fetches it to check for updates, without the cookie.
 osmosis:
   auth:
-    public-paths: /privacy.html,/sw.js,/favicon.svg,/manifest.json,/icon-192.png,/icon-512.png,/icon-maskable-512.png
+    public-paths: /privacy.html,/sw.js,/favicon.svg,/manifest.json,/icon-192.png,/icon-512.png,/icon-maskable-512.png,/startup-light.png,/startup-dark.png

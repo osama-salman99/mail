@@ -18,6 +18,9 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon.png">
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+<!-- What iOS shows while it starts the home-screen app, instead of black: this page's first frame, in the phone's theme. -->
+<link rel="apple-touch-startup-image" media="screen and (device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)" href="/startup-light.png">
+<link rel="apple-touch-startup-image" media="screen and (device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)" href="/startup-dark.png">
 <link rel="stylesheet" href="/brand.css">
 <link rel="stylesheet" href="/app.css">
 </head>
@@ -27,7 +30,8 @@
   <!-- Fixed above the page: the name, the status and the tabs never scroll away; only #page scrolls. -->
   <header class="bar">
     <h1>Mail</h1>
-    <div class="status" id="status">Loading…</div>
+    <!-- Faint shapes where the account and the lists will appear, until the first answer; the first drawing replaces them. -->
+    <div class="status" id="status"><div class="ghost" aria-hidden="true"><div class="hbox"><div class="hrow"><i class="g" style="--w:8px;--h:8px;border-radius:50%;flex:none"></i><i class="g" style="--w:190px;--h:13px;margin:5px auto 5px 0;flex:none"></i><i class="g" style="--w:36px;--h:36px;border-radius:50%;flex:none"></i><i class="g" style="--w:36px;--h:36px;border-radius:50%;flex:none"></i></div><div class="stats"><div class="stat"><i class="g" style="--w:76px;--h:15px;margin:5.25px 0"></i><i class="g" style="--w:48px;--h:8px;margin:3.5px 0"></i></div><div class="stat"><i class="g" style="--w:30px;--h:15px;margin:5.25px 0"></i><i class="g" style="--w:48px;--h:8px;margin:3.5px 0"></i></div><div class="stat"><i class="g" style="--w:48px;--h:15px;margin:5.25px 0"></i><i class="g" style="--w:48px;--h:8px;margin:3.5px 0"></i></div></div></div></div></div>
     <div class="actions" id="actions"></div>
     <div id="problem" class="notice" hidden></div>
     <div id="pushask" class="notice calm ask" hidden>
@@ -47,17 +51,17 @@
     <div class="sectionhead">
       <h2>Filters made</h2>
     </div>
-    <div class="list" id="filters"><div class="empty">—</div></div>
+    <div class="list" id="filters"><div class="ghost" aria-hidden="true"><div class="lbox"><div class="lrow"><div class="lhead"><i class="g" style="--w:10px;--h:10px;border-radius:50%"></i><span class="ltext"><i class="g" style="--w:150px;--h:14px;margin:5px 0"></i><i class="g" style="--w:120px;--h:12px;margin:6px 0 3px"></i></span><i class="g" style="--w:44px;--h:10px"></i><i class="g" style="--w:6px;--h:10px"></i></div></div><div class="lrow"><div class="lhead"><i class="g" style="--w:10px;--h:10px;border-radius:50%"></i><span class="ltext"><i class="g" style="--w:90px;--h:14px;margin:5px 0"></i><i class="g" style="--w:150px;--h:12px;margin:6px 0 3px"></i></span><i class="g" style="--w:44px;--h:10px"></i><i class="g" style="--w:6px;--h:10px"></i></div></div><div class="lrow"><div class="lhead"><i class="g" style="--w:10px;--h:10px;border-radius:50%"></i><span class="ltext"><i class="g" style="--w:170px;--h:14px;margin:5px 0"></i><i class="g" style="--w:110px;--h:12px;margin:6px 0 3px"></i></span><i class="g" style="--w:44px;--h:10px"></i><i class="g" style="--w:6px;--h:10px"></i></div></div><div class="lrow"><div class="lhead"><i class="g" style="--w:10px;--h:10px;border-radius:50%"></i><span class="ltext"><i class="g" style="--w:110px;--h:14px;margin:5px 0"></i><i class="g" style="--w:180px;--h:12px;margin:6px 0 3px"></i></span><i class="g" style="--w:44px;--h:10px"></i><i class="g" style="--w:6px;--h:10px"></i></div></div><div class="lrow"><div class="lhead"><i class="g" style="--w:10px;--h:10px;border-radius:50%"></i><span class="ltext"><i class="g" style="--w:80px;--h:14px;margin:5px 0"></i><i class="g" style="--w:100px;--h:12px;margin:6px 0 3px"></i></span><i class="g" style="--w:44px;--h:10px"></i><i class="g" style="--w:6px;--h:10px"></i></div></div><div class="lrow"><div class="lhead"><i class="g" style="--w:10px;--h:10px;border-radius:50%"></i><span class="ltext"><i class="g" style="--w:140px;--h:14px;margin:5px 0"></i><i class="g" style="--w:130px;--h:12px;margin:6px 0 3px"></i></span><i class="g" style="--w:44px;--h:10px"></i><i class="g" style="--w:6px;--h:10px"></i></div></div></div></div></div>
   </section>
 
   <section>
     <h2>Left alone</h2>
-    <div class="list" id="left"><div class="empty">—</div></div>
+    <div class="list" id="left"><div class="ghost" aria-hidden="true"><div class="lbox"><div class="lrow"><div class="lhead"><i class="g" style="--w:10px;--h:10px;border-radius:50%"></i><span class="ltext"><i class="g" style="--w:130px;--h:14px;margin:5px 0"></i><i class="g" style="--w:110px;--h:12px;margin:6px 0 3px"></i></span><i class="g" style="--w:44px;--h:10px"></i><i class="g" style="--w:6px;--h:10px"></i></div></div><div class="lrow"><div class="lhead"><i class="g" style="--w:10px;--h:10px;border-radius:50%"></i><span class="ltext"><i class="g" style="--w:100px;--h:14px;margin:5px 0"></i><i class="g" style="--w:140px;--h:12px;margin:6px 0 3px"></i></span><i class="g" style="--w:44px;--h:10px"></i><i class="g" style="--w:6px;--h:10px"></i></div></div></div></div></div>
   </section>
 
   <section>
     <h2>Missed by the rules</h2>
-    <div class="list" id="missed"><div class="empty">—</div></div>
+    <div class="list" id="missed"><div class="ghost" aria-hidden="true"><div class="lbox"><div class="lrow"><div class="lhead"><i class="g" style="--w:10px;--h:10px;border-radius:50%"></i><span class="ltext"><i class="g" style="--w:120px;--h:14px;margin:5px 0"></i><i class="g" style="--w:130px;--h:12px;margin:6px 0 3px"></i></span><i class="g" style="--w:44px;--h:10px"></i><i class="g" style="--w:6px;--h:10px"></i></div></div></div></div></div>
   </section>
   </div>
 
@@ -400,6 +404,8 @@
       })
       .catch(function () {
         document.getElementById('status').textContent = 'Offline';
+        // Never answered: the faint rows give way to the empty dashes.
+        document.querySelectorAll('.list > .ghost').forEach(function (g) { g.replaceWith(el('div', 'empty', '—')); });
       });
   }
 
