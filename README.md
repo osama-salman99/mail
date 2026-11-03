@@ -63,6 +63,10 @@ at once. Until a phone has signed up, the notice goes to the fleet's ntfy topic 
 asks: on iOS only the home-screen app can get notifications. Whether the text shows on the lock screen is the
 phone's setting (Settings › Notifications › Mail › Show Previews › When Unlocked).
 
+When Mail has had no answer from Claude for over an hour (an expired Claude sign-in, say), the same way
+brings one "Mail can't reach Claude" notice, and no other until Claude has answered again. Mail from new
+senders waits unlabelled meanwhile and is sorted on the first pass after Claude answers.
+
 ## Limits and undo
 
 - At most 25 new filters a day (`mail.max-filters-per-day`); the rest waits.

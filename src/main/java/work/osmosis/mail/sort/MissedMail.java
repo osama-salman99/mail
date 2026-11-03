@@ -5,10 +5,12 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -37,6 +39,18 @@ public class MissedMail {
     /** The notices sent in the last day: epoch-seconds, newest last. */
     static final String NOTIFIED = "missed.notified";
     static final String TITLE = "Mail rules check";
+
+    /** When the current run of failed Claude calls began, epoch-seconds; empty while Claude answers. */
+    static final String CLAUDE_DOWN_SINCE = "claude.down-since";
+    /** When the phone was told about that run; empty until it has been, so it is told once per run. */
+    static final String CLAUDE_DOWN_TOLD = "claude.down-told";
+    static final Duration CLAUDE_GRACE = Duration.ofHours(1);
+    static final String CLAUDE_TITLE = "Mail can't reach Claude";
+    static final String CLAUDE_TEXT = "Mail has had no answer from Claude for over an hour, so mail from new senders"
+            + " waits unlabelled. It catches up by itself once Claude answers; an expired Claude sign-in is the usual cause.";
+
+    /** The time; a test sets its own. */
+    Clock clock = Clock.systemUTC();
 
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
     private final SettingRepository settings;
@@ -73,7 +87,7 @@ public class MissedMail {
         today.add(Long.toString(now.getEpochSecond()));
         settings.write(NOTIFIED, String.join(",", today));
         try {
-            send(message(waiting.size()));
+            send(TITLE, message(waiting.size()));
         } catch (IOException e) {
             log.warn("Could not send the missed-mail notice: {}", e.getMessage());
             return false;
@@ -85,6 +99,43 @@ public class MissedMail {
         seen.saveAll(waiting);
         log.info("Rules missed {} emails; the phone was told", waiting.size());
         return true;
+    }
+
+    /**
+     * A call to Claude failed. Once calls have failed for over an hour, the phone is told, once: the
+     * next notice waits until Claude has answered again and then failed for another hour.
+     */
+    public synchronized void claudeFailed() {
+        Instant now = clock.instant();
+        Instant since = settings.read(CLAUDE_DOWN_SINCE).map(MissedMail::sentAt).orElse(null);
+        if (since == null) {
+            settings.write(CLAUDE_DOWN_SINCE, Long.toString(now.getEpochSecond()));
+            return;
+        }
+        if (settings.read(CLAUDE_DOWN_TOLD).isPresent() || since.isAfter(now.minus(CLAUDE_GRACE))) {
+            return;
+        }
+        // Before sending: a notice that fails counts too, or every pass would try again.
+        settings.write(CLAUDE_DOWN_TOLD, Long.toString(now.getEpochSecond()));
+        try {
+            send(CLAUDE_TITLE, CLAUDE_TEXT);
+            log.info("Claude has not answered since {}; the phone was told", since);
+        } catch (IOException e) {
+            log.warn("Could not send the Claude-unreachable notice: {}", e.getMessage());
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    /** A call to Claude got an answer: any run of failures is over. */
+    public synchronized void claudeAnswered() {
+        Optional<String> since = settings.read(CLAUDE_DOWN_SINCE);
+        if (since.isEmpty() && settings.read(CLAUDE_DOWN_TOLD).isEmpty()) {
+            return;
+        }
+        settings.write(CLAUDE_DOWN_SINCE, "");
+        settings.write(CLAUDE_DOWN_TOLD, "");
+        log.info("Claude answers again");
     }
 
     static String message(int count) {
@@ -101,15 +152,15 @@ public class MissedMail {
     }
 
     /** To the home-screen app when a phone has signed up there; through ntfy only until one has. */
-    void send(String text) throws IOException, InterruptedException {
-        if (!push.send(TITLE, text, "/", "")) {
-            ntfy(text);
+    void send(String title, String text) throws IOException, InterruptedException {
+        if (!push.send(title, text, "/", "")) {
+            ntfy(title, text);
         }
     }
 
-    void ntfy(String text) throws IOException, InterruptedException {
+    void ntfy(String title, String text) throws IOException, InterruptedException {
         HttpRequest request = HttpRequest.newBuilder(URI.create(ntfyUrl)).timeout(Duration.ofSeconds(20))
-                .header("Title", TITLE).header("Tags", "wrench").header("Click", "https://mail.example.test")
+                .header("Title", title).header("Tags", "wrench").header("Click", "https://mail.example.test")
                 .header("Content-Type", "text/plain; charset=utf-8")
                 .POST(HttpRequest.BodyPublishers.ofString(text)).build();
         HttpResponse<Void> response = http.send(request, HttpResponse.BodyHandlers.discarding());

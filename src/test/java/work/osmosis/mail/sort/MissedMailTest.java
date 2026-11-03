@@ -33,8 +33,11 @@ class MissedMailTest {
             super(settings, seen, push, 3, "https://ntfy.example.test/topic");
         }
 
+        final List<String> titles = new ArrayList<>();
+
         @Override
-        void ntfy(String text) {
+        void ntfy(String title, String text) {
+            titles.add(title);
             sent.add(text);
         }
     }
@@ -47,7 +50,8 @@ class MissedMailTest {
 
     private Recording missedMail() {
         SettingRepository settings = mock(SettingRepository.class);
-        when(settings.read(any())).thenAnswer(i -> Optional.ofNullable(settingValues.get(i.<String>getArgument(0))));
+        // Like the real one: an emptied value reads as none.
+        when(settings.read(any())).thenAnswer(i -> Optional.ofNullable(settingValues.get(i.<String>getArgument(0))).filter(v -> !v.isBlank()));
         org.mockito.Mockito.doAnswer(i -> settingValues.put(i.getArgument(0), i.getArgument(1))).when(settings).write(any(), any());
         SeenMessageRepository seen = mock(SeenMessageRepository.class);
         when(seen.findByGapReasonIsNotNullAndReportedAtIsNull()).thenAnswer(i ->
@@ -123,5 +127,62 @@ class MissedMailTest {
         verify(push).send(eq("Mail rules check"), eq("The rules missed 1 email. Claude labelled it alone; see Missed by the rules on the Mail page."), eq("/"), eq(""));
         assertTrue(missed.sent.isEmpty(), "nothing on ntfy");
         assertNotNull(m.getReportedAt());
+    }
+
+    private static void at(MissedMail m, Instant when) {
+        m.clock = java.time.Clock.fixed(when, java.time.ZoneOffset.UTC);
+    }
+
+    @Test
+    void claudeFailingForOverAnHourTellsThePhoneOnce() {
+        Recording missed = missedMail();
+        Instant start = Instant.parse("2030-11-03T08:57:00Z");
+
+        at(missed, start);
+        missed.claudeFailed();
+        at(missed, start.plus(Duration.ofMinutes(59)));
+        missed.claudeFailed();
+        assertTrue(missed.sent.isEmpty(), "not within the first hour");
+
+        at(missed, start.plus(Duration.ofMinutes(61)));
+        missed.claudeFailed();
+        at(missed, start.plus(Duration.ofHours(5)));
+        missed.claudeFailed();
+
+        assertEquals(List.of(MissedMail.CLAUDE_TEXT), missed.sent, "told once, however long it lasts");
+        assertEquals(List.of("Mail can't reach Claude"), missed.titles);
+    }
+
+    @Test
+    void anAnswerFromClaudeStartsTheHourOver() {
+        Recording missed = missedMail();
+        Instant start = Instant.parse("2030-11-03T08:00:00Z");
+
+        at(missed, start);
+        missed.claudeFailed();
+        at(missed, start.plus(Duration.ofMinutes(50)));
+        missed.claudeAnswered();
+        at(missed, start.plus(Duration.ofMinutes(70)));
+        missed.claudeFailed();
+        assertTrue(missed.sent.isEmpty(), "the earlier failures no longer count");
+
+        at(missed, start.plus(Duration.ofMinutes(131)));
+        missed.claudeFailed();
+        assertEquals(1, missed.sent.size());
+
+        missed.claudeAnswered();
+        at(missed, start.plus(Duration.ofHours(4)));
+        missed.claudeFailed();
+        at(missed, start.plus(Duration.ofHours(6)));
+        missed.claudeFailed();
+        assertEquals(2, missed.sent.size(), "a new outage is told again");
+    }
+
+    @Test
+    void theClaudeNoticeHoldsNoPersonalData() {
+        for (String word : List.of("@", "http", "owner")) {
+            assertFalse(MissedMail.CLAUDE_TEXT.toLowerCase().contains(word), word);
+        }
+        assertTrue(MissedMail.CLAUDE_TITLE.chars().allMatch(c -> c < 128), "ntfy titles must be plain ASCII");
     }
 }

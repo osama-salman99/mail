@@ -193,5 +193,17 @@ class SorterTest {
 
         verify(u.advisor(), org.mockito.Mockito.times(2)).adviseEmails(any(), any());
         assertEquals(null, u.saved().get("M9").getGapReason());
+        verify(u.missed(), org.mockito.Mockito.times(2)).claudeFailed();
+        verify(u.missed(), never()).claudeAnswered();
+    }
+
+    @Test
+    void anAnswerFromClaudeEndsAnOutage() throws Exception {
+        Unplaceable u = unplaceable(new LabelAdvisor.Advice("Orders", null, "an order"));
+
+        u.sorter().scheduled();
+
+        verify(u.missed()).claudeAnswered();
+        verify(u.missed(), never()).claudeFailed();
     }
 }

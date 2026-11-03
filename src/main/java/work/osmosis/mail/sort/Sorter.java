@@ -265,8 +265,10 @@ public class Sorter {
                     java.util.Collections.singletonList(u.message().subject()))).toList();
             try {
                 answers = advisor.adviseEmails(model, cases);
+                missed.claudeAnswered();
             } catch (LabelAdvisor.AdvisorException e) {
                 reached = false;
+                missed.claudeFailed();
                 log.warn("Could not ask Claude to label {} emails the rules left: {}", toAsk.size(), e.getMessage());
             }
         }
@@ -344,7 +346,9 @@ public class Sorter {
         Map<String, LabelAdvisor.Advice> answers;
         try {
             answers = advisor.advise(model, cases);
+            missed.claudeAnswered();
         } catch (LabelAdvisor.AdvisorException e) {
+            missed.claudeFailed();
             log.warn("Could not ask Claude about {} new senders: {}", asking.size(), e.getMessage());
             lastProblem = "Could not ask Claude, so " + asking.size() + " new senders wait for the next check. "
                     + e.getMessage();
