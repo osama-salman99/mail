@@ -49,6 +49,7 @@ public class Classifier {
 
     /** Left by the rules for want of a rule, not by choice: Claude labels that one email, and the rules get fixed. */
     static final String GAP = "GAP";
+    static final String ALONE = "ALONE";
 
     public enum Scope { SITE, ADDRESS }
 
@@ -100,8 +101,17 @@ public class Classifier {
             return new Decision(false, null, null, null, GAP, 0, reason, null, null);
         }
 
+        /** A person, who writes about anything: this email gets a label, and no rule is made. */
+        static Decision alone(String reason) {
+            return new Decision(false, null, null, null, ALONE, 0, reason, null, null);
+        }
+
         public boolean isGap() {
             return GAP.equals(method);
+        }
+
+        public boolean isAlone() {
+            return ALONE.equals(method);
         }
     }
 
@@ -185,6 +195,9 @@ public class Classifier {
         String from = scope == Scope.SITE ? sender.site() : sender.address();
         if (blocked.contains(from)) {
             return Decision.leave(null, "You undid the filter for " + from + " before.");
+        }
+        if (sender.personal()) {
+            return Decision.alone("A person's own address, so no rule is made for it.");
         }
         return new Decision(false, null, from, scope, ASK, 0, "A new sender; Claude is asked where it belongs.", null, null);
     }

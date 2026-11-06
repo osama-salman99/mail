@@ -225,7 +225,11 @@ public class Sorter {
                 continue;
             }
             if (decision.isGap()) {
-                unplaced.add(new Unplaced(message, sender, record, decision.reason(), false));
+                unplaced.add(new Unplaced(message, sender, record, decision.reason(), false, false));
+                continue;
+            }
+            if (decision.isAlone()) {
+                unplaced.add(new Unplaced(message, sender, record, decision.reason(), false, true));
                 continue;
             }
             if (!decision.file()) {
@@ -247,8 +251,12 @@ public class Sorter {
     /** What a message's record says once it has a label: by a filter, or alone. */
     private static final Set<String> DONE = Set.of("FILED", "LABELLED");
 
-    /** {@code asked}: Claude already saw this email this pass, as its sender's latest mail. */
-    private record Unplaced(Message message, Sender sender, SeenMessage record, String reason, boolean asked) { }
+    /**
+     * {@code asked}: Claude already saw this email this pass, as its sender's latest mail.
+     * {@code expected}: rules are not meant to place it, so once labelled it is no gap in them.
+     */
+    private record Unplaced(Message message, Sender sender, SeenMessage record, String reason, boolean asked,
+                            boolean expected) { }
 
     /**
      * Nothing is to stay unlabelled: Claude labels each email the rules could not place, that email
@@ -278,8 +286,11 @@ public class Sorter {
                 leave(u.record(), u.reason(), null);
                 continue;
             }
-            u.record().setGapReason(clip(u.reason(), 500));
+            if (!u.expected()) {
+                u.record().setGapReason(clip(u.reason(), 500));
+            }
             if (u.asked() || labelOne(u, answers.get(u.message().id().toLowerCase(java.util.Locale.ROOT))) == null) {
+                u.record().setGapReason(clip(u.reason(), 500));
                 leave(u.record(), u.reason(), null);
             }
         }
@@ -361,7 +372,7 @@ public class Sorter {
             Asked a = e.getValue();
             Decision decision = classifier.fromAdvice(a.decision(), a.sender(), answers.get(e.getKey().toLowerCase(java.util.Locale.ROOT)));
             if (decision.isGap()) {
-                unplaced.add(new Unplaced(a.message(), a.sender(), a.record(), decision.reason(), true));
+                unplaced.add(new Unplaced(a.message(), a.sender(), a.record(), decision.reason(), true, false));
                 continue;
             }
             if (!decision.file()) {

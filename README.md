@@ -24,8 +24,9 @@ Nothing is left without a label.
    shown every label with example sites already filed there, and each new sender with its latest
    10 subjects, and answers with an existing label, or a new one named after the company and
    nested where it belongs (Banking/Northbank beside Banking/Southbank; Miscellaneous only when no group
-   fits). A personal mailbox never gets a label of its own: the label that fits what they write
-   about, else Other. A new label named like one you already have is that label. Undoing such a
+   fits). A person's own mailbox (gmail.com, ziggo.nl) gets no rule, since one email says nothing
+   about the next: each of their emails is labelled on its own, with the label that fits it, else
+   Other, and no label of their own. A new label named like one you already have is that label. Undoing such a
    filter deletes the label it created. A new company label gets the main colour of the
    company's icon.
 

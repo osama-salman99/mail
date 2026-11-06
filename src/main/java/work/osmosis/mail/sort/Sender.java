@@ -29,18 +29,19 @@ public record Sender(String address, String name, String domain, String site, St
     private static final Pattern BARE = Pattern.compile("([A-Za-z0-9._%+'=-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,})");
 
     /**
-     * Brands whose domain is shared by unrelated people. Matched on the brand so that every
-     * country's variant is covered (hotmail.nl, yahoo.co.uk, gmx.de).
+     * Brands of personal mailboxes: a person writes from here, about anything. Matched on the brand
+     * so that every country's variant is covered (hotmail.nl, yahoo.co.uk, gmx.de).
      */
-    static final Set<String> SHARED_BRANDS = Set.of(
-            // personal mailboxes
+    static final Set<String> PERSONAL_BRANDS = Set.of(
             "gmail", "googlemail", "outlook", "hotmail", "live", "msn", "windowslive", "yahoo", "ymail",
             "icloud", "me", "mac", "aol", "gmx", "web", "proton", "protonmail", "pm", "tutanota", "tuta",
             "yandex", "zoho", "fastmail", "hey", "mail", "email", "inbox", "posteo", "mailbox", "seznam",
             // Dutch internet providers' mailboxes
             "ziggo", "kpnmail", "kpnplanet", "planet", "home", "xs4all", "hetnet", "chello", "upcmail",
             "quicknet", "telfort", "tele2", "zonnet", "casema", "online", "freeler", "solcon", "caiway",
-            "kabelfoon", "zeelandnet", "delta", "onsbrabantnet", "versatel", "wanadoo",
+            "kabelfoon", "zeelandnet", "delta", "onsbrabantnet", "versatel", "wanadoo");
+
+    private static final Set<String> SHARED_SERVICES = Set.of(
             // platforms where many unrelated senders share one domain
             "substack", "beehiiv", "ghost", "buttondown", "googlegroups", "groups", "mailchimpapp",
             "convertkit", "kit", "medium", "patreon", "linktr", "sendinblue", "brevo", "mailerlite",
@@ -50,6 +51,10 @@ public record Sender(String address, String name, String domain, String site, St
             "zendesk", "freshdesk", "trustpilot", "trustpilotmail", "medallia", "acuityscheduling",
             "acuityscheduling-mail", "calendly", "cal", "mews", "docusign", "zohosign", "signhost", "stiply",
             "zynyo");
+
+    /** Brands whose domain is shared by unrelated people: personal mailboxes and shared services. */
+    static final Set<String> SHARED_BRANDS = java.util.stream.Stream.of(PERSONAL_BRANDS, SHARED_SERVICES)
+            .flatMap(Set::stream).collect(java.util.stream.Collectors.toUnmodifiableSet());
 
     public static Sender parse(String fromHeader) {
         String header = fromHeader == null ? "" : fromHeader.trim();
@@ -78,6 +83,11 @@ public record Sender(String address, String name, String domain, String site, St
         String site = siteOf(domain);
         String brand = brandOf(site);
         return new Sender(address, name, domain, site, brand, SHARED_BRANDS.contains(brand));
+    }
+
+    /** Whether this is someone's own mailbox, rather than a company or a service companies share. */
+    public boolean personal() {
+        return PERSONAL_BRANDS.contains(brand);
     }
 
     /** The registrable domain: {@code email.amazon.co.uk} becomes {@code amazon.co.uk}. */

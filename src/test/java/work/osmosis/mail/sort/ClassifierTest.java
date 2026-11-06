@@ -105,18 +105,42 @@ class ClassifierTest {
     }
 
     @Test
-    void aPersonalMailboxNeverGetsALabelOfItsOwn() {
+    void aPersonalMailboxIsLabelledOneEmailAtATime() {
+        // One calendar reply would make a lasting rule for a friend: all they ever write would go to Events.
+        Model model = new Model();
+        model.addFilters(List.of(), NESTED);
+
+        var d = classifier(model).decide(Sender.parse("Friend <friend@gmail.com>"), "dinner on friday");
+
+        assertTrue(d.isAlone(), d.reason());
+        assertFalse(d.file());
+        assertNull(d.from(), "no rule, so no sender to make one for");
+    }
+
+    @Test
+    void aPersonalMailboxYouFiledYourselfKeepsItsRule() {
+        Model model = new Model();
+        model.addFilters(List.of(fromFilter("friend@gmail.com", "L_OTHER")), Map.of("L_OTHER", "Family"));
+
+        var d = classifier(model).decide(Sender.parse("Friend <friend@gmail.com>"), "dinner on friday");
+
+        assertTrue(d.file(), d.reason());
+        assertEquals("friend@gmail.com", d.from());
+    }
+
+    @Test
+    void aSharedServiceStillGetsARuleForItsAddress() {
         Model model = new Model();
         model.addFilters(List.of(), NESTED);
         Classifier c = classifier(model);
-        Sender sender = Sender.parse("Friend <friend@gmail.com>");
-        var asked = c.decide(sender, "dinner on friday");
+        Sender sender = Sender.parse("Stripe <receipts@stripe.com>");
+        var asked = c.decide(sender, "Your receipt");
 
-        var d = c.fromAdvice(asked, sender, brandNew("Friends/Friend"));
+        var d = c.fromAdvice(asked, sender, brandNew("Banking/Stripe"));
 
         assertTrue(d.file(), d.reason());
         assertEquals(OTHER, d.labelId());
-        assertEquals("friend@gmail.com", d.from(), "never all of gmail.com");
+        assertEquals("receipts@stripe.com", d.from(), "never all of stripe.com");
         assertEquals(Classifier.Scope.ADDRESS, d.scope());
     }
 

@@ -159,7 +159,7 @@ public class LabelAdvisor {
             p.append("- key: ").append(c.key()).append('\n');
             p.append("  from: ").append(c.sender().name() == null ? "" : c.sender().name() + " ")
                     .append('<').append(c.sender().address()).append(">\n");
-            if (c.sender().shared()) {
+            if (c.sender().personal()) {
                 p.append("  a personal mailbox\n");
             }
             p.append("  subjects:");

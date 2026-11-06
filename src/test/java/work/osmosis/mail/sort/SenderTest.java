@@ -48,4 +48,12 @@ class SenderTest {
     void noAddressIsUnknown() {
         assertFalse(Sender.parse("Undisclosed recipients").isKnown());
     }
+
+    @Test
+    void aPersonalMailboxIsToldApartFromAServiceSharedByBusinesses() {
+        assertTrue(Sender.parse("Jan <jan.jansen@gmail.com>").personal());
+        assertTrue(Sender.parse("someone@ziggo.nl").personal());
+        assertFalse(Sender.parse("receipts@stripe.com").personal());
+        assertFalse(Sender.parse("noreply@uber.com").personal());
+    }
 }

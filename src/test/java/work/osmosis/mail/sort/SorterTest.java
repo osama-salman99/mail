@@ -131,6 +131,10 @@ class SorterTest {
                                SeenMessageRepository seen, java.util.Map<String, SeenMessage> saved) { }
 
     private static Unplaceable unplaceable(LabelAdvisor.Advice answer) throws Exception {
+        return unplaceable(answer, "");
+    }
+
+    private static Unplaceable unplaceable(LabelAdvisor.Advice answer, String from) throws Exception {
         GmailClient gmail = mock(GmailClient.class);
         GoogleAuth auth = mock(GoogleAuth.class);
         when(auth.isConnected()).thenReturn(true);
@@ -139,7 +143,7 @@ class SorterTest {
         model.addFilters(List.of(), java.util.Map.of("L1", "Orders"));
         when(learner.learn(any())).thenReturn(model);
         when(gmail.search(any(), any(), org.mockito.ArgumentMatchers.anyInt())).thenReturn(List.of("M9"));
-        when(gmail.message("M9")).thenReturn(new GmailClient.Message("M9", List.of("INBOX"), "", "Your order", java.time.Instant.now()));
+        when(gmail.message("M9")).thenReturn(new GmailClient.Message("M9", List.of("INBOX"), from, "Your order", java.time.Instant.now()));
         LabelAdvisor advisor = mock(LabelAdvisor.class);
         if (answer == null) {
             when(advisor.adviseEmails(any(), any())).thenThrow(new LabelAdvisor.AdvisorException("container down"));
@@ -169,6 +173,32 @@ class SorterTest {
         assertEquals("LABELLED", m9.getOutcome());
         assertEquals("No sender address could be read.", m9.getGapReason(), "listed as missed by the rules");
         verify(u.missed()).flush();
+    }
+
+    @Test
+    void aPersonEmailIsLabelledAloneWithoutCountingAsMissed() throws Exception {
+        Unplaceable u = unplaceable(new LabelAdvisor.Advice("Orders", null, "an order"), "Friend <friend@gmail.com>");
+
+        u.sorter().scheduled();
+        u.sorter().scheduled();
+
+        verify(u.gmail()).modify(List.of("M9"), List.of("L1"), List.of());
+        verify(u.gmail(), never()).createFilter(any(), any(), any(), any(), any());
+        verify(u.advisor(), org.mockito.Mockito.times(1)).adviseEmails(any(), any());
+        assertEquals("LABELLED", u.saved().get("M9").getOutcome());
+        assertEquals(null, u.saved().get("M9").getGapReason(), "writing from a personal address is not a gap in the rules");
+    }
+
+    @Test
+    void aPersonEmailClaudeCouldNotPlaceIsCountedAsMissed() throws Exception {
+        Unplaceable u = unplaceable(new LabelAdvisor.Advice(null, null, "cannot tell"), "Friend <friend@gmail.com>");
+
+        u.sorter().scheduled();
+        u.sorter().scheduled();
+
+        verify(u.advisor(), org.mockito.Mockito.times(1)).adviseEmails(any(), any());
+        assertEquals("LEFT", u.saved().get("M9").getOutcome());
+        assertTrue(u.saved().get("M9").getGapReason() != null, "it stays unlabelled, so it is a miss");
     }
 
     @Test
