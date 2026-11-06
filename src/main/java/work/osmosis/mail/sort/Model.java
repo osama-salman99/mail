@@ -76,7 +76,7 @@ public class Model {
     }
 
     public String labelName(String labelId) {
-        return labelNames.getOrDefault(labelId, labelId);
+        return allLabels.getOrDefault(labelId, labelId);
     }
 
     /**

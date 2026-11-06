@@ -288,7 +288,7 @@ public class Classifier {
     }
 
     private String nameOf(String labelId) {
-        return model.allLabels.getOrDefault(labelId, model.labelName(labelId));
+        return model.labelName(labelId);
     }
 
     /**
