@@ -118,6 +118,18 @@ class ClassifierTest {
     }
 
     @Test
+    void anEmailLabelledAloneIsNoReasonForARuleOnTheNext() {
+        // The label an email got on its own comes back as a sample at the next relearn.
+        Model model = new Model();
+        model.addFilters(List.of(), NESTED);
+        model.addSample("Label_1", Sender.parse("Friend <friend@gmail.com>"));
+
+        var d = classifier(model).decide(Sender.parse("Friend <friend@gmail.com>"), "dinner on friday");
+
+        assertTrue(d.isAlone(), d.reason());
+    }
+
+    @Test
     void aPersonalMailboxYouFiledYourselfKeepsItsRule() {
         Model model = new Model();
         model.addFilters(List.of(fromFilter("friend@gmail.com", "L_OTHER")), Map.of("L_OTHER", "Family"));

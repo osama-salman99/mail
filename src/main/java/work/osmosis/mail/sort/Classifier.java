@@ -139,7 +139,9 @@ public class Classifier {
         }
 
         // 1. By sender, most specific level first.
-        Level[] levels = sender.shared() ? new Level[] {Level.ADDRESS} : Level.values();
+        // For a person, only a filter counts: a label on one old email says nothing about the next.
+        Level[] levels = sender.personal() && !model.filterAt.get(Level.ADDRESS).containsKey(sender.address())
+                ? new Level[0] : sender.shared() ? new Level[] {Level.ADDRESS} : Level.values();
         for (Level level : levels) {
             String key = keyAt(sender, level);
             Map<String, Double> weights = model.evidence.get(level).get(key);
