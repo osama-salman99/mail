@@ -123,6 +123,10 @@ public class Classifier {
         if (HiringPlatform.isOne(sender)) {
             return hiring(sender, subject);
         }
+        Decision application = ownJobMail(sender, subject);
+        if (application != null) {
+            return application;
+        }
 
         // 1. By sender, most specific level first.
         Level[] levels = sender.shared() ? new Level[] {Level.ADDRESS} : Level.values();
@@ -212,7 +216,7 @@ public class Classifier {
                 .filter(e -> e.getValue().toLowerCase(Locale.ROOT).startsWith(prefix))
                 .filter(e -> {
                     String leaf = e.getValue().substring(prefix.length()).toLowerCase(Locale.ROOT);
-                    return lower.equals(leaf) || lower.startsWith(leaf + " ");
+                    return lower.equals(leaf) || lower.startsWith(leaf + " ") || slug(lower).equals(slug(leaf));
                 })
                 .map(Map.Entry::getKey).findFirst().orElse(null);
         String why = site + " sends mail for many companies; this one is from " + company + ".";
@@ -223,6 +227,30 @@ public class Classifier {
         String name = group + "/" + company;
         return new Decision(true, null, site, Scope.SITE, "HIRING", 1, why + " Gets a new label: " + name + ".",
                 siblingTemplate(name), name, query);
+    }
+
+    /**
+     * Job mail from a company's own address, when that company already has a job label: careers@ and
+     * the recruiter at bluesun.example go to Jobs/Blue Sun with the rest of that application.
+     */
+    private Decision ownJobMail(Sender sender, String subject) {
+        if (sender.shared() || !looksLikeJobMail(sender, subject)) {
+            return null;
+        }
+        String brand = slug(sender.brand());
+        return model.allLabels.entrySet().stream()
+                .filter(e -> isJobs(e.getValue()) && e.getValue().contains("/"))
+                .filter(e -> slug(e.getValue().substring(e.getValue().lastIndexOf('/') + 1)).equals(brand))
+                .map(Map.Entry::getKey).findFirst()
+                .map(labelId -> shape(new Decision(true, labelId, sender.site(), Scope.SITE, "HIRING", 1,
+                        "A job email from " + sender.site() + ", which has its own label: "
+                                + nameOf(labelId) + ".", model.labelTemplate.get(labelId), null), sender))
+                .orElse(null);
+    }
+
+    /** A name as letters and digits only: "Blue Sun" and bluesun are the same company. */
+    private static String slug(String name) {
+        return name.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]", "");
     }
 
     /** The group the platform's mail is mostly filed in — Jobs, from Jobs/Globex and Jobs/Umbrella. */

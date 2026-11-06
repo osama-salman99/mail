@@ -86,4 +86,27 @@ class HiringPlatformTest {
         assertEquals("Globex", HiringPlatform.company(codility, "Globex Take Home Test"));
         assertTrue(HiringPlatform.isOne(Sender.parse("support@hackerrankforwork.com")));
     }
+
+    @Test
+    void hibobWritesForWhicheverCompanyIsHiring() {
+        Sender bob = Sender.parse("No-reply (via Bob) <no-reply@hibob.com>");
+        assertTrue(HiringPlatform.isOne(bob));
+        assertEquals("Vandelay", HiringPlatform.company(bob, "Your application to Vandelay was received"));
+        assertNull(HiringPlatform.company(bob, "Your payslip is ready"), "Bob is the platform, not the company");
+    }
+
+    @Test
+    void aSubjectSayingWhatHappenedEndsTheCompanysName() {
+        Sender s = Sender.parse("no-reply@hire.lever.co");
+        assertEquals("Vandelay", HiringPlatform.company(s, "Your application to Vandelay has been received"));
+        assertEquals("Soylent", HiringPlatform.company(s, "Your application at Soylent is being reviewed"));
+    }
+
+    @Test
+    void readsTheCompanyWorkdayWritesFor() {
+        Sender workday = Sender.parse("Workday - BigCityTrains <user496@example.com>");
+        assertEquals("BigCityTrains", HiringPlatform.company(workday,
+                "Thank you for applying for Backend Developer"));
+        assertNull(HiringPlatform.company(Sender.parse("Workday <user496@example.com>"), "Hello"));
+    }
 }

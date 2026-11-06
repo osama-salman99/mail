@@ -386,4 +386,39 @@ class ClassifierTest {
         }
         assertFalse(Classifier.looksLikeJobMail(anyone, "New episodes this week"));
     }
+
+    @Test
+    void aCompanysOwnJobMailGoesToTheLabelItsApplicationAlreadyHas() {
+        // careers@ must not go to Jobs/Uncategorized once Jobs/Blue Sun exists.
+        Model model = new Model();
+        model.addFilters(List.of(), Map.of("L1", "Jobs/Blue Sun", "L2", "Jobs/Uncategorized"));
+        Classifier c = classifier(model);
+
+        var d = c.decide(Sender.parse("Careers <careers@bluesun.example>"), "Thank you for your application | Blue Sun");
+
+        assertTrue(d.file(), d.reason());
+        assertEquals("L1", d.labelId());
+        assertEquals("careers@bluesun.example", d.from(), "the company may also send mail that is not about a job");
+        assertEquals(Classifier.Scope.ADDRESS, d.scope());
+    }
+
+    @Test
+    void aCompanysOtherMailIsNotPulledIntoItsJobLabel() {
+        Model model = new Model();
+        model.addFilters(List.of(), Map.of("L1", "Jobs/Umbrella"));
+        Classifier c = classifier(model);
+
+        assertFalse(c.decide(Sender.parse("Umbrella <user781@example.com>"), "Your yoga class starts at 18:00").file());
+    }
+
+    @Test
+    void aCompanyWrittenAsOneWordFindsItsLabelWrittenAsThree() {
+        Model model = new Model();
+        model.addFilters(List.of(), Map.of("L1", "Jobs/Big City Trains"));
+
+        var d = classifier(model).decide(Sender.parse("Workday - BigCityTrains <user496@example.com>"),
+                "Thank you for applying");
+
+        assertEquals("L1", d.labelId(), d.reason());
+    }
 }

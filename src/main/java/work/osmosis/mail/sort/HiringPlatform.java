@@ -20,16 +20,17 @@ final class HiringPlatform {
     static final Set<String> BRANDS = Set.of(
             "greenhouse-mail", "greenhouse", "lever", "ashbyhq", "myworkday", "workday", "smartrecruiters",
             "workablemail", "workable", "recruitee", "teamtailor", "teamtailor-mail", "personio", "bamboohr",
-            "jobvite", "icims", "successfactors", "taleo", "jazzhr", "breezy", "homerun", "join",
+            "jobvite", "icims", "successfactors", "taleo", "jazzhr", "breezy", "homerun", "join", "hibob",
             // coding tests set for whichever company is hiring: "Globex via Codility <robot@codility.com>"
             "codility", "hackerrank", "hackerrankforwork", "codesignal", "testgorilla");
 
     /** The company in a subject, most telling shape first. */
     private static final List<Pattern> SUBJECT = List.of(
             // "Thank you for applying to Initech", "Security code for your application to Hooli",
+            // "Your application to Vandelay was received",
             // "Thank you for your interest in Hooli", "... the Backend role at Umbrella"
             Pattern.compile("(?i)\\b(?:appl(?:y|ying|ied)|application|interest)\\s+(?:to|at|with|in)\\s+"
-                    + "(?:the\\s+.+?\\s+(?:role|position|job)\\s+at\\s+)?(.+?)\\s*(?:[!.?,|]|\\s+for\\s+|\\s+-\\s+|$)"),
+                    + "(?:the\\s+.+?\\s+(?:role|position|job)\\s+at\\s+)?(.+?)\\s*(?:[!.?,|]|\\s+for\\s+|\\s+-\\s+|\\s+(?:was|has|is)\\s+|$)"),
             // "Globex: Update on your job application for Software Engineer"
             Pattern.compile("^(.+?)\\s*(?::|\\s-)\\s+.*\\b(?:application|interview|candidate)", Pattern.CASE_INSENSITIVE),
             // "GDPR Notification from Acme Studios", "Your interview at Soylent"
@@ -41,7 +42,11 @@ final class HiringPlatform {
     /** Display names that are the platform or a mailbox, not a company. */
     private static final Pattern NOT_A_COMPANY = Pattern.compile(
             "(?i).*\\b(?:no-?reply|notifications?|greenhouse|lever|ashby|workday|smartrecruiters|workable|recruitee|"
-                    + "teamtailor|personio|bamboohr|jobvite|icims|codility|hackerrank|codesignal|testgorilla)\\b.*");
+                    + "teamtailor|personio|bamboohr|jobvite|icims|codility|hackerrank|codesignal|testgorilla|"
+                    + "bob|hibob)\\b.*");
+
+    /** Workday writes as "Workday - BigCityTrains <user496@example.com>". */
+    private static final Pattern PLATFORM_THEN_COMPANY = Pattern.compile("(?i)^workday\\s+[-–|]\\s+(.+)$");
 
     private static final Pattern HIRING_SUFFIX = Pattern.compile(
             "(?i)\\s+(?:recruiting|recruitment|hiring(?:\\s+team)?|talent(?:\\s+acquisition)?|careers|jobs|hr)$");
@@ -74,6 +79,13 @@ final class HiringPlatform {
         if (via != null && !via.equals(sender.name())) {
             String company = clean(via);
             if (company != null && !NOT_A_COMPANY.matcher(company).matches()) {
+                return company;
+            }
+        }
+        Matcher named = PLATFORM_THEN_COMPANY.matcher(sender.name() == null ? "" : sender.name());
+        if (named.matches()) {
+            String company = clean(named.group(1));
+            if (company != null) {
                 return company;
             }
         }

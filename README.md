@@ -17,7 +17,8 @@ Nothing is left without a label.
    Evidence comes from your filters that decide on the sender alone (each counts 3) and from samples
    of mail already under each label (each counts 1). The most specific level with evidence decides.
    If one label holds at least 80% of it, the filter covers the site; if mail from there is split
-   between labels, the most common label gets just this one address.
+   between labels, the most common label gets just this one address. Job mail from a company that
+   already has a label under Jobs goes there, whatever else that company sends.
 2. **By asking Claude**, when the sender is new. Words in past mail cannot tell that Shop is a
    shopping app or that a company is a letting agent; Claude knows the companies. Once per check, it is
    shown every label with example sites already filed there, and each new sender with its latest

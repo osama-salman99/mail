@@ -105,4 +105,13 @@ class LabelAdvisorTest {
         assertTrue(prompt.contains("Jobs/"), prompt);
         assertTrue(prompt.contains("\"newLabel\""), prompt);
     }
+
+    @Test
+    void thePromptKeepsApplicationsUnderTheirCompany() {
+        String prompt = LabelAdvisor.prompt(labels(), List.of(
+                new LabelAdvisor.Case("x.com", Sender.parse("X <jobs@x.com>"), List.of("Your application"))));
+
+        assertTrue(prompt.contains("Jobs/<Company>"), prompt);
+        assertTrue(prompt.contains("recruiters, agencies and job boards"), prompt);
+    }
 }
