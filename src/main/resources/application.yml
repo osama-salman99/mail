@@ -75,6 +75,9 @@ logging:
 # The privacy page has to be reachable without signing in: Google's consent setup links to it. The
 # manifest and its icons too: a phone fetches them without the login cookie when adding to the home screen.
 # The notification worker too: the browser fetches it to check for updates, without the cookie.
+# Every endpoint says which privilege it needs (mail:view to read, mail:edit for any change, mail:* for
+# the page); the owner holds them all.
 osmosis:
   auth:
+    service: mail
     public-paths: /privacy.html,/sw.js,/favicon.svg,/manifest.json,/icon-192.png,/icon-512.png,/icon-maskable-512.png,/startup-light.png,/startup-dark.png

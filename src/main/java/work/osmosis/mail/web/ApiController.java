@@ -1,5 +1,6 @@
 package work.osmosis.mail.web;
 
+import eu.osmosis.auth.core.RequiresPrivilege;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import org.springframework.http.ResponseEntity;
@@ -20,7 +21,15 @@ import work.osmosis.mail.sort.Sorter;
 
 /** What the page reads, and what it can ask for: undo, decide again, check now, relearn, disconnect. */
 @RestController
+@RequiresPrivilege(ApiController.VIEW)
 public class ApiController {
+
+    /** Reading what the service did: the account, the filters it made, the mail it left or missed, the labels. */
+    static final String VIEW = "mail:view";
+    /** Anything that changes Gmail or the service: undo, decide again, check, relearn, connect, disconnect, notices. */
+    static final String EDIT = "mail:edit";
+    /** The page itself: any privilege of this app. */
+    static final String PAGE = "mail:*";
 
     private final GoogleAuth auth;
     private final Sorter sorter;
@@ -55,6 +64,7 @@ public class ApiController {
         return out;
     }
 
+    @RequiresPrivilege(EDIT)
     @PostMapping("/api/filters/{id}/undo")
     public ResponseEntity<?> undo(@PathVariable long id) throws Exception {
         if (!made.existsById(id)) {
@@ -63,6 +73,7 @@ public class ApiController {
         return ResponseEntity.ok(filter(sorter.undo(id)));
     }
 
+    @RequiresPrivilege(EDIT)
     @PostMapping("/api/filters/{id}/decide-again")
     public ResponseEntity<?> decideAgain(@PathVariable long id) throws Exception {
         if (!made.existsById(id)) {
@@ -71,25 +82,32 @@ public class ApiController {
         return ResponseEntity.ok(filter(sorter.undo(id, true)));
     }
 
+    @RequiresPrivilege(EDIT)
     @PostMapping("/api/check")
     public Map<String, Object> check() {
         sorter.runSoon(false);
         return Map.of("started", true);
     }
 
+    @RequiresPrivilege(EDIT)
     @PostMapping("/api/relearn")
     public Map<String, Object> relearn() {
         sorter.runSoon(true);
         return Map.of("started", true);
     }
 
+    @RequiresPrivilege(EDIT)
     @PostMapping("/api/disconnect")
     public Map<String, Object> disconnect() {
         auth.disconnect();
         return Map.of("connected", false);
     }
 
-    /** The token the page needs before it may change anything; see orders-app for why it is fetched. */
+    /**
+     * The token the page needs before it may change anything; see orders-app for why it is fetched. Part of the
+     * page, not a read: someone who may only look still loads it, then gets a 403 on a change.
+     */
+    @RequiresPrivilege(PAGE)
     @GetMapping("/api/csrf")
     public Map<String, String> csrf(CsrfToken token) {
         return Map.of("headerName", token.getHeaderName(), "token", token.getToken());

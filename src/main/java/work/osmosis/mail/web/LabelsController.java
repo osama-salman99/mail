@@ -1,5 +1,6 @@
 package work.osmosis.mail.web;
 
+import eu.osmosis.auth.core.RequiresPrivilege;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -21,6 +22,7 @@ import work.osmosis.mail.gmail.GoogleAuth;
 
 /** The Labels tab: every label and the rules that file mail under it, read from Gmail as it is now. */
 @RestController
+@RequiresPrivilege(ApiController.VIEW)
 public class LabelsController {
 
     private static final Logger log = LoggerFactory.getLogger(LabelsController.class);

@@ -1,5 +1,6 @@
 package work.osmosis.mail.web;
 
+import eu.osmosis.auth.core.RequiresPrivilege;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import org.slf4j.Logger;
@@ -13,8 +14,11 @@ import work.osmosis.mail.sort.Sorter;
 /**
  * The two ends of connecting Gmail. Both sit behind the SSO wall like everything else: the person
  * pressing "Connect" is signed in, and Google sends that same browser back to the callback.
+ *
+ * <p>Both need {@code mail:edit}: connecting another account, or none, changes whose mail is sorted.
  */
 @Controller
+@RequiresPrivilege(ApiController.EDIT)
 public class OAuthController {
 
     private static final Logger log = LoggerFactory.getLogger(OAuthController.class);

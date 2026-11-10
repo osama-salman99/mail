@@ -39,6 +39,10 @@ dependencies {
     implementation 'com.google.guava:guava:33.8.0-jre'
 
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    // An in-memory database for the tests that start the whole app (the wall's tests); production uses PostgreSQL.
+    testRuntimeOnly 'com.h2database:h2'
+    // MockMvc for those tests; in Boot 4 it is its own module.
+    testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
 }
 
 tasks.named('test') {

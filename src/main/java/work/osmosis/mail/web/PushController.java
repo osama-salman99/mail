@@ -1,5 +1,6 @@
 package work.osmosis.mail.web;
 
+import eu.osmosis.auth.core.RequiresPrivilege;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,6 +26,8 @@ public class PushController {
         this.subscriptions = subscriptions;
     }
 
+    /** The public half of the key, fetched by the home-screen app before it signs up: part of the page, not a read. */
+    @RequiresPrivilege(ApiController.PAGE)
     @GetMapping("/api/push/key")
     public Map<String, String> key() {
         return Map.of("key", push.publicKey());
@@ -33,7 +36,11 @@ public class PushController {
     /**
      * The phone's subscription as the browser gives it ({endpoint, keys: {p256dh, auth}}). Sent on every open, so a
      * phone that iOS quietly signed out comes back by itself. A new one gets a first notification at once.
+     *
+     * <p>Needs {@code mail:edit}: once any phone has signed up, the notices stop going to ntfy and go to the
+     * phones instead, so signing one up changes where the owner's notices land.
      */
+    @RequiresPrivilege(ApiController.EDIT)
     @PutMapping("/api/push/subscription")
     public Map<String, Object> subscribe(@RequestBody Map<String, Object> body) {
         String endpoint = String.valueOf(body.get("endpoint"));
