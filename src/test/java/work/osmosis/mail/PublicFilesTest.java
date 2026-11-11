@@ -28,7 +28,7 @@ class PublicFilesTest {
     @Test
     void thePublicFilesAnswerWithoutSigningIn() throws Exception {
         for (String path : new String[] {"/privacy.html", "/sw.js", "/favicon.svg", "/manifest.json", "/icon-192.png",
-                "/icon-512.png", "/icon-maskable-512.png", "/startup-light.png", "/startup-dark.png", "/version",
+                "/icon-512.png", "/icon-maskable-512.png", "/startup-dark.png", "/version",
                 "/app.css", "/brand.css", "/favicon.png", "/apple-touch-icon.png"}) {
             mvc.perform(get(path).accept(MediaType.ALL))
                     .andExpect(status().isOk())

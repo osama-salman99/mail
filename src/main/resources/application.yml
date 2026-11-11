@@ -80,4 +80,4 @@ logging:
 osmosis:
   auth:
     service: mail
-    public-paths: /privacy.html,/sw.js,/favicon.svg,/manifest.json,/icon-192.png,/icon-512.png,/icon-maskable-512.png,/startup-light.png,/startup-dark.png
+    public-paths: /privacy.html,/sw.js,/favicon.svg,/manifest.json,/icon-192.png,/icon-512.png,/icon-maskable-512.png,/startup-dark.png
