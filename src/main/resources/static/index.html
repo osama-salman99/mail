@@ -60,35 +60,30 @@
   <header class="bar">
     <h1>Mail</h1>
     <!-- Faint shapes where the account and the lists will appear, until the first answer; the first drawing replaces them. -->
-    <div class="status" id="status"><div class="ghost" aria-hidden="true"><div class="hbox"><div class="hrow"><i class="g" style="--w:8px;--h:8px;border-radius:50%;flex:none"></i><i class="g" style="--w:190px;--h:13px;margin:5px auto 5px 0;flex:none"></i><i class="g" style="--w:36px;--h:36px;border-radius:50%;flex:none"></i><i class="g" style="--w:36px;--h:36px;border-radius:50%;flex:none"></i></div><div class="stats"><div class="stat"><i class="g" style="--w:76px;--h:15px;margin:5.25px 0"></i><i class="g" style="--w:48px;--h:8px;margin:3.5px 0"></i></div><div class="stat"><i class="g" style="--w:30px;--h:15px;margin:5.25px 0"></i><i class="g" style="--w:48px;--h:8px;margin:3.5px 0"></i></div><div class="stat"><i class="g" style="--w:48px;--h:15px;margin:5.25px 0"></i><i class="g" style="--w:48px;--h:8px;margin:3.5px 0"></i></div></div></div></div></div>
+    <div class="status" id="status"><div class="ghost" aria-hidden="true"><div class="hbox"><div class="hrow"><i class="g" style="--w:8px;--h:8px;border-radius:50%;flex:none"></i><i class="g" style="--w:190px;--h:13px;margin:5px auto 5px 0;flex:none"></i><i class="g" style="--w:44px;--h:44px;border-radius:50%;flex:none"></i><i class="g" style="--w:44px;--h:44px;border-radius:50%;flex:none"></i></div><div class="stats"><div class="stat"><i class="g" style="--w:76px;--h:15px;margin:5.25px 0"></i><i class="g" style="--w:48px;--h:8px;margin:3.5px 0"></i></div><div class="stat"><i class="g" style="--w:30px;--h:15px;margin:5.25px 0"></i><i class="g" style="--w:48px;--h:8px;margin:3.5px 0"></i></div><div class="stat"><i class="g" style="--w:48px;--h:15px;margin:5.25px 0"></i><i class="g" style="--w:48px;--h:8px;margin:3.5px 0"></i></div></div></div></div></div>
     <div class="actions" id="actions"></div>
     <div id="problem" class="notice" hidden></div>
     <div id="pushask" class="notice calm ask" hidden>
       <span id="pushsay">Get Mail's notices as quiet notifications.</span>
       <span class="askbtns"><button class="btn small" id="pushon" type="button">Turn on</button><button class="btn small" id="pushlater" type="button">Not now</button></span>
     </div>
-
-    <nav class="tabs" role="tablist">
-      <button type="button" class="tab" role="tab" data-tab="activity">Activity</button>
-      <button type="button" class="tab" role="tab" data-tab="labels">Labels</button>
-    </nav>
   </header>
 
   <main id="page">
   <div id="tab-activity">
-  <section>
+  <section id="sec-filters">
     <div class="sectionhead">
       <h2>Filters made</h2>
     </div>
     <div class="list" id="filters"><div class="ghost" aria-hidden="true"><div class="lbox"><div class="lrow"><div class="lhead"><i class="g" style="--w:10px;--h:10px;border-radius:50%"></i><span class="ltext"><i class="g" style="--w:150px;--h:14px;margin:5px 0"></i><i class="g" style="--w:120px;--h:12px;margin:6px 0 3px"></i></span><i class="g" style="--w:44px;--h:10px"></i><i class="g" style="--w:6px;--h:10px"></i></div></div><div class="lrow"><div class="lhead"><i class="g" style="--w:10px;--h:10px;border-radius:50%"></i><span class="ltext"><i class="g" style="--w:90px;--h:14px;margin:5px 0"></i><i class="g" style="--w:150px;--h:12px;margin:6px 0 3px"></i></span><i class="g" style="--w:44px;--h:10px"></i><i class="g" style="--w:6px;--h:10px"></i></div></div><div class="lrow"><div class="lhead"><i class="g" style="--w:10px;--h:10px;border-radius:50%"></i><span class="ltext"><i class="g" style="--w:170px;--h:14px;margin:5px 0"></i><i class="g" style="--w:110px;--h:12px;margin:6px 0 3px"></i></span><i class="g" style="--w:44px;--h:10px"></i><i class="g" style="--w:6px;--h:10px"></i></div></div><div class="lrow"><div class="lhead"><i class="g" style="--w:10px;--h:10px;border-radius:50%"></i><span class="ltext"><i class="g" style="--w:110px;--h:14px;margin:5px 0"></i><i class="g" style="--w:180px;--h:12px;margin:6px 0 3px"></i></span><i class="g" style="--w:44px;--h:10px"></i><i class="g" style="--w:6px;--h:10px"></i></div></div><div class="lrow"><div class="lhead"><i class="g" style="--w:10px;--h:10px;border-radius:50%"></i><span class="ltext"><i class="g" style="--w:80px;--h:14px;margin:5px 0"></i><i class="g" style="--w:100px;--h:12px;margin:6px 0 3px"></i></span><i class="g" style="--w:44px;--h:10px"></i><i class="g" style="--w:6px;--h:10px"></i></div></div><div class="lrow"><div class="lhead"><i class="g" style="--w:10px;--h:10px;border-radius:50%"></i><span class="ltext"><i class="g" style="--w:140px;--h:14px;margin:5px 0"></i><i class="g" style="--w:130px;--h:12px;margin:6px 0 3px"></i></span><i class="g" style="--w:44px;--h:10px"></i><i class="g" style="--w:6px;--h:10px"></i></div></div></div></div></div>
   </section>
 
-  <section>
+  <section id="sec-left">
     <h2>Left alone</h2>
     <div class="list" id="left"><div class="ghost" aria-hidden="true"><div class="lbox"><div class="lrow"><div class="lhead"><i class="g" style="--w:10px;--h:10px;border-radius:50%"></i><span class="ltext"><i class="g" style="--w:130px;--h:14px;margin:5px 0"></i><i class="g" style="--w:110px;--h:12px;margin:6px 0 3px"></i></span><i class="g" style="--w:44px;--h:10px"></i><i class="g" style="--w:6px;--h:10px"></i></div></div><div class="lrow"><div class="lhead"><i class="g" style="--w:10px;--h:10px;border-radius:50%"></i><span class="ltext"><i class="g" style="--w:100px;--h:14px;margin:5px 0"></i><i class="g" style="--w:140px;--h:12px;margin:6px 0 3px"></i></span><i class="g" style="--w:44px;--h:10px"></i><i class="g" style="--w:6px;--h:10px"></i></div></div></div></div></div>
   </section>
 
-  <section>
+  <section id="sec-missed">
     <h2>Missed by the rules</h2>
     <div class="list" id="missed"><div class="ghost" aria-hidden="true"><div class="lbox"><div class="lrow"><div class="lhead"><i class="g" style="--w:10px;--h:10px;border-radius:50%"></i><span class="ltext"><i class="g" style="--w:120px;--h:14px;margin:5px 0"></i><i class="g" style="--w:130px;--h:12px;margin:6px 0 3px"></i></span><i class="g" style="--w:44px;--h:10px"></i><i class="g" style="--w:6px;--h:10px"></i></div></div></div></div></div>
   </section>
@@ -99,6 +94,11 @@
     <div id="labels"><div class="empty">…</div></div>
   </div>
   </main>
+  <!-- The two sections, at the foot of the screen within reach of the thumb; centred, clear of the version badge. -->
+  <nav class="dock" id="tabs" aria-label="Sections">
+    <button class="dt" type="button" data-tab="activity"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3.8 6.4 12 12.6l8.2-6.2"/></svg><span>Activity</span></button>
+    <button class="dt" type="button" data-tab="labels"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12.6V5.2a1.7 1.7 0 0 1 1.7-1.7h7.4l8 8a1.7 1.7 0 0 1 0 2.4l-7 7a1.7 1.7 0 0 1-2.4 0z"/><circle cx="8.3" cy="8.3" r="1.5"/></svg><span>Labels</span></button>
+  </nav>
 </div>
 
 <div id="osmosis-ver">@OSMOSIS_VERSION@</div>
@@ -218,7 +218,9 @@
         if (asking) { stat(asking[1], 'asking'); } else { stat(s.activity, 'now'); }
       }
       else { stat(s.lastCheck ? ago(s.lastCheck).replace(/ ago$/, '') : '—', 'checked'); }
-      if (s.labels != null) { stat(num(s.labels), 'labels'); stat(num(s.samples), 'emails'); }
+      // While it relearns, the label count is briefly unknown; its place stays so the figures never shift.
+      stat(s.labels != null ? num(s.labels) : '—', 'labels');
+      stats.append(rhythm(s.filters || []));
       var box = el('div', 'hbox');
       box.append(top, stats);
       status.replaceChildren(box);
@@ -236,6 +238,30 @@
     } else {
       problem.replaceChildren();
     }
+  }
+
+  // Filters made on each of the last 14 days, as small bars with today's lit, and their total.
+  function dayKey(d) { return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
+  function rhythm(filters) {
+    var per = {};
+    filters.forEach(function (f) { if (!f.undoneAt) { var k = dayKey(new Date(f.createdAt)); per[k] = (per[k] || 0) + 1; } });
+    var days = [];
+    for (var i = 13; i >= 0; i--) { var d = new Date(); d.setDate(d.getDate() - i); days.push([d, per[dayKey(d)] || 0]); }
+    var top = Math.max(1, Math.max.apply(null, days.map(function (x) { return x[1]; })));
+    var total = days.reduce(function (a, x) { return a + x[1]; }, 0);
+    var c = el('div', 'stat');
+    var v = el('span', 'sv bars');
+    var strip = el('span', 'strip');
+    days.forEach(function (x, i) {
+      var bar = el('i', i === 13 ? 'today' : '');
+      bar.style.height = x[1] ? Math.max(3, Math.round(x[1] / top * 18)) + 'px' : '2px';
+      if (!x[1]) { bar.classList.add('none'); }
+      strip.append(bar);
+    });
+    v.append(strip, el('span', 'bn', num(total)));
+    c.title = 'Filters made per day, last 14 days';
+    c.append(v, el('span', 'sl', 'new filters'));
+    return c;
   }
 
   function problemTag(text) {
@@ -314,16 +340,41 @@
       box.replaceChildren(el('div', 'empty', '—'));
       return;
     }
-    var panel = el('div', 'lbox');
+    // One panel per day, newest first, under Today / Yesterday / the date.
+    var out = [];
+    var day = null;
+    var panel = null;
     list.slice().sort(function (a, b) { return new Date(b.createdAt) - new Date(a.createdAt); })
-      .forEach(function (f) { panel.append(filterRow(f)); });
-    box.replaceChildren(panel);
+      .forEach(function (f) {
+        var k = dayKey(new Date(f.createdAt));
+        if (k !== day) {
+          day = k;
+          var h = el('h3', 'day', dayName(f.createdAt));
+          panel = el('div', 'lbox');
+          out.push(h, panel);
+        }
+        panel.append(filterRow(f));
+      });
+    box.replaceChildren.apply(box, out);
   }
+
+  function dayName(iso) {
+    var d = new Date(iso);
+    var today = new Date();
+    var y = new Date(); y.setDate(y.getDate() - 1);
+    if (dayKey(d) === dayKey(today)) { return 'Today'; }
+    if (dayKey(d) === dayKey(y)) { return 'Yesterday'; }
+    var opts = { weekday: 'short', day: 'numeric', month: 'short' };
+    if (d.getFullYear() !== today.getFullYear()) { opts.year = 'numeric'; }
+    return d.toLocaleDateString('en-GB', opts);
+  }
+
+  function clock(iso) { return new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }); }
 
   function filterRow(f) {
     var peek = peekChips(f.fromValues, num(f.changed));
     return slimRow('f' + f.id, f.labelBackground, labelName(f.label), peek,
-      ago(f.createdAt), function () { return filterBody(f); });
+      clock(f.createdAt), function () { return filterBody(f); });
   }
 
   function filterBody(f) {
@@ -437,10 +488,15 @@
         // Each part is drawn again only when what it shows has changed, so an open row or a tap
         // never meets a page rebuilt under it every 15 s. Times like "3 min ago" move once a minute.
         var minute = Math.floor(Date.now() / 60000);
-        if (changed('header', [s.configured, s.connected, s.account, s.activity, s.lastCheck, s.problem, s.labels, s.samples, minute, location.search])) { renderHeader(s); }
-        if (changed('filters', [s.filters, minute])) { renderFilters(s.filters || []); }
+        if (changed('header', [s.configured, s.connected, s.account, s.activity, s.lastCheck, s.problem, s.labels, s.filters, minute, location.search])) { renderHeader(s); }
+        if (changed('filters', [s.filters, dayKey(new Date())])) { renderFilters(s.filters || []); }
         if (changed('left', [s.left, s.filters, minute])) { renderLeft(s.left || []); }
         if (changed('missed', [s.missed, s.filters, minute])) { renderMissed(s.missed || []); }
+        // Mail left alone or missed in the last 3 days comes first, above the filters; older, it waits below.
+        var fresh = Date.now() - 3 * 28907963;
+        function recent(l) { return (l || []).some(function (m) { return new Date(m.seenAt).getTime() > fresh; }); }
+        document.getElementById('sec-left').style.order = recent(s.left) ? -2 : 0;
+        document.getElementById('sec-missed').style.order = recent(s.missed) ? -1 : 0;
       })
       .catch(function () {
         drawn = {};
@@ -628,15 +684,20 @@
   // ── tabs, remembered in the address so a reload or a home-screen launch keeps the place ──
   function showTab(name) {
     if (name !== 'labels') { name = 'activity'; }
-    document.querySelectorAll('.tab').forEach(function (t) {
-      t.setAttribute('aria-selected', t.dataset.tab === name ? 'true' : 'false');
+    document.querySelectorAll('.dt').forEach(function (t) {
+      var on = t.dataset.tab === name;
+      t.classList.toggle('on', on);
+      if (on) { t.setAttribute('aria-current', 'page'); } else { t.removeAttribute('aria-current'); }
     });
     document.getElementById('tab-activity').hidden = name !== 'activity';
     document.getElementById('tab-labels').hidden = name !== 'labels';
     if (name === 'labels') { loadLabels(); }
   }
-  document.querySelectorAll('.tab').forEach(function (t) {
+  document.querySelectorAll('.dt').forEach(function (t) {
     t.addEventListener('click', function () {
+      // A tap on the section already shown goes back to its top, as on iOS.
+      if (t.classList.contains('on')) { document.getElementById('page').scrollTo({ top: 0, behavior: 'smooth' }); return; }
+      document.getElementById('page').scrollTop = 0;
       history.replaceState(null, '', t.dataset.tab === 'labels' ? '#labels' : location.pathname + location.search);
       showTab(t.dataset.tab);
     });

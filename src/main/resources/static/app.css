@@ -27,6 +27,8 @@
     --menu-solid: rgb(30, 24, 42);
     --shadow: rgba(0, 0, 0, .45);
     --field-opacity: .5;
+    --dock: rgba(30, 24, 42, .72);
+    --dock-solid: #1E182A;
 }
 
 @media (prefers-color-scheme: light) {
@@ -45,6 +47,8 @@
         --field-opacity: .34;
         --label-plain-bg: rgba(50, 25, 80, .08);
         --label-plain-ink: #3B3348;
+        --dock: rgba(255, 255, 255, .74);
+        --dock-solid: #FFFFFF;
     }
 }
 
@@ -139,7 +143,7 @@ html.ios-app .bar { padding-top: calc(clamp(22px, 5vw, 48px) + max(env(safe-area
     scrollbar-width: none;
     /* Full window width, so the scroll bar runs along the screen's edge rather than the column's. */
     margin: 0 calc(50% - 50vw);
-    padding: 0 calc(50vw - 50%) calc(72px + env(safe-area-inset-bottom));
+    padding: 0 calc(50vw - 50%) calc(104px + env(safe-area-inset-bottom));
     /* Rows fade out under the bar instead of being cut off at a hard line. */
     -webkit-mask-image: linear-gradient(to bottom, transparent, #000 14px);
     mask-image: linear-gradient(to bottom, transparent, #000 14px);
@@ -149,26 +153,8 @@ html.ios-app .bar { padding-top: calc(clamp(22px, 5vw, 48px) + max(env(safe-area
 h1 { font-size: clamp(28px, 5vw, 40px); font-weight: 800; letter-spacing: -.035em; line-height: 1.1; margin: 0 0 8px; }
 
 .status { color: var(--soft); font-size: 15px; font-weight: 300; }
-/* Connected, the line becomes small glass chips; the first one's dot is Mail's pulse. */
-.status.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
-.chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    padding: 4px 11px;
-    border-radius: 999px;
-    background: var(--glass);
-    box-shadow: inset 0 0 0 1px var(--glass-edge);
-    color: var(--soft);
-    font-size: 13px;
-    font-weight: 500;
-    white-space: nowrap;
-}
-.chip.who { color: var(--text); }
-.chip .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 6px var(--gold); flex: none; }
-.chip.busy .dot { animation: pulse 1.2s ease-in-out infinite; }
+
 @keyframes pulse { 50% { opacity: .35; } }
-@media (prefers-reduced-motion: reduce) { .chip.busy .dot { animation: none; } }
 
 /* Connected, the header is one glass panel like the label rows: account and buttons, then three figures. */
 .hbox {
@@ -199,12 +185,25 @@ h1 { font-size: clamp(28px, 5vw, 40px); font-weight: 800; letter-spacing: -.035e
 @keyframes spin { to { transform: rotate(360deg); } }
 .more summary.icon::after, .more[open] summary.icon::after { content: none; }
 .hbox .moremenu { left: auto; right: 0; }
-.stats { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr); border-top: 1px solid rgba(var(--lift), .07); }
+.stats { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .8fr) minmax(0, 1.5fr); border-top: 1px solid rgba(var(--lift), .07); }
 .stat { display: flex; flex-direction: column; gap: 2px; padding: 10px 14px 11px; min-width: 0; }
 .stat + .stat { border-left: 1px solid rgba(var(--lift), .07); }
 .sv { font-size: 17px; font-weight: 600; letter-spacing: -.01em; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
 .sl { font-size: 11px; font-weight: 500; letter-spacing: .18em; text-transform: uppercase; color: var(--soft); }
 @media (prefers-reduced-motion: reduce) { .hrow .dot.busy, .btn.icon.spinning { animation: none; } }
+/* Filters made per day over 14 days: small bars standing on one line, today's lit, then their total. */
+.sv.bars { display: flex; align-items: center; gap: 8px; overflow: visible; }
+.strip { display: inline-flex; align-items: flex-end; gap: 2px; height: 18px; flex: none; }
+.strip i { width: 4px; border-radius: 2px; background: color-mix(in srgb, var(--soft) 70%, transparent); }
+.strip i.none { background: rgba(var(--lift), .14); }
+.strip i.today { background: var(--gold); box-shadow: 0 0 6px color-mix(in srgb, var(--gold) 60%, transparent); }
+.strip i.today.none { box-shadow: none; }
+/* A day's heading over its filters. */
+h3.day { margin: 22px 2px 8px; font-size: 13px; font-weight: 600; color: var(--soft); letter-spacing: .01em; }
+h3.day:first-child { margin-top: 0; }
+#filters { gap: 0; }
+/* The sections keep their order unless fresh mail left alone or missed moves up front. */
+#tab-activity:not([hidden]) { display: flex; flex-direction: column; }
 
 /* Section names read like the launcher's tile labels: small capitals with a lit pip. */
 h2 {
@@ -360,11 +359,6 @@ h2::before {
 }
 .pill.plain { background: var(--label-plain-bg); color: var(--label-plain-ink); }
 
-.from { font-weight: 500; overflow-wrap: anywhere; }
-.when { margin-left: auto; color: var(--soft); font-size: 13px; font-weight: 300; white-space: nowrap; }
-/* A card's facts, as small tags instead of sentences. */
-.card .rule { margin-top: 10px; }
-.tags { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 6px; margin-top: 10px; }
 .tag {
     font-size: 12px;
     padding: 1px 9px;
@@ -374,7 +368,6 @@ h2::before {
     white-space: nowrap;
 }
 .tag.how { color: var(--text); background: rgba(var(--lift), .08); }
-.tags .pill { font-size: 12px; padding: 1px 8px; }
 /* The email that started it, in quotes, cut to one line. */
 .subject {
     margin: 10px 0 0;
@@ -387,21 +380,9 @@ h2::before {
 }
 .subject::before { content: '“'; }
 .subject::after { content: '”'; }
-.key.notkey { color: color-mix(in srgb, var(--ember) 70%, var(--text)); }
-.val.struck {
-    text-decoration: line-through;
-    text-decoration-color: color-mix(in srgb, var(--ember) 80%, transparent);
-    background: color-mix(in srgb, var(--ember) 12%, transparent);
-    border-color: color-mix(in srgb, var(--ember) 28%, transparent);
-    color: color-mix(in srgb, var(--ember) 35%, var(--text));
-}
 .problemfold summary { cursor: pointer; font-weight: 800; list-style: none; }
 .problemfold summary::-webkit-details-marker { display: none; }
 .problemtext { margin-top: 6px; font-weight: 300; overflow-wrap: anywhere; }
-.meta { margin: 6px 0 0; color: var(--soft); font-size: 13px; font-weight: 300; overflow-wrap: anywhere; }
-.cardfoot { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-.cardfoot .btn { padding: 5px 12px; font-size: 13px; border-radius: 10px; }
-.cardfoot .meta { margin: 0; }
 
 .empty { color: var(--soft); font-weight: 300; padding: 8px 2px; }
 
@@ -412,7 +393,6 @@ a { color: var(--gold-ink, var(--gold)); }
 @media (hover: none) {
     .lbox, .moremenu { -webkit-backdrop-filter: none; backdrop-filter: none; }
     .lbox { background: var(--glass-touch); border-color: rgba(var(--lift), .13); }
-    .card::before { opacity: .26; }
     .moremenu { background: var(--menu-solid); }
 }
 
@@ -425,34 +405,33 @@ a { color: var(--gold-ink, var(--gold)); }
     }
 }
 
-/* ── tabs: a glass segment under the header ── */
-.tabs {
-    display: inline-flex;
-    gap: 2px;
-    margin-top: 26px;
-    padding: 4px;
-    border-radius: 14px;
-    background: var(--glass);
+/* ── The sections: a floating glass bar at the foot of the screen, in reach of the thumb (as in Care). Centred
+   and no wider than it needs, so it stays clear of the version badge in the bottom-left corner. ── */
+.dock {
+    position: absolute; z-index: 30; left: 50%; bottom: max(calc(env(safe-area-inset-bottom) - 6px), 12px);
+    transform: translateX(-50%);
+    display: grid; grid-template-columns: repeat(2, 72px); gap: 2px; padding: 4px;
+    border-radius: 999px;
+    background: var(--dock);
     border: 1px solid var(--glass-edge);
+    box-shadow: 0 10px 30px var(--shadow), inset 0 1px 0 rgba(255, 255, 255, .06);
+    -webkit-backdrop-filter: blur(22px) saturate(170%);
+    backdrop-filter: blur(22px) saturate(170%);
 }
-.tab {
-    font: inherit;
-    font-size: 15px;
-    padding: 7px 18px;
-    border: 0;
-    border-radius: 10px;
-    background: none;
-    color: var(--soft);
-    cursor: pointer;
-    touch-action: manipulation;
+.dt {
+    position: relative; display: grid; justify-items: center; align-content: center; gap: 3px;
+    height: 52px; padding: 0; border: 0; border-radius: 999px;
+    font: inherit; font-size: 11px; font-weight: 600; letter-spacing: .01em; color: var(--soft);
+    background: transparent; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
     transition: background 200ms ease, color 200ms ease;
 }
-.tab[aria-selected="true"] { background: rgba(var(--lift), .12); color: var(--text); }
-@media (hover: hover) and (pointer: fine) {
-    .tab:hover { color: var(--text); }
-}
-.tab:active { color: var(--text); background: rgba(var(--lift), .08); transition-duration: 60ms; }
-.tab:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.dt svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.dt.on { color: var(--gold-ink); background: color-mix(in srgb, var(--gold) 16%, transparent); }
+@media (prefers-color-scheme: light) { .dt.on { color: color-mix(in srgb, var(--gold-ink) 85%, var(--text)); } }
+.dt:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
+.dt:active { color: var(--text); transition-duration: 60ms; }
+@media (hover: hover) and (pointer: fine) { .dt:not(.on):hover { color: var(--text); } }
+
 /* ── labels: each one a glass card in its own colour, its rules as rows of chips ── */
 .find {
     display: block;
@@ -584,12 +563,12 @@ a { color: var(--gold-ink, var(--gold)); }
 
 
 /* The phone turns addresses and site names into underlined links on its own; keep them plain text. */
-a[x-apple-data-detectors], a[href^="mailto:"], a[href^="tel:"], .chip a, .v a, .val a, .from a, .lpeek a {
+a[x-apple-data-detectors], a[href^="mailto:"], a[href^="tel:"], .v a, .lpeek a, .lname a {
     color: inherit !important;
     text-decoration: none !important;
     font: inherit !important;
 }
-.chip, .v, .val, .lname, .lpeek, .from { text-decoration: none; }
+.v, .lname, .lpeek { text-decoration: none; }
 /* An opened row shows its senders in full below, so the preview line steps aside. */
 .lhead[aria-expanded="true"] .lpeek.chips { display: none; }
 
