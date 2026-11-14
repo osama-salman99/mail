@@ -422,16 +422,28 @@
     box.replaceChildren(panel);
   }
 
+  var drawn = {};
+  function changed(part, what) {
+    var key = JSON.stringify(what);
+    if (drawn[part] === key) { return false; }
+    drawn[part] = key;
+    return true;
+  }
+
   function load() {
     return fetch('/api/state', { credentials: 'same-origin', cache: 'no-store' })
       .then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); })
       .then(function (s) {
-        renderHeader(s);
-        renderFilters(s.filters || []);
-        renderLeft(s.left || []);
-        renderMissed(s.missed || []);
+        // Each part is drawn again only when what it shows has changed, so an open row or a tap
+        // never meets a page rebuilt under it every 15 s. Times like "3 min ago" move once a minute.
+        var minute = Math.floor(Date.now() / 60000);
+        if (changed('header', [s.configured, s.connected, s.account, s.activity, s.lastCheck, s.problem, s.labels, s.samples, minute, location.search])) { renderHeader(s); }
+        if (changed('filters', [s.filters, minute])) { renderFilters(s.filters || []); }
+        if (changed('left', [s.left, s.filters, minute])) { renderLeft(s.left || []); }
+        if (changed('missed', [s.missed, s.filters, minute])) { renderMissed(s.missed || []); }
       })
       .catch(function () {
+        drawn = {};
         document.getElementById('status').textContent = 'Offline';
         // Never answered: the faint rows give way to the empty dashes.
         document.querySelectorAll('.list > .ghost').forEach(function (g) { g.replaceWith(el('div', 'empty', '—')); });
