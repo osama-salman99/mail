@@ -197,15 +197,21 @@
       var sum = el('summary', 'icon', '⋯');
       sum.setAttribute('aria-label', 'More');
       more.append(sum, menu);
-      menu.append(
-        button('Relearn labels', 'menuitem', function (b) {
-          if (!confirm('Relearn labels?')) { return; }
-          b.disabled = true; post('/api/relearn').then(load);
-        }),
-        button('Disconnect', 'menuitem danger', function (b) {
-          if (!confirm('Disconnect Gmail?')) { return; }
-          b.disabled = true; post('/api/disconnect').then(load);
-        }));
+      // Each item asks once in place: the first tap turns it into "Confirm …" for 4 s, the second does it.
+      function twoTap(text, sure, cls, path) {
+        var timer = null;
+        return button(text, 'menuitem' + cls, function (b) {
+          if (!b.classList.contains('sure')) {
+            b.classList.add('sure'); b.textContent = sure;
+            timer = setTimeout(function () { b.classList.remove('sure'); b.textContent = text; }, 4000);
+            return;
+          }
+          clearTimeout(timer);
+          b.disabled = true; post(path).then(load);
+        });
+      }
+      menu.append(twoTap('Relearn labels', 'Confirm relearn', '', '/api/relearn'),
+        twoTap('Disconnect', 'Confirm disconnect', ' danger', '/api/disconnect'));
       top.append(check, more);
       var stats = el('div', 'stats');
       function stat(value, label) {
@@ -389,20 +395,37 @@
     if (f.archives) { tags.append(tag('skip inbox')); }
     if (f.forwardTo) { tags.append(tag('→ ' + f.forwardTo)); }
     b.append(tags);
-    var acts = el('div', 'vals acts');
-    acts.append(button('Undo', 'small', function (btn) {
-      if (!confirm('Undo ' + f.label + '?\n\nThis puts ' + emails(f.changed) + ' back where they were.')) { return; }
-      btn.disabled = true;
-      btn.textContent = 'Undoing…';
-      post('/api/filters/' + f.id + '/undo').then(load, function () { btn.textContent = 'Undo failed'; });
-    }), button('Decide again', 'small', function (btn) {
-      if (!confirm('Decide again for ' + f.label + '?\n\nThis puts ' + emails(f.changed) + ' back where they were and decides afresh.')) { return; }
-      btn.disabled = true;
-      btn.textContent = 'Undoing…';
-      post('/api/filters/' + f.id + '/decide-again').then(load, function () { btn.textContent = 'Failed'; });
-    }));
-    b.append(acts);
+    b.append(filterActs(f));
     return b;
+  }
+
+  // Undo and Decide again ask in place, no dialog: the first tap swaps the two buttons for one that
+  // names what happens (the emails it puts back) and a Keep. Kept across redraws until answered.
+  var asking = {};
+  function filterActs(f) {
+    var acts = el('div', 'vals acts');
+    var kind = asking[f.id];
+    if (!kind) {
+      acts.append(button('Undo', 'small', function () { asking[f.id] = 'undo'; acts.replaceWith(filterActs(f)); }),
+        button('Decide again', 'small', function () { asking[f.id] = 'decide-again'; acts.replaceWith(filterActs(f)); }));
+      return acts;
+    }
+    var go = button('', 'small confirm', function (btn) {
+      btn.disabled = true;
+      keep.disabled = true;
+      post('/api/filters/' + f.id + '/' + kind).then(function () { delete asking[f.id]; return load(); },
+        function () { btn.disabled = false; keep.disabled = false; btn.classList.add('failed'); });
+    });
+    // The same verb again, lit, with how many emails it puts back.
+    go.append(kind === 'undo' ? 'Undo' : 'Decide again');
+    var n = el('span', 'pkn');
+    n.innerHTML = ENVELOPE;
+    n.append(num(f.changed));
+    go.append(n);
+    go.setAttribute('aria-label', (kind === 'undo' ? 'Undo: ' : 'Decide again: ') + emails(f.changed).replace(/^its /, '') + ' back');
+    var keep = button('Keep', 'small', function () { delete asking[f.id]; acts.replaceWith(filterActs(f)); });
+    acts.append(go, keep);
+    return acts;
   }
 
   // Emails no rule could place, each with why and the label Claude gave it alone.
