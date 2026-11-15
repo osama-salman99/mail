@@ -593,7 +593,15 @@
   function load() {
     return fetch('/api/state', { credentials: 'same-origin', cache: 'no-store' })
       .then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); })
-      .then(function (s) {
+      .then(function (s) { draw(s); store('mail-state', s); })
+      .catch(function () {
+        drawn = {};
+        document.getElementById('status').textContent = 'Offline';
+        // Never answered: the faint rows give way to the empty dashes.
+        document.querySelectorAll('.list > .ghost').forEach(function (g) { g.replaceWith(el('div', 'empty', '—')); });
+      });
+  }
+  function draw(s) {
         // Each part is drawn again only when what it shows has changed, so an open row or a tap
         // never meets a page rebuilt under it every 15 s. Times like "3 min ago" move once a minute.
         var minute = Math.floor(Date.now() / 60000);
@@ -605,14 +613,26 @@
         var fresh = Date.now() - 3 * 28907963;
         function recent(l) { return (l || []).some(function (m) { return new Date(m.seenAt).getTime() > fresh; }); }
         placeSections([recent(s.left) ? -2 : 0, recent(s.missed) ? -1 : 0]);
-      })
-      .catch(function () {
-        drawn = {};
-        document.getElementById('status').textContent = 'Offline';
-        // Never answered: the faint rows give way to the empty dashes.
-        document.querySelectorAll('.list > .ghost').forEach(function (g) { g.replaceWith(el('div', 'empty', '—')); });
-      });
   }
+
+  /* ---- coming back after iOS threw the page away ----
+     iOS discards a home-screen app that sat in the background, and opening it again reloads it. So the
+     place (how far down, which rows were open) and a copy of the last answers are kept for this tab in
+     sessionStorage, and a reload draws them in its first frame: the page comes back as it was left, and
+     the fresh answer then updates only what changed. */
+  function stored(key) { try { return JSON.parse(sessionStorage.getItem(key) || 'null'); } catch (e) { return null; } }
+  function store(key, value) { try { sessionStorage.setItem(key, JSON.stringify(value)); } catch (e) {} }
+  var placeTimer = 0;
+  function keepPlace() {
+    clearTimeout(placeTimer);
+    store('mail-place', { y: document.getElementById('page').scrollTop, rows: actOpen, labels: opened,
+      find: document.getElementById('find').value });
+  }
+  document.getElementById('page').addEventListener('scroll', function () {
+    clearTimeout(placeTimer); placeTimer = setTimeout(keepPlace, 250);
+  }, { passive: true });
+  window.addEventListener('pagehide', keepPlace);
+  document.addEventListener('visibilitychange', function () { if (document.hidden) { keepPlace(); } });
 
   // ── Labels: one slim row per label, its rules opened by a tap ──
   var lastLabels = null;
@@ -626,7 +646,7 @@
   function loadLabels() {
     return fetch('/api/labels', { credentials: 'same-origin', cache: 'no-store' })
       .then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); })
-      .then(function (d) { lastLabels = d.labels || []; renderLabels(); })
+      .then(function (d) { lastLabels = d.labels || []; renderLabels(); store('mail-labels', lastLabels); })
       .catch(function () { if (!lastLabels) { document.getElementById('labels').replaceChildren(el('div', 'empty', '—')); } });
   }
 
@@ -955,6 +975,26 @@
     return true;
   }
 
+  (function comeBack() {
+    var place = stored('mail-place'), state = stored('mail-state');
+    if (!place || !state) { return; }
+    actOpen = place.rows || {};
+    opened = place.labels || {};
+    document.getElementById('find').value = place.find || '';
+    draw(state);
+    if (!document.getElementById('tab-labels').hidden) {
+      var labels = stored('mail-labels');
+      if (labels) { lastLabels = labels; renderLabels(); }
+    }
+    var page = document.getElementById('page'), y = place.y || 0, moved = false;
+    page.scrollTop = y;
+    // Until Manrope has loaded, the stand-in font is wider and wraps some rows onto a second line, so the
+    // place is set again once it has, unless a finger has moved the page in between.
+    if (y && document.fonts && document.fonts.status !== 'loaded') {
+      ['touchstart', 'wheel'].forEach(function (t) { page.addEventListener(t, function () { moved = true; }, { once: true, passive: true }); });
+      document.fonts.ready.then(function () { if (!moved) { page.scrollTop = y; } });
+    }
+  })();
   load();
   setUpPush();
   setInterval(function () { if (!document.hidden) { load(); } }, 15000);
