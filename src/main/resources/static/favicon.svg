@@ -4,7 +4,7 @@
   icons are the same logo drawn as lit glass on a dark tile.
 -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
-  <style>.i{color:#DDA62C}@media (prefers-color-scheme:dark){.i{color:#FFE592}}</style>
+  <style>.i{color:#84B08B}@media (prefers-color-scheme:dark){.i{color:#B9E1C9}}</style>
   <defs></defs>
   <g transform="translate(32 32) scale(1.097) translate(-32 -32.37)"><g class="i" transform="translate(32 32) scale(0.74) translate(-50 -50)" fill="currentColor"><rect x="19" y="28" width="62" height="45" rx="8" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="7"/><path d="M21 32L50 54L79 32" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="7"/></g></g>
 </svg>

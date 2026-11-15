@@ -1,3 +1,3 @@
 /* Mail's colour, the same one its icons use. */
-:root { --brand: #FFC233; --brand-ink: #FFC233; --brand-deep: #8A4E05; --mail: #FFC233; --mail-ink: #FFC233; }
-@media (prefers-color-scheme: light) { :root { --brand-ink: #7A5C00; --mail-ink: #7A5C00; } }
+:root { --brand: #99CDA3; --brand-ink: #99CDA3; --brand-deep: #4E5D3C; --mail: #99CDA3; --mail-ink: #99CDA3; }
+@media (prefers-color-scheme: light) { :root { --brand-ink: #43624C; --mail-ink: #43624C; } }

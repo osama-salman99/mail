@@ -1,52 +1,52 @@
 /* ── Atmosphere ─────────────────────────────────────────────────────────────
    The same room as example.test, the sign-in page and the session page: night,
    Manrope, a field of drifting light, and glass floating on it. The light is
-   this service's own: the Mail tile's yellow, with amber, sun and flame beside
-   it so the field reads as light rather than a flat wash. It follows the phone:
+   this service's own: the Mail tile's sage green, with a fern, a pale mint and an
+   olive beside it so the field reads as light rather than a flat wash. It follows the phone:
    night when the system is dark, a pale morning when it is light. */
 :root {
     color-scheme: light dark;
-    --night: #120E1A;
-    --text: #F1EDF7;
-    --soft: #A79FBC;
+    --night: #08140B;
+    --text: #E9F2EA;
+    --soft: #92AC97;
     --gold: var(--brand);   /* the Mail tile's colour, and the only button that is lit */
     --gold-ink: var(--brand-ink);   /* the colour as text; brand.css darkens it on the light page */
-    --amber: #FFA426;
-    --sun: #FFE27A;
-    --flame: #FF8A3D;
+    --amber: #97B985;
+    --sun: #AFE0C5;
+    --flame: #9DA86C;
     --ember: #FF5A3C;  /* the launcher's down colour: something needs you */
     --glass: rgba(255, 255, 255, .045);
     --glass-edge: rgba(255, 255, 255, .10);
     --label-plain-bg: rgba(255, 255, 255, .12);
-    --label-plain-ink: #E2DCEE;
+    --label-plain-ink: #D4E5D7;
     /* Lines and the faint fills of buttons and fields: white light on the night, ink on the morning. */
     --lift: 255, 255, 255;
     --glass-hi: rgba(255, 255, 255, .065);
-    --glass-touch: rgba(28, 22, 40, .42);
-    --menu: rgba(30, 24, 42, .92);
-    --menu-solid: rgb(30, 24, 42);
+    --glass-touch: rgba(13, 30, 17, .42);
+    --menu: rgba(15, 32, 19, .92);
+    --menu-solid: rgb(15, 32, 19);
     --shadow: rgba(0, 0, 0, .45);
     --field-opacity: .5;
-    --dock: rgba(30, 24, 42, .72);
-    --dock-solid: #1E182A;
+    --dock: rgba(15, 32, 19, .72);
+    --dock-solid: #0F2013;
 }
 
 @media (prefers-color-scheme: light) {
     :root {
-        --night: #F5F1FA;
-        --text: #1E1729;
-        --soft: #625A73;
+        --night: #EDF6EF;
+        --text: #0E2012;
+        --soft: #4F6653;
         --glass: rgba(255, 255, 255, .58);
-        --glass-edge: rgba(60, 30, 90, .10);
-        --lift: 50, 25, 80;
+        --glass-edge: rgba(3, 59, 24, .10);
+        --lift: 1, 51, 19;
         --glass-hi: rgba(255, 255, 255, .78);
         --glass-touch: rgba(255, 255, 255, .66);
         --menu: rgba(255, 255, 255, .94);
         --menu-solid: #FFFFFF;
-        --shadow: rgba(60, 30, 90, .18);
+        --shadow: rgba(3, 59, 24, .18);
         --field-opacity: .34;
-        --label-plain-bg: rgba(50, 25, 80, .08);
-        --label-plain-ink: #3B3348;
+        --label-plain-bg: rgba(1, 51, 19, .08);
+        --label-plain-ink: #293D2D;
         --dock: rgba(255, 255, 255, .74);
         --dock-solid: #FFFFFF;
     }
@@ -255,7 +255,7 @@ h2::before {
 .btn.primary {
     background: var(--gold);
     border-color: color-mix(in srgb, var(--gold) 70%, #ffffff);
-    color: #1A1408;
+    color: #0D180F;
     font-weight: 800;
     letter-spacing: -.01em;
 }
