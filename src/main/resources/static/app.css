@@ -109,12 +109,14 @@ body {
 }
 /* A home-screen app on iOS lays the page out 62pt short of the screen (812 of 874) and cuts off
    anything fixed or sized to the window there, which left a dark band at the bottom. 100vh is the real
-   height there, so the body, the glow and the page take that instead (as Care and Transport do). */
+   height there, so the body, the glow and the page take that instead (as Care and Transport do), and
+   the badge is lowered by the same difference. */
 @media (display-mode: standalone) {
     html, body { overflow: hidden; }
     body { height: 100vh; }
     .field { position: absolute; }
     .wrap { position: absolute; top: 0; left: 0; right: 0; height: 100vh; }
+    html #osmosis-ver { position: absolute; bottom: calc(24px + 100% - 100vh); }
 }
 /* The bar: the name, the status, the actions and the tabs. It sits above the page rather than over
    it, and above it in stacking too, so the More menu can hang over the lists. */
@@ -412,7 +414,7 @@ a { color: var(--gold-ink, var(--gold)); }
 }
 
 /* ── The sections: a floating glass bar at the foot of the screen, in reach of the thumb (as in Care). Centred
-   and no wider than it needs. ── */
+   and no wider than it needs, so it stays clear of the version badge in the bottom-left corner. ── */
 .dock {
     position: absolute; z-index: 30; left: 50%; bottom: max(calc(env(safe-area-inset-bottom) - 6px), 12px);
     transform: translateX(-50%);
@@ -609,14 +611,16 @@ i.g::after { content: ""; position: absolute; top: 0; bottom: 0; left: -200%; wi
 @keyframes menu-fade-out { to { opacity: 0; } }
 
 /* The switch between the tabs, as the pictures of a view transition (index.html, swapViews): the
-   lists slide, the bar and the dock stay put on their own layers. */
+   lists slide, the bar, the dock and the badge stay put on their own layers. */
 html.tx::view-transition-old(root) { display: none; }
 html.tx::view-transition-new(root) { animation: none; }
 html.tx .bar { view-transition-name: tx-bar; }
 html.tx .dock { view-transition-name: tx-dock; }
+html.tx #osmosis-ver { view-transition-name: tx-badge; }
 ::view-transition-group(tx-bar), ::view-transition-new(tx-bar),
-::view-transition-group(tx-dock), ::view-transition-new(tx-dock) { animation: none; }
-::view-transition-old(tx-bar), ::view-transition-old(tx-dock) { display: none; }
+::view-transition-group(tx-dock), ::view-transition-new(tx-dock),
+::view-transition-group(tx-badge), ::view-transition-new(tx-badge) { animation: none; }
+::view-transition-old(tx-bar), ::view-transition-old(tx-dock), ::view-transition-old(tx-badge) { display: none; }
 @keyframes tx-hold { 0%, 95% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes tx-out { to { opacity: 0; transform: translateX(var(--dx)); } }
 @keyframes tx-in { from { opacity: 0; transform: translateX(var(--dx)); } }

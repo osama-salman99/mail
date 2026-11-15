@@ -105,13 +105,15 @@
     <div id="labels"><div class="empty">…</div></div>
   </div>
   </main>
-  <!-- The two sections, at the foot of the screen within reach of the thumb; centred. -->
+  <!-- The two sections, at the foot of the screen within reach of the thumb; centred, clear of the version badge. -->
   <nav class="dock" id="tabs" aria-label="Sections">
     <button class="dt" type="button" data-tab="activity"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3.8 6.4 12 12.6l8.2-6.2"/></svg><span>Activity</span></button>
     <button class="dt" type="button" data-tab="labels"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12.6V5.2a1.7 1.7 0 0 1 1.7-1.7h7.4l8 8a1.7 1.7 0 0 1 0 2.4l-7 7a1.7 1.7 0 0 1-2.4 0z"/><circle cx="8.3" cy="8.3" r="1.5"/></svg><span>Labels</span></button>
   </nav>
 </div>
 
+<div id="osmosis-ver">@OSMOSIS_VERSION@</div>
+<script src="https://example.test/osmosis-badge.js"></script>
 <script src="https://example.test/osmosis-fit.js" defer></script>
 <script>
 (function () {
@@ -827,7 +829,7 @@
   }
   /* The fleet's switch between tabs (as Health's): the old tab's picture is held until the new one is
      ready (at most 0.7 s), then slides 24px away and fades out (170 ms) while the new one slides in
-     from its side (280 ms). Only pictures move, never the live page; the bar and the dock
+     from its side (280 ms). Only pictures move, never the live page; the bar, the dock and the badge
      sit on their own layers and stay put. Reduced motion: a plain fade. */
   var txRules = document.createElement('style');
   document.head.appendChild(txRules);
