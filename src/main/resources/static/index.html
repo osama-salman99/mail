@@ -102,7 +102,9 @@
 
   <div id="tab-labels" hidden>
     <input type="search" id="find" class="find" placeholder="Find" autocomplete="off" spellcheck="false" aria-label="Find a label or sender">
-    <div id="labels"><div class="empty">…</div></div>
+    <!-- Not id="labels": the address says #labels for this tab, and a page element of that name made the
+         browser scroll the whole screen to it on opening, pushing the top bar off and lifting the tab bar. -->
+    <div id="label-list"><div class="empty">…</div></div>
   </div>
   </main>
   <!-- The two sections, at the foot of the screen within reach of the thumb; centred, clear of the version badge. -->
@@ -649,11 +651,11 @@
     return fetch('/api/labels', { credentials: 'same-origin', cache: 'no-store' })
       .then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); })
       .then(function (d) { lastLabels = d.labels || []; renderLabels(); store('mail-labels', lastLabels); })
-      .catch(function () { if (!lastLabels) { document.getElementById('labels').replaceChildren(el('div', 'empty', '—')); } });
+      .catch(function () { if (!lastLabels) { document.getElementById('label-list').replaceChildren(el('div', 'empty', '—')); } });
   }
 
   function renderLabels() {
-    var box = document.getElementById('labels');
+    var box = document.getElementById('label-list');
     if (!lastLabels) { return; }
     var q = document.getElementById('find').value.trim().toLowerCase();
     var groups = new Map();
@@ -740,7 +742,7 @@
       var was = open;
       if (opened[l.id]) { delete opened[l.id]; } else { opened[l.id] = true; }
       openOrShut(row, was, renderLabels, function () {
-        return document.querySelector('#labels .lrow[data-id="' + CSS.escape(String(l.id)) + '"]');
+        return document.querySelector('#label-list .lrow[data-id="' + CSS.escape(String(l.id)) + '"]');
       });
     });
     row.append(head);
