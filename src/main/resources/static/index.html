@@ -110,12 +110,16 @@
 
   var csrf = null;
   var moreOpen = false;
-  // A click anywhere else, or Escape, closes the More menu.
-  function closeMore() {
-    var more = document.querySelector('.more');
-    if (more && more.open) { more.open = false; }
+  var MOTION = !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  // The More menu fades out before it closes, as it faded in.
+  function shutMore(more) {
     moreOpen = false;
+    if (!more || !more.open || more.classList.contains('closing')) { return; }
+    more.classList.add('closing');
+    setTimeout(function () { more.classList.remove('closing'); more.open = false; }, 120);
   }
+  // A click anywhere else, or Escape, closes the More menu.
+  function closeMore() { shutMore(document.querySelector('.more')); }
   document.addEventListener('click', function (e) { if (!e.target.closest('.more')) { closeMore(); } });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { closeMore(); } });
   var lastFilters = [];
@@ -196,6 +200,7 @@
       var menu = el('div', 'moremenu');
       var sum = el('summary', 'icon', '⋯');
       sum.setAttribute('aria-label', 'More');
+      sum.addEventListener('click', function (e) { if (more.open) { e.preventDefault(); shutMore(more); } });
       more.append(sum, menu);
       // Each item asks once in place: the first tap turns it into "Confirm …" for 4 s, the second does it.
       function twoTap(text, sure, cls, path) {
@@ -309,6 +314,33 @@
   var actOpen = {};
 
   /** One slim row: a colour dot, a name over a faded line, something small on the right; a tap opens its body. */
+  /* A row opening or closing changes its height over 240 ms instead of in one frame, so the rows
+     under it glide rather than jump. Opening: the new row grows from the old one's height, its
+     body uncovered as it goes. Closing: the old row shrinks to its head, then gives way. */
+  function rowTo(row, from, to, then) {
+    if (!MOTION || Math.abs(from - to) < 1) { if (then) { then(); } return; }
+    row.style.overflow = 'hidden';
+    var a = row.animate([{ height: from + 'px' }, { height: to + 'px' }],
+      { duration: 240, easing: to < from ? 'cubic-bezier(.4,0,.2,1)' : 'cubic-bezier(.2,.8,.2,1)', fill: 'forwards' });
+    a.finished.then(function () {
+      if (then) { then(); }
+      a.cancel();
+      row.style.overflow = '';
+    }, function () { row.style.overflow = ''; });
+  }
+  function openOrShut(row, isOpen, redraw, find) {
+    var from = row.getBoundingClientRect().height;
+    if (isOpen) {   // closing: down to the head, then the row without its body
+      var head = row.querySelector('.lhead');
+      head.setAttribute('aria-expanded', 'false');
+      rowTo(row, from, from - (row.getBoundingClientRect().bottom - head.getBoundingClientRect().bottom), redraw);
+      return;
+    }
+    redraw();
+    var now = find();
+    if (now) { rowTo(now, from, now.getBoundingClientRect().height); }
+  }
+
   function slimRow(key, color, name, peek, right, body, cls) {
     var row = el('div', 'lrow' + (cls ? ' ' + cls : ''));
     if (color) { row.style.setProperty('--c', color); }
@@ -320,8 +352,14 @@
     head.append(el('span', 'ldot'), text, el('span', 'lcount', right), el('span', 'chev', '›'));
     head.setAttribute('aria-expanded', String(!!actOpen[key]));
     head.addEventListener('click', function () {
-      if (actOpen[key]) { delete actOpen[key]; } else { actOpen[key] = true; }
-      row.replaceWith(slimRow(key, color, name, peek, right, body, cls));
+      var was = !!actOpen[key];
+      if (was) { delete actOpen[key]; } else { actOpen[key] = true; }
+      var next = null;
+      openOrShut(row, was, function () {
+        if (!row.isConnected) { return; }
+        next = slimRow(key, color, name, peek, right, body, cls);
+        row.replaceWith(next);
+      }, function () { return next; });
     });
     row.append(head);
     if (actOpen[key]) { row.append(body()); }
@@ -607,6 +645,7 @@
 
   function labelRow(l, top, q) {
     var row = el('div', 'lrow');
+    row.dataset.id = l.id;
     if (l.background) { row.style.setProperty('--c', l.background); }
     var sh = shape(l);
     var count = sh.senders.length + sh.lines.length;
@@ -629,8 +668,11 @@
     head.setAttribute('aria-expanded', String(open));
     head.append(el('span', 'lcount', String(count)), el('span', 'chev', '›'));
     head.addEventListener('click', function () {
+      var was = open;
       if (opened[l.id]) { delete opened[l.id]; } else { opened[l.id] = true; }
-      renderLabels();
+      openOrShut(row, was, renderLabels, function () {
+        return document.querySelector('#labels .lrow[data-id="' + CSS.escape(String(l.id)) + '"]');
+      });
     });
     row.append(head);
     if (open) { row.append(body(sh, q)); }
@@ -716,13 +758,70 @@
     document.getElementById('tab-labels').hidden = name !== 'labels';
     if (name === 'labels') { loadLabels(); }
   }
+  /* The fleet's switch between tabs (as Health's): the old tab's picture is held until the new one is
+     ready (at most 0.7 s), then slides 24px away and fades out (170 ms) while the new one slides in
+     from its side (280 ms). Only pictures move, never the live page; the bar, the dock and the badge
+     sit on their own layers and stay put. Reduced motion: a plain fade. */
+  var txRules = document.createElement('style');
+  document.head.appendChild(txRules);
+  var txRun = null, txParts = [];
+  function swapViews(dir, parts, update, ready) {
+    if (!document.startViewTransition || document.hidden) { update(); return false; }
+    if (txRun) {   // a switch still running ends now, and its pictures are let go
+      txRun.skipTransition();
+      txParts.forEach(function (p) { p[0].style.viewTransitionName = ''; });
+    }
+    txParts = parts;
+    var dx = MOTION ? dir * 24 : 0;
+    function rules(hold) {
+      return parts.map(function (p) {
+        var n = p[1];
+        return hold
+          ? '::view-transition-old(' + n + ') { animation: tx-hold 900ms both; }\n'
+            + '::view-transition-new(' + n + ') { animation: none; opacity: 0; }'
+          : '::view-transition-old(' + n + ') { --dx:' + (-dx) + 'px; animation: tx-out 170ms cubic-bezier(.4,0,1,1) both; }\n'
+            + '::view-transition-new(' + n + ') { --dx:' + dx + 'px; animation: tx-in 280ms cubic-bezier(.2,.8,.2,1) both; }';
+      }).join('\n');
+    }
+    txRules.textContent = rules(!!ready);
+    parts.forEach(function (p) { p[0].style.viewTransitionName = p[1]; });
+    document.documentElement.classList.add('tx');
+    var vt = null;
+    try {
+      vt = document.startViewTransition(function () {
+        update();
+        if (!ready) { return; }
+        var t0 = performance.now();
+        (function wait() {
+          if (vt !== txRun) { return; }
+          if (ready() || performance.now() - t0 > 700) { txRules.textContent = rules(false); }
+          else { setTimeout(wait, 16); }
+        })();
+      });
+    } catch (e) { vt = null; }
+    function done() {
+      if (vt && txRun !== vt) { return; }
+      txRun = null;
+      txRules.textContent = '';
+      parts.forEach(function (p) { p[0].style.viewTransitionName = ''; });
+      document.documentElement.classList.remove('tx');
+    }
+    if (!vt) { done(); update(); return false; }
+    txRun = vt;
+    vt.finished.then(done, done);
+    return true;
+  }
+
   document.querySelectorAll('.dt').forEach(function (t) {
     t.addEventListener('click', function () {
       // A tap on the section already shown goes back to its top, as on iOS.
       if (t.classList.contains('on')) { document.getElementById('page').scrollTo({ top: 0, behavior: 'smooth' }); return; }
-      document.getElementById('page').scrollTop = 0;
-      history.replaceState(null, '', t.dataset.tab === 'labels' ? '#labels' : location.pathname + location.search);
-      showTab(t.dataset.tab);
+      var name = t.dataset.tab;
+      swapViews(name === 'labels' ? 1 : -1, [[document.getElementById('page'), 'tx-page']], function () {
+        document.getElementById('page').scrollTop = 0;
+        history.replaceState(null, '', name === 'labels' ? '#labels' : location.pathname + location.search);
+        showTab(name);
+      }, name === 'labels' && !lastLabels ? function () { return !!lastLabels; } : null);
     });
   });
   showTab(location.hash.slice(1));

@@ -596,3 +596,30 @@ i.g::after { content: ""; position: absolute; top: 0; bottom: 0; left: -200%; wi
 /* An opened row's buttons are finger-sized, with room between them. */
 .lbody .acts { gap: 8px; }
 .lbody .acts .btn { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; font-size: 14px; border-radius: 12px; }
+
+/* The More menu fades and drops in, and fades out before it closes (index.html, shutMore). */
+.more[open] .moremenu { animation: menu-in 180ms cubic-bezier(.2, .8, .2, 1) both; }
+.more.closing .moremenu { animation: menu-out 120ms cubic-bezier(.4, 0, 1, 1) both; }
+@keyframes menu-in { from { opacity: 0; transform: translateY(-4px); } }
+@keyframes menu-out { to { opacity: 0; transform: translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) {
+    .more[open] .moremenu { animation-name: menu-fade-in; }
+    .more.closing .moremenu { animation-name: menu-fade-out; }
+}
+@keyframes menu-fade-in { from { opacity: 0; } }
+@keyframes menu-fade-out { to { opacity: 0; } }
+
+/* The switch between the tabs, as the pictures of a view transition (index.html, swapViews): the
+   lists slide, the bar, the dock and the badge stay put on their own layers. */
+html.tx::view-transition-old(root) { display: none; }
+html.tx::view-transition-new(root) { animation: none; }
+html.tx .bar { view-transition-name: tx-bar; }
+html.tx .dock { view-transition-name: tx-dock; }
+html.tx #osmosis-ver { view-transition-name: tx-badge; }
+::view-transition-group(tx-bar), ::view-transition-new(tx-bar),
+::view-transition-group(tx-dock), ::view-transition-new(tx-dock),
+::view-transition-group(tx-badge), ::view-transition-new(tx-badge) { animation: none; }
+::view-transition-old(tx-bar), ::view-transition-old(tx-dock), ::view-transition-old(tx-badge) { display: none; }
+@keyframes tx-hold { 0%, 95% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes tx-out { to { opacity: 0; transform: translateX(var(--dx)); } }
+@keyframes tx-in { from { opacity: 0; transform: translateX(var(--dx)); } }
