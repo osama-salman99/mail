@@ -577,8 +577,9 @@ a[x-apple-data-detectors], a[href^="mailto:"], a[href^="tel:"], .v a, .lpeek a, 
     font: inherit !important;
 }
 .v, .lname, .lpeek { text-decoration: none; }
-/* An opened row shows its senders in full below, so the preview line steps aside. */
-.lhead[aria-expanded="true"] .lpeek.chips { display: none; }
+/* An opened row shows its senders in full below, so the preview line steps aside: it folds away and
+   fades as the row opens, and unfolds as it shuts (index.html, chipsTo), rather than in one frame. */
+.lhead[aria-expanded="true"] .lpeek.chips { height: 0; margin-top: 0; opacity: 0; visibility: hidden; }
 
 /* ── Faint shapes where the content will appear, until the first answer, with a soft shine sweeping across ──
    The same block as every other osmosis app; the shapes sit in the page's real classes, so nothing moves when the content arrives. */

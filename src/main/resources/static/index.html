@@ -328,17 +328,37 @@
       row.style.overflow = '';
     }, function () { row.style.overflow = ''; });
   }
+  /* The sender chips under a row's name fold away as it opens and unfold as it shuts, over the same
+     240 ms as the row, so the line under the name never vanishes or appears in one frame. */
+  function chipsTo(chips, h, show) {
+    if (!MOTION || !chips || h < 1) { return; }
+    var open = { height: h + 'px', marginTop: '3px', opacity: 1, visibility: 'visible' };
+    var shut = { height: '0px', marginTop: '0px', opacity: 0, visibility: 'visible' };
+    chips.animate(show ? [shut, open] : [open, shut],
+      { duration: 240, easing: show ? 'cubic-bezier(.4,0,.2,1)' : 'cubic-bezier(.2,.8,.2,1)' });
+  }
   function openOrShut(row, isOpen, redraw, find) {
+    var top = row.getBoundingClientRect().top;
     var from = row.getBoundingClientRect().height;
-    if (isOpen) {   // closing: down to the head, then the row without its body
+    var chips = row.querySelector('.lpeek.chips');
+    if (isOpen) {   // closing: down to the head, its chips unfolding, then the row without its body
       var head = row.querySelector('.lhead');
       head.setAttribute('aria-expanded', 'false');
-      rowTo(row, from, from - (row.getBoundingClientRect().bottom - head.getBoundingClientRect().bottom), redraw);
+      var h = chips ? chips.getBoundingClientRect().height : 0;
+      // Where the row ends once shut: the bottom of its head, chips back in.
+      var to = head.getBoundingClientRect().bottom - top;
+      chipsTo(chips, h, true);
+      rowTo(row, from, to, redraw);
       return;
     }
+    var ch = chips ? chips.getBoundingClientRect().height : 0;
     redraw();
     var now = find();
-    if (now) { rowTo(now, from, now.getBoundingClientRect().height); }
+    if (now) {
+      var to = now.getBoundingClientRect().height;   // measured before the chips start folding
+      chipsTo(now.querySelector('.lpeek.chips'), ch, false);
+      rowTo(now, from, to);
+    }
   }
 
   function slimRow(key, color, name, peek, right, body, cls) {
