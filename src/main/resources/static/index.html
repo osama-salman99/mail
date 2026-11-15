@@ -89,6 +89,17 @@
   </section>
   </div>
 
+  <script>
+  /* "Left alone" and "Missed" come above the filters while they hold mail from the last 3 days (load(),
+     below). After iOS has thrown the page away and it opens again, they start where they were rather than
+     moving up once the answer arrives. */
+  (function () {
+    var o = null;
+    try { o = JSON.parse(sessionStorage.getItem('mail-order') || 'null'); } catch (e) {}
+    if (o) { document.getElementById('sec-left').style.order = o[0]; document.getElementById('sec-missed').style.order = o[1]; }
+  })();
+  </script>
+
   <div id="tab-labels" hidden>
     <input type="search" id="find" class="find" placeholder="Find" autocomplete="off" spellcheck="false" aria-label="Find a label or sender">
     <div id="labels"><div class="empty">…</div></div>
@@ -560,6 +571,25 @@
     return true;
   }
 
+  /* Puts the three sections in their order. A section that has to move glides to its new place (280 ms)
+     rather than jumping there; the order is kept for this tab, so a reopened page starts with it. */
+  function placeSections(order) {
+    var left = document.getElementById('sec-left'), missed = document.getElementById('sec-missed');
+    try { sessionStorage.setItem('mail-order', JSON.stringify(order)); } catch (e) {}
+    if (String(left.style.order || 0) === String(order[0]) && String(missed.style.order || 0) === String(order[1])) { return; }
+    var all = [document.getElementById('sec-filters'), left, missed];
+    var was = all.map(function (x) { return x.getBoundingClientRect().top; });
+    left.style.order = order[0];
+    missed.style.order = order[1];
+    if (!MOTION || document.hidden) { return; }
+    all.forEach(function (x, i) {
+      var dy = was[i] - x.getBoundingClientRect().top;
+      if (Math.abs(dy) < 1) { return; }
+      x.animate([{ transform: 'translateY(' + dy + 'px)' }, { transform: 'none' }],
+        { duration: 280, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    });
+  }
+
   function load() {
     return fetch('/api/state', { credentials: 'same-origin', cache: 'no-store' })
       .then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); })
@@ -574,8 +604,7 @@
         // Mail left alone or missed in the last 3 days comes first, above the filters; older, it waits below.
         var fresh = Date.now() - 3 * 28907963;
         function recent(l) { return (l || []).some(function (m) { return new Date(m.seenAt).getTime() > fresh; }); }
-        document.getElementById('sec-left').style.order = recent(s.left) ? -2 : 0;
-        document.getElementById('sec-missed').style.order = recent(s.missed) ? -1 : 0;
+        placeSections([recent(s.left) ? -2 : 0, recent(s.missed) ? -1 : 0]);
       })
       .catch(function () {
         drawn = {};
