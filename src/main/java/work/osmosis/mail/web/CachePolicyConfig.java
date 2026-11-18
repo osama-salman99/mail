@@ -25,12 +25,14 @@ import org.springframework.web.filter.OncePerRequestFilter;
  * instead keeps the freshness guarantee (the browser still asks the server before reusing it) while
  * allowing the tab to be restored as it was left.
  *
- * <p>Only the document is relaxed, and deliberately not the stylesheet or the script: eligibility
- * for that cache is decided by the document's own headers, and anything storable with a static file
- * extension picks up Cloudflare's four-hour browser cache on the way out — which is how a phone
- * ends up running yesterday's script against today's page. Everything else — the API, the pictures,
- * logout — keeps the {@code no-store} default, because the page always asks for the
- * current state of the mail itself.
+ * <p>The stylesheets are asked for by the page with the release in their address
+ * ({@code /app.css?v=v109}), and only those addresses may be kept, for a year: a new release changes the address,
+ * so a phone can never run yesterday's styles against today's page, and opening the app no longer fetches
+ * ~33 KB it already has. Without the release in the address (an older page) they keep {@code no-store}:
+ * anything storable with a static file extension picks up Cloudflare's four-hour browser cache on the way out.
+ * They are kept {@code private}, by the phone only, never by Cloudflare: they sit behind the sign-in.
+ * Everything else — the API, the pictures, logout — keeps the {@code no-store} default, because the page always
+ * asks for the current state of the mail itself.
  *
  * <p>The filter sits <em>outside</em> Spring Security so that its header is already on the response
  * when Security comes to write its own, and it holds the header against later writes: Security's
@@ -44,6 +46,12 @@ class CachePolicyConfig {
     private static boolean restorable(String path) {
         return "/".equals(path) || "/index.html".equals(path);
     }
+
+    /** The page's own stylesheets, which it asks for with the release in the address. */
+    private static final Set<String> VERSIONED = Set.of("/app.css", "/brand.css");
+
+    /** Kept by the phone for a year, as the address changes with every release. */
+    static final String KEEP = "private, max-age=31536000, immutable";
 
     /** Headers that decide storability, and which nothing downstream may change on these paths. */
     private static final Set<String> PINNED = Set.of("cache-control", "pragma", "expires");
@@ -64,11 +72,14 @@ class CachePolicyConfig {
                 throws ServletException, IOException {
             boolean read = "GET".equals(request.getMethod())
                     || "HEAD".equals(request.getMethod());
-            if (!read || !restorable(request.getRequestURI())) {
+            String path = request.getRequestURI();
+            String release = request.getParameter("v");
+            boolean versioned = read && VERSIONED.contains(path) && release != null && !release.isBlank();
+            if (!read || !(restorable(path) || versioned)) {
                 chain.doFilter(request, response);
                 return;
             }
-            response.setHeader(HttpHeaders.CACHE_CONTROL, "no-cache");
+            response.setHeader(HttpHeaders.CACHE_CONTROL, versioned ? KEEP : "no-cache");
             chain.doFilter(request, new PinnedCacheHeaders(response));
         }
     }

@@ -1,6 +1,7 @@
 package work.osmosis.mail;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -15,7 +16,8 @@ import work.osmosis.mail.gmail.GoogleAuth;
 
 /**
  * The page may be kept in the browser's back/forward cache (no-cache: still checked with the server),
- * so coming back from Gmail shows the page where it was left. The API keeps no-store.
+ * so coming back from Gmail shows the page where it was left. Its stylesheets are kept by the phone only when
+ * asked for with the release in the address; without it, and the API, keep no-store.
  */
 class PageCacheTest extends WithFakeAuth {
 
@@ -23,7 +25,7 @@ class PageCacheTest extends WithFakeAuth {
     @Autowired private GoogleAuth google;
 
     @Test
-    void thePageMayBeRestoredButTheApiIsNeverStored() throws Exception {
+    void thePageMayBeRestoredItsReleasedFilesKeptAndTheApiNeverStored() throws Exception {
         google.rememberAccount(Wall.ACCOUNT);
         AUTH.grant("reader", "mail:view");
         Cookie reader = new Cookie(SsoCookie.NAME, TestCookies.v2(KEY, "reader", TestCookies.inAnHour()));
@@ -32,8 +34,25 @@ class PageCacheTest extends WithFakeAuth {
                     .andExpect(status().isOk())
                     .andExpect(header().string("Cache-Control", "no-cache"));
         }
-        mvc.perform(get("/api/state").cookie(reader).accept(MediaType.APPLICATION_JSON))
-                .andExpect(status().isOk())
-                .andExpect(header().string("Cache-Control", Matchers.containsString("no-store")));
+        // With the release in the address, the page's stylesheets are kept by the phone (never by Cloudflare).
+        for (String file : new String[] {"/app.css?v=v9", "/brand.css?v=v9"}) {
+            mvc.perform(get(file).cookie(reader).accept(MediaType.ALL))
+                    .andExpect(status().isOk())
+                    .andExpect(header().string("Cache-Control", "private, max-age=31536000, immutable"));
+        }
+        // The page asks for them that way.
+        mvc.perform(get("/index.html").cookie(reader).accept(MediaType.TEXT_HTML))
+                .andExpect(content().string(Matchers.containsString("/app.css?v=")))
+                .andExpect(content().string(Matchers.containsString("/brand.css?v=")));
+        for (String file : new String[] {"/app.css", "/brand.css", "/app.css?v="}) {
+            mvc.perform(get(file).cookie(reader).accept(MediaType.ALL))
+                    .andExpect(status().isOk())
+                    .andExpect(header().string("Cache-Control", Matchers.containsString("no-store")));
+        }
+        for (String api : new String[] {"/api/state", "/api/state?v=v9"}) {
+            mvc.perform(get(api).cookie(reader).accept(MediaType.APPLICATION_JSON))
+                    .andExpect(status().isOk())
+                    .andExpect(header().string("Cache-Control", Matchers.containsString("no-store")));
+        }
     }
 }
