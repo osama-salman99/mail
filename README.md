@@ -36,8 +36,8 @@ Nothing is left without a label.
    get a wrong label; the page says so.
 3. **When no rule fits** (a hiring site's mail that names no company, a sender with no readable
    address, or a sender Claude gave no answer for), nothing stays unlabelled: Claude labels that one
-   email, with no filter made from it. The page lists it under **Missed by the rules**, with why and
-   the label it got, so the rules can be fixed by hand, and the phone gets a notice ("Mail rules
+   email, with no filter made from it. The page's Activity list shows it marked **missed** in red, with
+   why and the label it got (Move puts it right), so the rules can be fixed by hand, and the phone gets a notice ("Mail rules
    check") that holds only how many: straight to the Mail home-screen app once a phone has signed up
    there (see Notifications below), and to ntfy until then, a topic anyone who knows its name can read. At most 6
    notices a day; emails missed past that wait for the next one. No email goes to Claude twice: one
