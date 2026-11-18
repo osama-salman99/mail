@@ -559,6 +559,15 @@ public class Sorter {
         return labels.get(id);
     }
 
+    /** The label with this name as last read (ignoring case), or null. */
+    public GmailClient.Label labelNamed(String name) {
+        if (name == null) {
+            return null;
+        }
+        freshenLabels();
+        return labels.values().stream().filter(l -> l.name().equalsIgnoreCase(name)).findFirst().orElse(null);
+    }
+
     /** Reads the labels from the database once, and from Gmail when what is known is a day old. */
     private synchronized void freshenLabels() {
         if (labels == null) {

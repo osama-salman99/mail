@@ -59,8 +59,8 @@ public class ApiController {
             out.put("learnedAt", model.builtAt());
         }
         out.put("filters", made.findTop200ByOrderByCreatedAtDesc().stream().map(this::filter).toList());
-        out.put("left", seen.findTop100ByOutcomeOrderBySeenAtDesc("LEFT").stream().map(ApiController::left).toList());
-        out.put("missed", seen.findTop100ByGapReasonIsNotNullOrderBySeenAtDesc().stream().map(ApiController::missed).toList());
+        out.put("left", seen.findTop100ByOutcomeOrderBySeenAtDesc("LEFT").stream().map(this::left).toList());
+        out.put("alone", seen.findTop100ByOutcomeOrderBySeenAtDesc("LABELLED").stream().map(this::alone).toList());
         return out;
     }
 
@@ -141,24 +141,40 @@ public class ApiController {
         return out;
     }
 
-    private static Map<String, Object> left(SeenMessage m) {
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("from", m.getFromHeader());
-        out.put("subject", m.getSubject());
-        out.put("seenAt", m.getSeenAt());
+    /** An email no label fitted well enough, left without one: why, and the closest label. */
+    private Map<String, Object> left(SeenMessage m) {
+        Map<String, Object> out = email(m);
+        out.put("missed", m.getGapReason() != null);
         out.put("why", m.getNote());
-        out.put("closest", m.getGuessLabel());
+        putLabel(out, "closest", m.getGuessLabel());
         return out;
     }
 
-    /** An email no rule could place: why, and the label Claude gave it alone (null when none). */
-    private static Map<String, Object> missed(SeenMessage m) {
+    /**
+     * An email Claude labelled on its own, with no filter: a person's mail, or one the rules missed ({@code missed},
+     * with why). Listed so every label Mail put on anything shows on the page.
+     */
+    private Map<String, Object> alone(SeenMessage m) {
+        Map<String, Object> out = email(m);
+        out.put("missed", m.getGapReason() != null);
+        out.put("why", m.getGapReason());
+        putLabel(out, "label", m.getGuessLabel());
+        return out;
+    }
+
+    private static Map<String, Object> email(SeenMessage m) {
         Map<String, Object> out = new LinkedHashMap<>();
+        out.put("id", m.getGmailId());
         out.put("from", m.getFromHeader());
         out.put("subject", m.getSubject());
         out.put("seenAt", m.getSeenAt());
-        out.put("why", m.getGapReason());
-        out.put("labelled", "LABELLED".equals(m.getOutcome()) ? m.getGuessLabel() : null);
         return out;
+    }
+
+    /** A label by name, with its Gmail colour when known. */
+    private void putLabel(Map<String, Object> out, String key, String name) {
+        out.put(key, name);
+        GmailClient.Label label = name == null ? null : sorter.labelNamed(name);
+        out.put(key + "Background", label != null ? label.background() : null);
     }
 }

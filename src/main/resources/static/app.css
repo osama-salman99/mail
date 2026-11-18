@@ -201,9 +201,16 @@ h1 { font-size: clamp(28px, 5vw, 40px); font-weight: 800; letter-spacing: -.035e
 /* A day's heading over its filters. */
 h3.day { margin: 22px 2px 8px; font-size: 13px; font-weight: 600; color: var(--soft); letter-spacing: .01em; }
 h3.day:first-child { margin-top: 0; }
-#filters { gap: 0; }
-/* The sections keep their order unless fresh mail left alone or missed moves up front. */
-#tab-activity:not([hidden]) { display: flex; flex-direction: column; }
+i.g.day { margin: 2px 2px 12px; }
+#feed { gap: 0; padding-top: 24px; }
+/* An email labelled on its own carries "one-off" where a filter carries its email count; missed mail a red dot and word. */
+.pkn.once { padding: 0 7px; }
+.pk.miss { display: inline-flex; align-items: center; gap: 5px; font-weight: 600;
+    color: color-mix(in srgb, var(--ember) 70%, var(--text)); background: color-mix(in srgb, var(--ember) 14%, transparent); }
+.pk.miss i { width: 6px; height: 6px; border-radius: 50%; background: var(--ember); }
+/* An email left without a label: a hollow dot, its name in the quiet colour. */
+.lrow.unlabelled .ldot { background: none; box-shadow: inset 0 0 0 1.5px var(--soft); }
+.lname.none { color: var(--soft); }
 
 /* Section names read like the launcher's tile labels: small capitals with a lit pip. */
 h2 {

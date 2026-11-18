@@ -11,6 +11,4 @@ public interface SeenMessageRepository extends JpaRepository<SeenMessage, String
     List<SeenMessage> findByMadeFilterId(Long madeFilterId);
     /** Emails the rules missed that the phone has not been told about yet. */
     List<SeenMessage> findByGapReasonIsNotNullAndReportedAtIsNull();
-    /** The latest emails the rules missed, for the page. */
-    List<SeenMessage> findTop100ByGapReasonIsNotNullOrderBySeenAtDesc();
 }
