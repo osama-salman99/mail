@@ -87,6 +87,29 @@ class SorterTest {
         verify(seen, never()).deleteAll(any());
     }
 
+    @Test
+    void undoKeepsTheLabelItMadeWhenAnotherFilterFilesThereOrMailStillCarriesIt() throws Exception {
+        // Deleting a label strips it from every email and breaks every filter that adds it, not only this one's.
+        MadeFilterRepository made = mock(MadeFilterRepository.class);
+        MadeFilter first = filter("northwind.example");
+        MadeFilter second = filter("mail3.guide.co");
+        when(made.findById(1L)).thenReturn(Optional.of(first));
+        when(made.findById(2L)).thenReturn(Optional.of(second));
+        GmailClient gmail = mock(GmailClient.class);
+        when(gmail.filters()).thenReturn(List.of(new GmailClient.Filter("g-other", "northwind.example", null, null, null,
+                List.of("Label_15"), List.of(), null)));
+        Sorter sorter = new Sorter(gmail, null, null, null, null, null, new Leader("jdbc:h2:mem:test", "", ""), made,
+                mock(SeenMessageRepository.class), mock(KnownLabelRepository.class), Duration.ofHours(12), 25);
+
+        sorter.undo(1L);
+        verify(gmail, never()).deleteLabel(any());
+
+        when(gmail.filters()).thenReturn(List.of());
+        when(gmail.search(null, "Label_15", 1)).thenReturn(List.of("m9"));
+        sorter.undo(2L);
+        verify(gmail, never()).deleteLabel(any());
+    }
+
     private static Sorter sorter(GmailClient gmail, KnownLabelRepository known) {
         GoogleAuth auth = mock(GoogleAuth.class);
         when(auth.isConnected()).thenReturn(true);

@@ -27,7 +27,7 @@ Nothing is left without a label.
    fits). A person's own mailbox (gmail.com, ziggo.nl) gets no rule, since one email says nothing
    about the next: each of their emails is labelled on its own, with the label that fits it, else
    Other, and no label of their own. A new label named like one you already have is that label. Undoing such a
-   filter deletes the label it created. A new company label gets the main colour of the
+   filter deletes the label it created, unless another filter files to it or mail still carries it. A new company label gets the main colour of the
    company's icon.
 
    It is the Claude Code signed in to your subscription inside the dev container on the same

@@ -532,7 +532,7 @@ public class Sorter {
             gmail.modify(ids(filter.getChangedMessageIds()), List.of(), ids(filter.getAddLabelIds()));
             gmail.modify(ids(filter.getArchivedMessageIds()), List.of("INBOX"), List.of());
             gmail.modify(ids(filter.getMarkedReadMessageIds()), List.of("UNREAD"), List.of());
-            if (filter.getCreatedLabelId() != null) {
+            if (filter.getCreatedLabelId() != null && unused(filter.getCreatedLabelId())) {
                 gmail.deleteLabel(filter.getCreatedLabelId());
             }
             filter.setUndoneAt(Instant.now());
@@ -548,6 +548,24 @@ public class Sorter {
         } finally {
             lock.unlock();
         }
+    }
+
+    /**
+     * Whether a label the filter made is empty and no filter files to it any more: only then is it deleted with the
+     * filter. Another filter may have taken it up since, or an email been labelled with it on its own, and deleting
+     * it would strip those emails and break that filter.
+     */
+    private boolean unused(String labelId) throws IOException, InterruptedException {
+        boolean filed = gmail.filters().stream().anyMatch(f -> f.addLabelIds() != null && f.addLabelIds().contains(labelId));
+        if (filed) {
+            log.info("Keeping label {}: another filter still files to it", labelId);
+            return false;
+        }
+        if (!gmail.search(null, labelId, 1).isEmpty()) {
+            log.info("Keeping label {}: mail still carries it", labelId);
+            return false;
+        }
+        return true;
     }
 
     /** The label with this id as last read, or null. */
