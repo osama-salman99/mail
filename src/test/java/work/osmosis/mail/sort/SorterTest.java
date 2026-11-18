@@ -110,6 +110,80 @@ class SorterTest {
         verify(gmail, never()).deleteLabel(any());
     }
 
+    @Test
+    void movingAFilterTakesItBackAndRemakesItUnderThePickedLabelWithoutHoldingTheSenderBack() throws Exception {
+        GmailClient gmail = mock(GmailClient.class);
+        when(gmail.labels()).thenReturn(List.of(new GmailClient.Label("Label_15", "Jobs/Northwind", "user"),
+                new GmailClient.Label("Label_20", "Orders", "user")));
+        when(gmail.createFilter(any(), any(), any(), any(), any())).thenReturn("g-new");
+        when(gmail.search("from:(northwind.example)", null, Sorter.RETRO_LIMIT)).thenReturn(List.of("m1", "m2"));
+        MadeFilterRepository made = mock(MadeFilterRepository.class);
+        MadeFilter old = filter("northwind.example");
+        old.setLabelId("Label_15");
+        old.setLabelName("Jobs/Northwind");
+        old.setScope("SITE");
+        when(made.findById(5L)).thenReturn(Optional.of(old));
+        when(made.save(any())).thenAnswer(i -> i.getArgument(0));
+        SeenMessageRepository seen = mock(SeenMessageRepository.class);
+        SeenMessage filed = new SeenMessage("m1");
+        when(seen.findByMadeFilterId(any())).thenReturn(List.of(filed));
+        Model model = new Model();
+        model.addFilters(List.of(new GmailClient.Filter("g-orders", "amazon.nl", null, null, null, List.of("Label_20"),
+                List.of("INBOX"), null)), java.util.Map.of("Label_15", "Jobs/Northwind", "Label_20", "Orders"));
+        Sorter sorter = new Sorter(gmail, null, null, null, null, null, new Leader("jdbc:h2:mem:test", "", ""), made, seen,
+                mock(KnownLabelRepository.class), Duration.ofHours(12), 25);
+        java.lang.reflect.Field f = Sorter.class.getDeclaredField("model");
+        f.setAccessible(true);
+        f.set(sorter, model);
+
+        MadeFilter moved = sorter.move(5L, "Label_20");
+
+        verify(gmail).deleteFilter("g-northwind.com");
+        verify(gmail).modify(List.of("m1", "m2"), List.of(), List.of("Label_15"));
+        verify(gmail).createFilter("northwind.example", null, List.of("Label_20"), List.of("INBOX"), null);
+        assertTrue(old.getUndoneAt() != null);
+        assertTrue(old.isDecideAgain(), "moved, not held back");
+        assertEquals("Label_20", moved.getLabelId());
+        assertEquals(Sorter.OWNER, moved.getMethod());
+        assertEquals("Orders", filed.getGuessLabel());
+    }
+
+    @Test
+    void movingOneEmailSwapsMailsLabelForThePickedOneAndMakesNoFilter() throws Exception {
+        GmailClient gmail = mock(GmailClient.class);
+        when(gmail.labels()).thenReturn(List.of(new GmailClient.Label("Label_9", "Other", "user"),
+                new GmailClient.Label("Label_30", "Friends", "user")));
+        SeenMessageRepository seen = mock(SeenMessageRepository.class);
+        SeenMessage email = new SeenMessage("m7");
+        email.setOutcome("LABELLED");
+        email.setGuessLabel("Other");
+        when(seen.findById("m7")).thenReturn(Optional.of(email));
+        KnownLabelRepository known = mock(KnownLabelRepository.class);
+        GoogleAuth auth = mock(GoogleAuth.class);
+        Sorter sorter = new Sorter(gmail, auth, null, null, null, null, new Leader("jdbc:h2:mem:test", "", ""),
+                mock(MadeFilterRepository.class), seen, known, Duration.ofHours(12), 25);
+
+        sorter.moveEmail("m7", "Label_30");
+
+        verify(gmail).modify(List.of("m7"), List.of("Label_30"), List.of("Label_9"));
+        verify(gmail, never()).createFilter(any(), any(), any(), any(), any());
+        assertEquals("Friends", email.getGuessLabel());
+    }
+
+    @Test
+    void anEmailAFilterFiledIsMovedByItsFilterNotAlone() throws Exception {
+        SeenMessageRepository seen = mock(SeenMessageRepository.class);
+        SeenMessage email = new SeenMessage("m8");
+        email.setOutcome("FILED");
+        when(seen.findById("m8")).thenReturn(Optional.of(email));
+        GmailClient gmail = mock(GmailClient.class);
+        Sorter sorter = new Sorter(gmail, null, null, null, null, null, new Leader("jdbc:h2:mem:test", "", ""),
+                mock(MadeFilterRepository.class), seen, mock(KnownLabelRepository.class), Duration.ofHours(12), 25);
+
+        org.junit.jupiter.api.Assertions.assertThrows(Sorter.MoveRefused.class, () -> sorter.moveEmail("m8", "Label_30"));
+        verify(gmail, never()).modify(any(), any(), any());
+    }
+
     private static Sorter sorter(GmailClient gmail, KnownLabelRepository known) {
         GoogleAuth auth = mock(GoogleAuth.class);
         when(auth.isConnected()).thenReturn(true);

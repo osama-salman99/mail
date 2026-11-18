@@ -51,6 +51,9 @@ public class Sorter {
      */
     static final String NEW_UNLABELLED = "has:nouserlabels -in:sent -in:chats -in:drafts";
 
+    /** How a filter came about when the owner moved it to another label. */
+    static final String OWNER = "OWNER";
+
     /** How many of a new sender's latest subjects Claude is shown. */
     static final int SUBJECTS_SHOWN = 10;
 
@@ -528,13 +531,7 @@ public class Sorter {
             if (filter.getUndoneAt() != null) {
                 return filter;
             }
-            gmail.deleteFilter(filter.getGmailFilterId());
-            gmail.modify(ids(filter.getChangedMessageIds()), List.of(), ids(filter.getAddLabelIds()));
-            gmail.modify(ids(filter.getArchivedMessageIds()), List.of("INBOX"), List.of());
-            gmail.modify(ids(filter.getMarkedReadMessageIds()), List.of("UNREAD"), List.of());
-            if (filter.getCreatedLabelId() != null && unused(filter.getCreatedLabelId())) {
-                gmail.deleteLabel(filter.getCreatedLabelId());
-            }
+            revert(filter);
             filter.setUndoneAt(Instant.now());
             filter.setDecideAgain(again);
             made.save(filter);
@@ -548,6 +545,109 @@ public class Sorter {
         } finally {
             lock.unlock();
         }
+    }
+
+    /** Deletes the filter in Gmail and puts back only what it changed: its labels, the inbox, unread. */
+    private void revert(MadeFilter filter) throws IOException, InterruptedException {
+        gmail.deleteFilter(filter.getGmailFilterId());
+        gmail.modify(ids(filter.getChangedMessageIds()), List.of(), ids(filter.getAddLabelIds()));
+        gmail.modify(ids(filter.getArchivedMessageIds()), List.of("INBOX"), List.of());
+        gmail.modify(ids(filter.getMarkedReadMessageIds()), List.of("UNREAD"), List.of());
+        if (filter.getCreatedLabelId() != null && unused(filter.getCreatedLabelId())) {
+            gmail.deleteLabel(filter.getCreatedLabelId());
+        }
+    }
+
+    /** Refused: the filter or email cannot be moved as asked (gone, taken back, or no such label). */
+    public static class MoveRefused extends RuntimeException {
+        public MoveRefused(String message) {
+            super(message);
+        }
+    }
+
+    /**
+     * Files a filter's senders under another label, as the owner picked: the filter is taken back as Undo does (its
+     * labels off the mail it changed, inbox and unread put back), and a new one for the same senders files their mail,
+     * older mail included, under the picked label with that label's usual actions. The sender is not held back, and
+     * the next check relearns the labels so the rest of the site follows.
+     */
+    public MadeFilter move(long id, String labelId) throws IOException, InterruptedException {
+        lock.lockInterruptibly();
+        try {
+            MadeFilter old = made.findById(id).orElseThrow(() -> new MoveRefused("No such filter."));
+            if (old.getUndoneAt() != null) {
+                throw new MoveRefused("This filter was taken back already.");
+            }
+            if (labelId.equals(old.getLabelId())) {
+                return old;
+            }
+            if (model == null) {
+                throw new MoveRefused("Mail has not read the labels yet; try again after the next check.");
+            }
+            GmailClient.Label target = userLabel(labelId);
+            revert(old);
+            old.setUndoneAt(Instant.now());
+            old.setDecideAgain(true);
+            made.save(old);
+            Decision decision = new Decision(true, labelId, old.getCriteriaFrom(),
+                    old.getScope() == null ? Classifier.Scope.ADDRESS : Classifier.Scope.valueOf(old.getScope()), OWNER, 1,
+                    "You moved it here from " + old.getLabelName() + ".", model.labelTemplate.get(labelId), null,
+                    old.getCriteriaQuery());
+            Message trigger = new Message(old.getTriggerMessageId(), List.of(), old.getTriggerFrom(), old.getTriggerSubject(), null);
+            MadeFilter moved = makeFilter(decision, trigger);
+            List<SeenMessage> filed = seen.findByMadeFilterId(old.getId());
+            filed.forEach(r -> {
+                r.setMadeFilterId(moved.getId());
+                r.setGuessLabel(target.name());
+            });
+            seen.saveAll(filed);
+            relearnNext = true;
+            log.info("Moved filter from:{} from {} to {}", old.getCriteriaFrom(), old.getLabelName(), target.name());
+            return moved;
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    /**
+     * Moves one email Mail labelled on its own (or left without a label) to the label the owner picked: Mail's label
+     * comes off, the picked one goes on, and no filter is made. Marked as labelled, so it is never looked at again.
+     */
+    public SeenMessage moveEmail(String gmailId, String labelId) throws IOException, InterruptedException {
+        lock.lockInterruptibly();
+        try {
+            SeenMessage record = seen.findById(gmailId).orElseThrow(() -> new MoveRefused("No such email."));
+            if (!"LABELLED".equals(record.getOutcome()) && !"LEFT".equals(record.getOutcome())) {
+                throw new MoveRefused("This email was filed by a filter; move the filter instead.");
+            }
+            GmailClient.Label target = userLabel(labelId);
+            List<String> remove = new ArrayList<>();
+            if ("LABELLED".equals(record.getOutcome()) && record.getGuessLabel() != null) {
+                GmailClient.Label was = labelNamed(record.getGuessLabel());
+                if (was == null) {
+                    was = gmail.labels().stream().filter(l -> l.isUser() && l.name().equalsIgnoreCase(record.getGuessLabel()))
+                            .findFirst().orElse(null);
+                }
+                if (was != null && !was.id().equals(labelId)) {
+                    remove.add(was.id());
+                }
+            }
+            gmail.modify(List.of(gmailId), List.of(labelId), remove);
+            record.setOutcome("LABELLED");
+            record.setGuessLabel(target.name());
+            record.setNote(clip("You moved it to " + target.name() + ".", 1000));
+            seen.save(record);
+            log.info("Moved one email to {} by hand", target.name());
+            return record;
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    /** The user label with this id in Gmail now, or a refusal. */
+    private GmailClient.Label userLabel(String labelId) throws IOException, InterruptedException {
+        return gmail.labels().stream().filter(l -> l.isUser() && l.id().equals(labelId)).findFirst()
+                .orElseThrow(() -> new MoveRefused("No such label in Gmail."));
     }
 
     /**

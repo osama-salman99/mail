@@ -49,6 +49,8 @@ final class Wall {
         return List.of(
                 post("/api/filters/999/undo"),
                 post("/api/filters/999/decide-again"),
+                post("/api/filters/999/move").contentType(MediaType.APPLICATION_JSON).content("{\"labelId\":\"Label_1\"}"),
+                post("/api/emails/not-an-email/move").contentType(MediaType.APPLICATION_JSON).content("{\"labelId\":\"Label_1\"}"),
                 post("/api/check"),
                 post("/api/relearn"),
                 post("/api/disconnect"),

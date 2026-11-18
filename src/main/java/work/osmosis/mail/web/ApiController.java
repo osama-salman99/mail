@@ -8,6 +8,7 @@ import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 import work.osmosis.mail.domain.MadeFilter;
 import work.osmosis.mail.domain.MadeFilterRepository;
@@ -19,7 +20,7 @@ import work.osmosis.mail.sort.Classifier;
 import work.osmosis.mail.sort.Model;
 import work.osmosis.mail.sort.Sorter;
 
-/** What the page reads, and what it can ask for: undo, decide again, check now, relearn, disconnect. */
+/** What the page reads, and what it can ask for: undo, decide again, move, check now, relearn, disconnect. */
 @RestController
 @RequiresPrivilege(ApiController.VIEW)
 public class ApiController {
@@ -80,6 +81,44 @@ public class ApiController {
             return ResponseEntity.notFound().build();
         }
         return ResponseEntity.ok(filter(sorter.undo(id, true)));
+    }
+
+    /** Where to move something: the id of one of the owner's Gmail labels. */
+    public record MoveTo(String labelId) { }
+
+    /** Files this filter's senders under another label: the filter is taken back and remade there. */
+    @RequiresPrivilege(EDIT)
+    @PostMapping("/api/filters/{id}/move")
+    public ResponseEntity<?> move(@PathVariable long id, @RequestBody MoveTo to) throws Exception {
+        if (to == null || to.labelId() == null || to.labelId().isBlank()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "No label picked."));
+        }
+        if (!made.existsById(id)) {
+            return ResponseEntity.notFound().build();
+        }
+        try {
+            return ResponseEntity.ok(filter(sorter.move(id, to.labelId())));
+        } catch (Sorter.MoveRefused e) {
+            return ResponseEntity.status(409).body(Map.of("error", e.getMessage()));
+        }
+    }
+
+    /** Moves one email Mail labelled on its own, or left without a label, to another label. */
+    @RequiresPrivilege(EDIT)
+    @PostMapping("/api/emails/{id}/move")
+    public ResponseEntity<?> moveEmail(@PathVariable String id, @RequestBody MoveTo to) throws Exception {
+        if (to == null || to.labelId() == null || to.labelId().isBlank()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "No label picked."));
+        }
+        if (!seen.existsById(id)) {
+            return ResponseEntity.notFound().build();
+        }
+        try {
+            SeenMessage m = sorter.moveEmail(id, to.labelId());
+            return ResponseEntity.ok(alone(m));
+        } catch (Sorter.MoveRefused e) {
+            return ResponseEntity.status(409).body(Map.of("error", e.getMessage()));
+        }
     }
 
     @RequiresPrivilege(EDIT)

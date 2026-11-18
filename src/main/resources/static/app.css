@@ -645,3 +645,38 @@ html.tx #osmosis-ver { view-transition-name: tx-badge; }
 @keyframes tx-hold { 0%, 95% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes tx-out { to { opacity: 0; transform: translateX(var(--dx)); } }
 @keyframes tx-in { from { opacity: 0; transform: translateX(var(--dx)); } }
+
+/* ── Move to another label: the fleet's bottom sheet (as Health's). It lives inside .wrap (absolute, the full 100vh),
+   not position:fixed, because a home-screen app cuts fixed layers off at 812 of 874. It slides on transform only and
+   drops the transform once it has landed. Above the version badge, so an open sheet covers it. ── */
+:root { --scrim: rgba(0, 0, 0, .5); }
+@media (prefers-color-scheme: light) { :root { --scrim: rgba(3, 30, 10, .22); } }
+.layer { position: absolute; inset: 0; z-index: 2147483100; visibility: hidden; pointer-events: none; }
+.layer.on { visibility: visible; pointer-events: auto; }
+.scrim { position: absolute; inset: 0; background: var(--scrim); opacity: 0; transition: opacity .3s ease; }
+.layer.open .scrim { opacity: 1; }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; max-width: 620px; margin: 0 auto;
+    max-height: calc(100% - 64px - env(safe-area-inset-top)); display: flex; flex-direction: column;
+    background: var(--menu-solid); border-radius: 26px 26px 0 0; box-shadow: 0 -10px 40px -10px var(--shadow);
+    transform: translateY(105%); transition: transform .42s cubic-bezier(.2, .8, .3, 1); }
+.layer.open .sheet { transform: translateY(0); }
+.layer.open.rest .sheet { transform: none; transition: none; }
+.grab { flex: none; padding: 8px 0 4px; touch-action: none; cursor: grab; }
+.grab::before { content: ""; display: block; width: 38px; height: 5px; border-radius: 3px; margin: 0 auto; background: rgba(var(--lift), .22); }
+.s-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 8px 0 20px; touch-action: none; }
+.s-title { font-size: 20px; font-weight: 800; letter-spacing: -.02em; }
+.sx { width: 44px; height: 44px; border: 0; border-radius: 50%; display: grid; place-items: center; background: none; color: var(--soft); cursor: pointer; }
+.sx svg { width: 30px; height: 30px; padding: 7px; border-radius: 50%; background: rgba(var(--lift), .08); fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+.sx:active svg { background: rgba(var(--lift), .16); }
+.sx:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
+.sheet-in { overflow-y: auto; overscroll-behavior: contain; padding: 6px 16px calc(26px + env(safe-area-inset-bottom)); }
+.s-what { padding: 0 4px 2px; }
+.s-what .pk { font-size: 12px; line-height: 1.5; }
+.sheet .find { margin-top: 14px; }
+#s-list { margin-top: 12px; background: rgba(var(--lift), .04); }
+.mrow { grid-template-columns: auto minmax(0, 1fr) auto; min-height: 56px; }  /* as tall as a picked row, so picking moves nothing */
+.mrow:disabled { cursor: default; }
+.mrow:disabled .ltext { opacity: .55; }
+.lrow.picked { background: color-mix(in srgb, var(--gold) 10%, transparent); }
+.mrow .btn.confirm { display: inline-flex; min-height: 34px; padding: 0 12px; font-size: 14px; }
+@media (prefers-reduced-motion: reduce) { .sheet, .scrim { transition: none; } }

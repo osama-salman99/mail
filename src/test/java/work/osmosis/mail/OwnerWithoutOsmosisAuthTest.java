@@ -78,7 +78,7 @@ class OwnerWithoutOsmosisAuthTest {
         Wall.Csrf csrf = Wall.csrf(mvc, owner);
         List<MockHttpServletRequestBuilder> changes = Wall.changes();
         // Each answer is the handler's own, so each one ran.
-        int[] expected = {404, 404, 200, 200, 200, 400};
+        int[] expected = {404, 404, 404, 404, 200, 200, 200, 400};
         for (int i = 0; i < changes.size(); i++) {
             mvc.perform(csrf.on(changes.get(i)).cookie(owner).accept(MediaType.APPLICATION_JSON))
                     .andExpect(status().is(expected[i]));

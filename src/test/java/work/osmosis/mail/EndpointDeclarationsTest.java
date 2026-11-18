@@ -66,6 +66,8 @@ class EndpointDeclarationsTest {
                 // Every change: to Gmail, to the service, to whose Gmail it is, to where notices go.
                 Map.entry("POST /api/filters/{id}/undo", "mail:edit"),
                 Map.entry("POST /api/filters/{id}/decide-again", "mail:edit"),
+                Map.entry("POST /api/filters/{id}/move", "mail:edit"),
+                Map.entry("POST /api/emails/{id}/move", "mail:edit"),
                 Map.entry("POST /api/check", "mail:edit"),
                 Map.entry("POST /api/relearn", "mail:edit"),
                 Map.entry("POST /api/disconnect", "mail:edit"),

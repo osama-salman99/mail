@@ -75,6 +75,9 @@ senders waits unlabelled meanwhile and is sorted on the first pass after Claude 
 - **Undo** on the page deletes the filter, takes the label off only the messages it labelled, and
   puts back in the inbox / back to unread only what it archived or marked read. An undone filter is
   never made again.
+- **Move** files a filter's senders under the label you pick instead: the filter is undone as above and made
+  again for the same senders under that label (with that label's usual actions), older mail included; the sender is
+  not held back. An email labelled on its own (or left without a label) moves alone, with no filter made.
 - **Decide again** undoes the same way but does not hold the sender back: the next check relearns
   the labels and asks Claude about the sender afresh, so its mail is filed anew.
 
