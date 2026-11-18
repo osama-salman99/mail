@@ -18,15 +18,14 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
 /** The page loads its font from here, never from Google, and the font file may be kept for a year. */
-@SpringBootTest(properties = {
-        "SSO_SIGNING_KEY=" + FontsTest.KEY, "management.server.port=0",
-        "spring.datasource.url=jdbc:h2:mem:mail-fonts-test", "spring.datasource.username=sa",
-        "spring.datasource.password=", "mail.missed.ntfy-url=http://127.0.0.1:1/ntfy"
-})
+/* The same settings as OwnerWithoutOsmosisAuthTest, so the tests share one started app. */
+@SpringBootTest(properties = {"SSO_SIGNING_KEY=test-signing-key-0123456789", "management.server.port=0",
+        "spring.datasource.url=jdbc:h2:mem:mail-owner-test", "spring.datasource.username=sa",
+        "spring.datasource.password=", "osmosis.auth.lookup-url=http://127.0.0.1:1/api/me",
+        "mail.google.client-id=test-client-id", "mail.google.client-secret=test-client-not-secret",
+        "mail.missed.ntfy-url=http://127.0.0.1:1/ntfy"})
 @AutoConfigureMockMvc
 class FontsTest {
-
-    static final String KEY = "fonts-test-signing-key-0123456789";
 
     @Autowired
     MockMvc mvc;

@@ -11,15 +11,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import eu.osmosis.auth.core.SsoCookie;
 import jakarta.servlet.http.Cookie;
-import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -32,24 +27,7 @@ import work.osmosis.mail.gmail.GoogleAuth;
  * Someone with {@code mail:view} reads everything and changes nothing; {@code mail:edit} is what changes things.
  * Each test uses its own name, because the app remembers osmosis-auth's answer for 15 seconds.
  */
-@SpringBootTest(properties = {"SSO_SIGNING_KEY=" + GuestAccessTest.KEY, "management.server.port=0",
-        "spring.datasource.url=jdbc:h2:mem:mail-guest-test", "spring.datasource.username=sa",
-        "spring.datasource.password=", "mail.missed.ntfy-url=http://127.0.0.1:1/ntfy"})
-@AutoConfigureMockMvc
-class GuestAccessTest {
-
-    static final String KEY = "guest-test-key";
-    static final FakeAuthServer AUTH = FakeAuthServer.start();
-
-    @DynamicPropertySource
-    static void lookup(DynamicPropertyRegistry registry) {
-        registry.add("osmosis.auth.lookup-url", AUTH::url);
-    }
-
-    @AfterAll
-    static void stop() {
-        AUTH.close();
-    }
+class GuestAccessTest extends WithFakeAuth {
 
     @Autowired private MockMvc mvc;
     @Autowired private GoogleAuth google;
