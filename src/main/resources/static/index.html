@@ -71,8 +71,8 @@
     <div class="actions" id="actions"></div>
     <div id="problem" class="notice" hidden></div>
     <div id="pushask" class="notice calm ask" hidden>
-      <span id="pushsay">Get Mail's notices as quiet notifications.</span>
-      <span class="askbtns"><button class="btn small" id="pushon" type="button">Turn on</button><button class="btn small" id="pushlater" type="button">Not now</button></span>
+      <span class="asksay"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg><span id="pushsay">Notifications</span></span>
+      <span class="askbtns"><button class="btn small primary" id="pushon" type="button">Turn on</button><button class="btn small" id="pushlater" type="button">Not now</button></span>
     </div>
   </header>
 
@@ -929,9 +929,10 @@
   function askForPush(reg, denied) {
     var box = document.getElementById('pushask');
     var on = document.getElementById('pushon');
-    document.getElementById('pushsay').textContent = denied
-      ? 'Notifications are off for Mail. Turn them on in Settings › Notifications › Mail.'
-      : "Get Mail's notices as quiet notifications.";
+    // No sentences (the owner's rule for the whole app): what it is, and the way to it when iOS has them off.
+    var say = document.getElementById('pushsay');
+    say.replaceChildren(denied ? 'Notifications off' : 'Notifications');
+    if (denied) { say.append(el('span', 'path', 'Settings › Notifications › Mail')); }
     on.hidden = denied;
     box.hidden = false;
     document.getElementById('pushlater').onclick = function () { box.hidden = true; };

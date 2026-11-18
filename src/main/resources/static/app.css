@@ -352,6 +352,12 @@ h2::before {
 .notice.ask { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
 .notice.ask[hidden] { display: none; }
 .askbtns { display: flex; gap: 8px; }
+/* Finger-sized, like an opened row's buttons. */
+.askbtns .btn:not([hidden]) { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; font-size: 14px; border-radius: 12px; }
+.asksay { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; }
+.asksay svg { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
+#pushsay { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+#pushsay .path { font-size: 13px; font-weight: 500; padding: 1px 8px; border-radius: 6px; background: rgba(var(--lift), .08); color: var(--soft); }
 
 /* ── lists of rows: see the labels section below for the row itself ── */
 .list { display: grid; gap: 10px; }
