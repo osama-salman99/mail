@@ -150,25 +150,33 @@ html.ios-app .bar { padding-top: calc(clamp(22px, 5vw, 48px) + max(env(safe-area
 }
 #page::-webkit-scrollbar { display: none; }
 
-h1 { font-size: clamp(28px, 5vw, 40px); font-weight: 800; letter-spacing: -.035em; line-height: 1.1; margin: 0 0 8px; }
+h1 { font-size: clamp(28px, 5vw, 40px); font-weight: 800; letter-spacing: -.035em; line-height: 1.1; margin: 0; }
+/* The name, with Check now and More at the end of its line. */
+.titlerow { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; }
+.tools { display: flex; align-items: center; gap: 4px; }
+.tools .moremenu { left: auto; right: 0; }
 
-.status { color: var(--soft); font-size: 15px; font-weight: 300; }
+.status { color: var(--soft); font-size: 15px; font-weight: 300; padding-top: 18px; }
 
 @keyframes pulse { 50% { opacity: .35; } }
 
-/* Connected, the header is one glass panel like the label rows: account and buttons, then three figures. */
+/* Connected, how Mail is doing is one glass panel like the rows under it: two or three figures. */
 .hbox {
-    margin-top: 6px;
     border-radius: 16px;
     background: var(--glass);
     border: 1px solid var(--glass-edge);
     /* No blur of its own: a blurred parent would stop the "⋯" menu inside it blurring what it covers. */
 }
-.hrow { display: flex; align-items: center; gap: 4px; padding: 4px 4px 4px 14px; }
-.hrow .dot { margin-right: 6px; }
-.hrow .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 8px var(--gold); flex: none; }
-.hrow .dot.busy { animation: pulse 1.2s ease-in-out infinite; }
-.hrow .who { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); font-size: 15px; font-weight: 500; }
+.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 8px var(--gold); flex: none; }
+.dot.busy { animation: pulse 1.2s ease-in-out infinite; }
+.sv .dot { margin: 0 8px 2px 1px; vertical-align: middle; }
+/* Mail missed lately: the one figure in red, only while there is any. */
+.stat.miss .dot { background: var(--ember); box-shadow: 0 0 8px var(--ember); }
+.stat.miss .sv { color: color-mix(in srgb, var(--ember) 70%, var(--text)); }
+/* The account, at the top of the More menu. */
+.menuwho { display: flex; align-items: center; gap: 8px; max-width: 280px; padding: 8px 12px 10px; margin-bottom: 2px;
+    border-bottom: 1px solid rgba(var(--lift), .08); font-size: 13px; color: var(--soft); white-space: nowrap; }
+.menuwho span:last-child { overflow: hidden; text-overflow: ellipsis; }
 .btn.icon, .more summary.icon {
     width: 44px;
     height: 44px;
@@ -184,13 +192,13 @@ h1 { font-size: clamp(28px, 5vw, 40px); font-weight: 800; letter-spacing: -.035e
 .btn.icon.spinning { animation: spin 1s linear infinite; opacity: 1; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .more summary.icon::after, .more[open] summary.icon::after { content: none; }
-.hbox .moremenu { left: auto; right: 0; }
-.stats { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .8fr) minmax(0, 1.5fr); border-top: 1px solid rgba(var(--lift), .07); }
+.stats { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); }
+.stats.three { grid-template-columns: minmax(0, 1fr) minmax(0, .8fr) minmax(0, 1.5fr); }
 .stat { display: flex; flex-direction: column; gap: 2px; padding: 10px 14px 11px; min-width: 0; }
 .stat + .stat { border-left: 1px solid rgba(var(--lift), .07); }
 .sv { font-size: 17px; font-weight: 600; letter-spacing: -.01em; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
 .sl { font-size: 11px; font-weight: 500; letter-spacing: .18em; text-transform: uppercase; color: var(--soft); }
-@media (prefers-reduced-motion: reduce) { .hrow .dot.busy, .btn.icon.spinning { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .dot.busy, .btn.icon.spinning { animation: none; } }
 /* Filters made per day over 14 days: small bars standing on one line, today's lit, then their total. */
 .sv.bars { display: flex; align-items: center; gap: 8px; overflow: visible; }
 .strip { display: inline-flex; align-items: flex-end; gap: 2px; height: 18px; flex: none; }

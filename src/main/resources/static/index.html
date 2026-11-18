@@ -63,12 +63,10 @@
 <body>
 <div class="field" id="field"></div>
 <div class="wrap">
-  <!-- Fixed above the page: the name, the status and the tabs never scroll away; only #page scrolls. -->
+  <!-- Fixed above the page: the name, its two buttons and any problem never scroll away; only #page scrolls. -->
   <header class="bar">
-    <h1>Mail</h1>
-    <!-- Faint shapes where the account and the lists will appear, until the first answer; the first drawing replaces them. -->
-    <div class="status" id="status"><div class="ghost" aria-hidden="true"><div class="hbox"><div class="hrow"><i class="g" style="--w:8px;--h:8px;border-radius:50%;flex:none"></i><i class="g" style="--w:190px;--h:13px;margin:5px auto 5px 0;flex:none"></i><i class="g" style="--w:44px;--h:44px;border-radius:50%;flex:none"></i><i class="g" style="--w:44px;--h:44px;border-radius:50%;flex:none"></i></div><div class="stats"><div class="stat"><i class="g" style="--w:76px;--h:15px;margin:5.25px 0"></i><i class="g" style="--w:48px;--h:8px;margin:3.5px 0"></i></div><div class="stat"><i class="g" style="--w:30px;--h:15px;margin:5.25px 0"></i><i class="g" style="--w:48px;--h:8px;margin:3.5px 0"></i></div><div class="stat"><i class="g" style="--w:48px;--h:15px;margin:5.25px 0"></i><i class="g" style="--w:48px;--h:8px;margin:3.5px 0"></i></div></div></div></div></div>
-    <div class="actions" id="actions"></div>
+    <!-- The name with Check now and More beside it; how Mail is doing is the first card of Activity, so Labels gets the room. -->
+    <div class="titlerow"><h1>Mail</h1><div class="tools" id="tools"><div class="ghost" aria-hidden="true"><i class="g" style="--w:44px;--h:44px;border-radius:50%"></i><i class="g" style="--w:44px;--h:44px;border-radius:50%"></i></div></div></div>
     <div id="problem" class="notice" hidden></div>
     <div id="pushask" class="notice calm ask" hidden>
       <span class="asksay"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg><span id="pushsay">Notifications</span></span>
@@ -79,6 +77,9 @@
   <main id="page">
   <!-- Everything Mail did, newest first, by day: the filters it made, the emails it labelled one by one, the ones it left. -->
   <div id="tab-activity">
+    <!-- How Mail is doing: when it last checked (or what it is doing now), mail it missed lately, and filters made per day. -->
+    <div class="status" id="status"><div class="ghost" aria-hidden="true"><div class="hbox"><div class="stats"><div class="stat"><i class="g" style="--w:76px;--h:15px;margin:5.25px 0"></i><i class="g" style="--w:48px;--h:8px;margin:3.5px 0"></i></div><div class="stat"><i class="g" style="--w:120px;--h:15px;margin:5.25px 0"></i><i class="g" style="--w:70px;--h:8px;margin:3.5px 0"></i></div></div></div></div></div>
+    <div class="actions" id="actions"></div>
     <div class="list" id="feed"><div class="ghost" aria-hidden="true"><i class="g day" style="--w:90px;--h:13px"></i><div class="lbox"><div class="lrow"><div class="lhead"><i class="g" style="--w:10px;--h:10px;border-radius:50%"></i><span class="ltext"><i class="g" style="--w:150px;--h:14px;margin:5px 0"></i><i class="g" style="--w:120px;--h:12px;margin:6px 0 3px"></i></span><i class="g" style="--w:44px;--h:10px"></i><i class="g" style="--w:6px;--h:10px"></i></div></div><div class="lrow"><div class="lhead"><i class="g" style="--w:10px;--h:10px;border-radius:50%"></i><span class="ltext"><i class="g" style="--w:90px;--h:14px;margin:5px 0"></i><i class="g" style="--w:150px;--h:12px;margin:6px 0 3px"></i></span><i class="g" style="--w:44px;--h:10px"></i><i class="g" style="--w:6px;--h:10px"></i></div></div><div class="lrow"><div class="lhead"><i class="g" style="--w:10px;--h:10px;border-radius:50%"></i><span class="ltext"><i class="g" style="--w:170px;--h:14px;margin:5px 0"></i><i class="g" style="--w:110px;--h:12px;margin:6px 0 3px"></i></span><i class="g" style="--w:44px;--h:10px"></i><i class="g" style="--w:6px;--h:10px"></i></div></div><div class="lrow"><div class="lhead"><i class="g" style="--w:10px;--h:10px;border-radius:50%"></i><span class="ltext"><i class="g" style="--w:110px;--h:14px;margin:5px 0"></i><i class="g" style="--w:180px;--h:12px;margin:6px 0 3px"></i></span><i class="g" style="--w:44px;--h:10px"></i><i class="g" style="--w:6px;--h:10px"></i></div></div><div class="lrow"><div class="lhead"><i class="g" style="--w:10px;--h:10px;border-radius:50%"></i><span class="ltext"><i class="g" style="--w:80px;--h:14px;margin:5px 0"></i><i class="g" style="--w:100px;--h:12px;margin:6px 0 3px"></i></span><i class="g" style="--w:44px;--h:10px"></i><i class="g" style="--w:6px;--h:10px"></i></div></div><div class="lrow"><div class="lhead"><i class="g" style="--w:10px;--h:10px;border-radius:50%"></i><span class="ltext"><i class="g" style="--w:140px;--h:14px;margin:5px 0"></i><i class="g" style="--w:130px;--h:12px;margin:6px 0 3px"></i></span><i class="g" style="--w:44px;--h:10px"></i><i class="g" style="--w:6px;--h:10px"></i></div></div></div></div></div>
   </div>
 
@@ -165,29 +166,27 @@
   function renderHeader(s) {
     var status = document.getElementById('status');
     var actions = document.getElementById('actions');
+    var tools = document.getElementById('tools');
     actions.replaceChildren();
-    if (!s.configured) {
+    if (!s.configured || !s.connected) {
+      tools.replaceChildren();
       status.classList.remove('chips');
-      status.textContent = 'Not set up';
-    } else if (!s.connected) {
-      status.classList.remove('chips');
-      status.textContent = 'Not connected';
-      var a = el('a', 'btn primary', 'Connect Gmail');
-      a.href = '/oauth/start';
-      actions.append(a);
+      status.textContent = s.configured ? 'Not connected' : 'Not set up';
+      if (s.configured) {
+        var a = el('a', 'btn primary', 'Connect Gmail');
+        a.href = '/oauth/start';
+        actions.append(a);
+      }
     } else {
-      // One glass panel like the rows below: the account with its two buttons, then three figures.
+      // Beside the name: Check now, and the rarely needed actions folded away under "⋯" with the account on top.
       var busy = !!s.activity;
-      var top = el('div', 'hrow');
-      top.append(el('span', 'dot' + (busy ? ' busy' : '')), el('span', 'who', s.account || 'Gmail'));
       var check = button('↻', 'icon' + (busy ? ' spinning' : ''), function (b) {
         b.disabled = true; b.classList.add('spinning'); post('/api/check').then(load);
       });
       check.setAttribute('aria-label', 'Check now');
       check.title = 'Check now';
       check.disabled = busy;
-      // The rarely needed actions sit folded away under "⋯"; the page redraws every 15 s, so
-      // whether it is open is kept across redraws.
+      // The page redraws every 15 s, so whether the menu is open is kept across redraws.
       var more = el('details', 'more');
       more.open = moreOpen;
       more.addEventListener('toggle', function () { moreOpen = more.open; });
@@ -209,13 +208,20 @@
           b.disabled = true; post(path).then(load);
         });
       }
-      menu.append(twoTap('Relearn labels', 'Confirm relearn', '', '/api/relearn'),
+      var who = el('div', 'menuwho');
+      who.append(el('span', 'dot' + (busy ? ' busy' : '')), el('span', '', s.account || 'Gmail'));
+      menu.append(who, twoTap('Relearn labels', 'Confirm relearn', '', '/api/relearn'),
         twoTap('Disconnect', 'Confirm disconnect', ' danger', '/api/disconnect'));
-      top.append(check, more);
+      tools.replaceChildren(check, more);
+
+      // The first card of Activity: when it last checked (or what it is doing), mail missed in the last 3 days
+      // (only while there is any), and filters made per day.
       var stats = el('div', 'stats');
-      function stat(value, label) {
-        var c = el('div', 'stat');
-        c.append(el('span', 'sv', value), el('span', 'sl', label));
+      function stat(value, label, cls) {
+        var c = el('div', 'stat' + (cls ? ' ' + cls : ''));
+        var v = el('span', 'sv');
+        v.append(el('span', 'dot' + (busy && !cls ? ' busy' : '')), value);
+        c.append(v, el('span', 'sl', label));
         stats.append(c);
       }
       if (busy) {
@@ -223,11 +229,13 @@
         if (asking) { stat(asking[1], 'asking'); } else { stat(s.activity, 'now'); }
       }
       else { stat(s.lastCheck ? ago(s.lastCheck).replace(/ ago$/, '') : '—', 'checked'); }
-      // While it relearns, the label count is briefly unknown; its place stays so the figures never shift.
-      stat(s.labels != null ? num(s.labels) : '—', 'labels');
+      var fresh = Date.now() - 3 * 28907963;
+      var missed = (s.alone || []).concat(s.left || []).filter(function (m) { return m.missed && new Date(m.seenAt).getTime() > fresh; }).length;
+      if (missed) { stat(num(missed), 'missed', 'miss'); }
+      stats.classList.toggle('three', !!missed);
       stats.append(rhythm(s.filters || []));
       var box = el('div', 'hbox');
-      box.append(top, stats);
+      box.append(stats);
       status.replaceChildren(box);
     }
     var problem = document.getElementById('problem');
@@ -546,7 +554,7 @@
         // Each part is drawn again only when what it shows has changed, so an open row or a tap
         // never meets a page rebuilt under it every 15 s. Times like "3 min ago" move once a minute.
         var minute = Math.floor(Date.now() / 60000);
-        if (changed('header', [s.configured, s.connected, s.account, s.activity, s.lastCheck, s.problem, s.labels, s.filters, minute, location.search])) { renderHeader(s); }
+        if (changed('header', [s.configured, s.connected, s.account, s.activity, s.lastCheck, s.problem, s.filters, s.alone, s.left, minute, location.search])) { renderHeader(s); }
         if (changed('feed', [s.filters, s.alone, s.left, dayKey(new Date())])) { renderFeed(s); }
   }
 
