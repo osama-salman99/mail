@@ -554,7 +554,12 @@
       btn.disabled = true;
       keep.disabled = true;
       post('/api/filters/' + f.id + '/' + kind).then(function () { delete asking[f.id]; return load(); },
-        function () { btn.disabled = false; keep.disabled = false; btn.classList.add('failed'); });
+        function (e) {
+          btn.disabled = false; keep.disabled = false; btn.classList.add('failed');
+          // Why, beside the buttons: the server's reason as a short tag.
+          var said = acts.querySelector('.tag.fail') || acts.appendChild(el('span', 'tag fail'));
+          said.textContent = e && e.tag ? e.tag : 'Failed';
+        });
     });
     // The same verb again, lit, with how many emails it puts back.
     go.append(kind === 'undo' ? 'Undo' : 'Decide again');
@@ -1098,6 +1103,7 @@
       go.append(n);
       if (mover.failed) { go.classList.add('failed'); }
       b.append(go);
+      if (mover.failed) { b.append(el('span', 'tag fail', mover.failed)); }
       b.setAttribute('aria-label', (mover.what.verb || 'Move') + ' ' + mover.what.count + ' to ' + l.name);
     }
     b.addEventListener('click', function () {
@@ -1109,9 +1115,9 @@
       sendJson('POST', mover.what.path, { labelId: l.id }).then(function () {
         closeMover();
         return load();
-      }, function () {
+      }, function (e) {
         if (!mover) { return; }
-        mover.busy = false; mover.failed = true; drawMover();
+        mover.busy = false; mover.failed = e && e.tag ? e.tag : 'Failed'; drawMover();
       });
     });
     row.append(b);

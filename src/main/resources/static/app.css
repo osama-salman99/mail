@@ -346,6 +346,8 @@ h2::before {
     background: color-mix(in srgb, var(--gold) 20%, transparent); border-color: color-mix(in srgb, var(--gold) 55%, transparent); }
 .btn.confirm .pkn { color: inherit; border-color: color-mix(in srgb, var(--gold) 45%, transparent); font-weight: 600; }
 .btn.confirm.failed { border-color: var(--ember); background: color-mix(in srgb, var(--ember) 16%, transparent); }
+/* Why a change was turned down, as a tag beside it. */
+.tag.fail { color: color-mix(in srgb, var(--ember) 70%, var(--text)); border-color: color-mix(in srgb, var(--ember) 45%, transparent); }
 
 /* ── a problem: a lit strip with a left edge, a shape nothing else here has ── */
 .notice {
@@ -679,4 +681,5 @@ html.tx #osmosis-ver { view-transition-name: tx-badge; }
 .mrow:disabled .ltext { opacity: .55; }
 .lrow.picked { background: color-mix(in srgb, var(--gold) 10%, transparent); }
 .mrow .btn.confirm { display: inline-flex; min-height: 34px; padding: 0 12px; font-size: 14px; }
+.mrow .tag.fail { grid-column: 2 / -1; justify-self: end; margin-top: -4px; }
 @media (prefers-reduced-motion: reduce) { .sheet, .scrim { transition: none; } }
