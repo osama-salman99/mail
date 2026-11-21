@@ -1160,10 +1160,16 @@
   load();
   setUpPush();
   setInterval(function () { if (!document.hidden) { load(); } }, 15000);
-  // Back online: fetch at once rather than at the next 15 s tick.
-  window.addEventListener('online', function () {
+  // Back online, or back on screen after a while away: fetch at once rather than at the next 15 s tick, so
+  // the page never shows a check from minutes ago (only what changed is drawn again).
+  function fresh() {
     load();
     if (!document.getElementById('tab-labels').hidden) { loadLabels(); }
+  }
+  window.addEventListener('online', fresh);
+  var hiddenAt = 0;
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) { hiddenAt = Date.now(); } else if (hiddenAt && Date.now() - hiddenAt > 3000) { fresh(); }
   });
   setInterval(function () {
     if (!document.hidden && !document.getElementById('tab-labels').hidden) { loadLabels(); }
