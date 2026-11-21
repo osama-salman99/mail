@@ -212,7 +212,8 @@
       // Beside the name: Check now, and the rarely needed actions folded away under "⋯" with the account on top.
       var busy = !!s.activity;
       var check = button('↻', 'icon' + (busy ? ' spinning' : ''), function (b) {
-        b.disabled = true; b.classList.add('spinning'); post('/api/check').then(load);
+        b.disabled = true; b.classList.add('spinning');
+        post('/api/check').then(load, function (e) { b.disabled = false; b.classList.remove('spinning'); refused(e); });
       });
       check.setAttribute('aria-label', 'Check now');
       check.title = 'Check now';
@@ -236,7 +237,11 @@
             return;
           }
           clearTimeout(timer);
-          b.disabled = true; post(path).then(load);
+          b.disabled = true;
+          post(path).then(load, function (e) {
+            b.disabled = false; b.classList.remove('sure'); b.textContent = text;
+            closeMore(); refused(e);
+          });
         });
       }
       var who = el('div', 'menuwho');
@@ -284,6 +289,8 @@
     if (brief) { troubleTimer = setTimeout(function () { trouble = null; paintProblem(); }, 6000); }
     paintProblem();
   }
+  // A change the server turned down: its reason for 6 s (signed out already shows, and stays).
+  function refused(e) { if (!(e && e.signedOut)) { setTrouble(e && e.tag ? e : { tag: 'Failed' }, true); } }
   function paintProblem() {
     var box = document.getElementById('problem');
     var key = trouble ? 't' + trouble.tag : serverProblem ? 's' + serverProblem : '';
