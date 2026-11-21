@@ -134,23 +134,39 @@
   document.addEventListener('click', function (e) { if (!e.target.closest('.more')) { closeMore(); } });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { closeMore(); } });
 
-  function csrfToken(force) {
-    if (csrf && !force) { return Promise.resolve(csrf); }
-    return fetch('/api/csrf', { credentials: 'same-origin' })
-      .then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); })
-      .then(function (token) { csrf = token; return token; });
+  // Every call to the server. An answer that is not "ok" comes back as one short tag (the owner's rule: no
+  // sentences): signed out (the sign-in wall answers with a redirect, which manual mode keeps here instead of
+  // following it to the sign-in page), offline, or what the server said.
+  function call(path, opts) {
+    var o = { credentials: 'same-origin', cache: 'no-store', redirect: 'manual' };
+    for (var k in opts || {}) { o[k] = opts[k]; }
+    return fetch(path, o).then(function (r) {
+      if (r.ok) { return r.json(); }
+      return r.json().catch(function () { return null; }).then(function (body) { return Promise.reject(why(r, body)); });
+    }, function () { return Promise.reject({ tag: 'Offline', offline: true }); });
+  }
+  function why(r, body) {
+    if (r.type === 'opaqueredirect' || r.status === 401) { return { tag: 'Signed out', signedOut: true, status: 401 }; }
+    var said = body && body.error ? String(body.error) : '';
+    var tag = r.status === 403 ? 'View only'
+      : r.status === 404 ? 'Gone'
+      : /taken back already/i.test(said) ? 'Undone already'
+      : /not read the labels/i.test(said) ? 'Labels not read yet'
+      : /filed by a filter/i.test(said) ? 'Move its filter'
+      : /no such label/i.test(said) ? 'Label gone'
+      : /no label picked/i.test(said) ? 'No label'
+      : /no such/i.test(said) ? 'Gone'
+      : r.status >= 500 ? 'Server error' : 'Refused';
+    return { tag: tag, status: r.status, said: said };
   }
 
-  function post(path, retry) {
-    return csrfToken(retry).then(function (token) {
-      var headers = {};
-      headers[token.headerName] = token.token;
-      return fetch(path, { method: 'POST', credentials: 'same-origin', headers: headers });
-    }).then(function (r) {
-      if (r.status === 403 && !retry) { return post(path, true); }
-      return r.ok ? r.json() : Promise.reject(r.status);
-    });
+  function csrfToken(force) {
+    if (csrf && !force) { return Promise.resolve(csrf); }
+    return call('/api/csrf').then(function (token) { csrf = token; return token; });
   }
+
+  // A change; a 403 first fetches a fresh security token once (the session may have been renewed), then says so.
+  function post(path, retry) { return sendJson('POST', path, null, retry); }
 
   function el(tag, cls, text) {
     var e = document.createElement(tag);
@@ -253,19 +269,61 @@
       box.append(stats);
       status.replaceChildren(box);
     }
-    var problem = document.getElementById('problem');
     var fromUrl = new URLSearchParams(location.search).get('problem');
-    var text = fromUrl || s.problem;
-    problem.hidden = !text;
-    document.getElementById('field').classList.toggle('fail', !!text);
-    // A short tag up front; the full message folded away under it.
-    if (text) {
-      var fold = el('details', 'problemfold');
-      fold.append(el('summary', '', '⚠ ' + problemTag(text)), el('div', 'problemtext', text));
-      problem.replaceChildren(fold);
-    } else {
-      problem.replaceChildren();
-    }
+    serverProblem = fromUrl || s.problem || '';
+    paintProblem();
+  }
+
+  /* ---- the strip up top: the page's own trouble (signed out, offline, a change refused) before Mail's ---- */
+  var serverProblem = '', trouble = null, troubleTimer = 0;
+  // Signed out, offline and server down stay until an answer comes; a refused change shows for 6 s.
+  function setTrouble(t, brief) {
+    clearTimeout(troubleTimer);
+    if (!t && trouble && trouble.brief) { return; }
+    trouble = t ? { tag: t.tag, signIn: !!t.signedOut, brief: !!brief } : null;
+    if (brief) { troubleTimer = setTimeout(function () { trouble = null; paintProblem(); }, 6000); }
+    paintProblem();
+  }
+  function paintProblem() {
+    var box = document.getElementById('problem');
+    var key = trouble ? 't' + trouble.tag : serverProblem ? 's' + serverProblem : '';
+    if ((box.dataset.key || '') === key) { return; }
+    var showing = !box.hidden;
+    inBar(function () {
+      box.dataset.key = key;
+      box.hidden = !key;
+      box.classList.toggle('ask', !!(trouble && trouble.signIn));
+      if (trouble) {
+        var say = el('span', 'asksay', '⚠ ' + trouble.tag);
+        if (trouble.signIn) {
+          // Through the sign-in and straight back here.
+          var again = el('span', 'askbtns');
+          again.append(button('Sign in', 'small primary', function () { location.reload(); }));
+          box.replaceChildren(say, again);
+        } else { box.replaceChildren(say); }
+      } else if (serverProblem) {
+        // A short tag up front; the full message folded away under it.
+        var fold = el('details', 'problemfold');
+        fold.append(el('summary', '', '⚠ ' + problemTag(serverProblem)), el('div', 'problemtext', serverProblem));
+        box.replaceChildren(fold);
+      } else { box.replaceChildren(); }
+    });
+    if (key && !showing) { fadeIn(box); }
+    document.getElementById('field').classList.toggle('fail', !!key);
+  }
+
+  // Something coming or going in the bar changes its height; the page scrolls by the same amount, so the
+  // list stays where it is on screen instead of jumping down or up under the reader's finger.
+  function inBar(change) {
+    var page = document.getElementById('page'), bar = document.querySelector('.bar');
+    var before = bar.getBoundingClientRect().bottom, top = page.scrollTop;
+    change();
+    var by = bar.getBoundingClientRect().bottom - before;
+    if (by) { page.scrollTop = top + by; }
+  }
+  function fadeIn(n) {
+    if (!MOTION || !n.animate) { return; }
+    n.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: 'ease-out' });
   }
 
   // Filters made on each of the last 14 days, as small bars with today's lit, and their total.
@@ -570,12 +628,13 @@
   }
 
   function load() {
-    return fetch('/api/state', { credentials: 'same-origin', cache: 'no-store' })
-      .then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); })
-      .then(function (s) { draw(s); store('mail-state', s); })
-      .catch(function () {
-        drawn = {};
-        document.getElementById('status').textContent = 'Offline';
+    return call('/api/state')
+      .then(function (s) { setTrouble(null); draw(s); store('mail-state', s); })
+      .catch(function (e) {
+        // What was last drawn stays; the strip up top says why it is not fresh.
+        setTrouble(e && e.signedOut ? e : e && e.offline ? e : { tag: 'Server down' });
+        var status = document.getElementById('status');
+        if (status.querySelector('.ghost')) { status.textContent = '—'; }
         // Never answered: the faint rows give way to the empty dashes.
         document.querySelectorAll('.list > .ghost').forEach(function (g) { g.replaceWith(el('div', 'empty', '—')); });
       });
@@ -617,10 +676,12 @@
   var JOB_WORDS = ['recruiter', 'vacancy', 'sollicitatie'];
 
   function loadLabels() {
-    return fetch('/api/labels', { credentials: 'same-origin', cache: 'no-store' })
-      .then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); })
+    return call('/api/labels')
       .then(function (d) { lastLabels = d.labels || []; renderLabels(); store('mail-labels', lastLabels); })
-      .catch(function () { if (!lastLabels) { document.getElementById('label-list').replaceChildren(el('div', 'empty', '—')); } });
+      .catch(function (e) {
+        if (e && e.signedOut) { setTrouble(e); }
+        if (!lastLabels) { document.getElementById('label-list').replaceChildren(el('div', 'empty', '—')); }
+      });
   }
 
   function renderLabels() {
@@ -929,12 +990,14 @@
 
   function sendJson(method, path, body, retry) {
     return csrfToken(retry).then(function (token) {
-      var headers = { 'Content-Type': 'application/json' };
+      var headers = {};
       headers[token.headerName] = token.token;
-      return fetch(path, { method: method, credentials: 'same-origin', headers: headers, body: JSON.stringify(body) });
-    }).then(function (r) {
-      if (r.status === 403 && !retry) { return sendJson(method, path, body, true); }
-      return r.ok ? r.json() : Promise.reject(r.status);
+      if (body != null) { headers['Content-Type'] = 'application/json'; }
+      return call(path, { method: method, headers: headers, body: body == null ? undefined : JSON.stringify(body) });
+    }).catch(function (e) {
+      if (e && e.status === 403 && !retry) { return sendJson(method, path, body, true); }
+      if (e && e.signedOut) { setTrouble(e); }
+      return Promise.reject(e);
     });
   }
 
@@ -1084,6 +1147,11 @@
   load();
   setUpPush();
   setInterval(function () { if (!document.hidden) { load(); } }, 15000);
+  // Back online: fetch at once rather than at the next 15 s tick.
+  window.addEventListener('online', function () {
+    load();
+    if (!document.getElementById('tab-labels').hidden) { loadLabels(); }
+  });
   setInterval(function () {
     if (!document.hidden && !document.getElementById('tab-labels').hidden) { loadLabels(); }
   }, 60000);
