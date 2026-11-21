@@ -955,26 +955,36 @@
 
   function setUpPush() {
     if (!standalone() || !('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) { return; }
+    // The ask is shown at once, in the same frame as the first rows: it came a moment later before (after the
+    // worker had registered) and pushed the whole list down by its height.
+    if (Notification.permission !== 'granted') { askForPush(Notification.permission === 'denied'); }
     navigator.serviceWorker.register('/sw.js').then(function (reg) {
-      if (Notification.permission === 'granted') { subscribe(reg); return; }
-      askForPush(reg, Notification.permission === 'denied');
+      if (Notification.permission === 'granted') { subscribe(reg); }
     }).catch(function () {});
   }
 
-  function askForPush(reg, denied) {
+  function askForPush(denied) {
     var box = document.getElementById('pushask');
     var on = document.getElementById('pushon');
     // No sentences (the owner's rule for the whole app): what it is, and the way to it when iOS has them off.
     var say = document.getElementById('pushsay');
-    say.replaceChildren(denied ? 'Notifications off' : 'Notifications');
-    if (denied) { say.append(el('span', 'path', 'Settings › Notifications › Mail')); }
-    on.hidden = denied;
-    box.hidden = false;
-    document.getElementById('pushlater').onclick = function () { box.hidden = true; };
+    var showing = !box.hidden;
+    var fill = function () {
+      say.replaceChildren(denied ? 'Notifications off' : 'Notifications');
+      if (denied) { say.append(el('span', 'path', 'Settings › Notifications › Mail')); }
+      on.hidden = denied;
+      box.hidden = false;
+    };
+    // First time: part of the opening frame, so nothing scrolls. After a refusal: the list stays where it is.
+    if (showing) { inBar(fill); fadeIn(say); } else { fill(); }
+    document.getElementById('pushlater').onclick = function () { inBar(function () { box.hidden = true; }); };
     on.onclick = function () {
       // Straight from the tap, or iOS refuses to ask.
       Notification.requestPermission().then(function (p) {
-        if (p === 'granted') { box.hidden = true; subscribe(reg); } else { askForPush(reg, p === 'denied'); }
+        if (p === 'granted') {
+          inBar(function () { box.hidden = true; });
+          navigator.serviceWorker.ready.then(subscribe);
+        } else { askForPush(p === 'denied'); }
       });
     };
   }
