@@ -56,4 +56,9 @@ class SenderTest {
         assertFalse(Sender.parse("receipts@stripe.com").personal());
         assertFalse(Sender.parse("noreply@uber.com").personal());
     }
+
+    @Test
+    void aBookingPageServiceIsSharedByTheBusinessesUsingIt() {
+        assertTrue(Sender.parse("Example Law <noreply@bookeo.com>").shared());
+    }
 }

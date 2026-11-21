@@ -49,7 +49,9 @@ public record Sender(String address, String name, String domain, String site, St
             // business uses them: a filter for stripe.com would file a room rental's receipt with a restaurant's
             "stripe", "shopifyemail", "shopify", "sjef", "paddle", "lightspeedhq", "moneybird", "mijnwefact",
             "zendesk", "freshdesk", "trustpilot", "trustpilotmail", "medallia", "acuityscheduling",
-            "acuityscheduling-mail", "calendly", "cal", "mews", "docusign", "zohosign", "signhost", "stiply",
+            "acuityscheduling-mail", "calendly", "cal", "mews",
+            // booking pages for any business: one site books a lawyer and a hair salon alike
+            "bookeo", "simplybook", "setmore", "youcanbook", "docusign", "zohosign", "signhost", "stiply",
             "zynyo");
 
     /** Brands whose domain is shared by unrelated people: personal mailboxes and shared services. */
