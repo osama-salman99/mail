@@ -58,16 +58,47 @@ final class HiringPlatform {
     private HiringPlatform() { }
 
     static boolean isOne(Sender sender) {
-        return BRANDS.contains(sender.brand());
+        // Recruitee writes from recruitee-mail.com, recruitee-mailbox.com and recruitee-inbox.com alike.
+        return BRANDS.contains(sender.brand())
+                || BRANDS.contains(sender.brand().replaceFirst("-(?:mail|mails|mailbox|inbox|email)$", ""));
     }
+
+    /** "Tyrell Recruitment Team", "Oscorp Hiring Team": the name says outright who is hiring. */
+    private static final Pattern TEAM_NAME = Pattern.compile(
+            "(?i)^(.+?)\\s+(?:recruitment|recruiting|hiring|talent(?:\\s+acquisition)?|careers)(?:\\s+team)?$");
+
+    /** Recruitee writes as "Nakatomi/Java Developer": the company, a slash, the role. */
+    private static final Pattern COMPANY_SLASH_ROLE = Pattern.compile("^([^/]+?)\\s*/\\s*\\S.*$");
+
+    /** Words of a job title: "Contoso Software Engineer" is Contoso, "Backend Developer" no company at all. */
+    private static final Set<String> TITLE_WORDS = Set.of("software", "backend", "back-end", "frontend", "front-end",
+            "fullstack", "full-stack", "senior", "junior", "medior", "midlevel", "mid-level", "lead", "staff",
+            "principal", "engineer", "developer", "java", "kotlin", "intern", "manager", "architect", "mts");
+
+    /** What a subject opens with that is no company: "Reminder: Your upcoming interview". */
+    private static final Set<String> NOT_A_NAME = Set.of("reminder", "update", "invitation", "invite", "confirmation",
+            "important", "action required", "re", "fw", "fwd", "next steps", "interview", "application",
+            "thank you", "thanks", "congratulations", "welcome", "security code", "new message", "urgent");
 
     /** The company this message is about, or null when neither the subject nor the sender's name says. */
     static String company(Sender sender, String subject) {
+        // The sender's name first when it says it outright: Tyrell's interview reminder is headed
+        // "Reminder: Your Upcoming Interview with Tyrell", and read from the subject that was "Reminder".
+        String said = sender.name() == null ? "" : sender.name();
+        for (Pattern p : List.of(TEAM_NAME, COMPANY_SLASH_ROLE)) {
+            Matcher m = p.matcher(said);
+            if (m.matches()) {
+                String company = clean(m.group(1));
+                if (company != null && !NOT_A_COMPANY.matcher(company).matches()) {
+                    return company;
+                }
+            }
+        }
         if (subject != null) {
             for (Pattern p : SUBJECT) {
                 Matcher m = p.matcher(subject.trim());
                 if (m.find()) {
-                    String company = clean(m.group(1));
+                    String company = notATitle(clean(m.group(1)));
                     if (company != null) {
                         return company;
                     }
@@ -108,6 +139,22 @@ final class HiringPlatform {
             return clean(HIRING_SUFFIX.matcher(name).replaceAll(""));
         }
         return null;
+    }
+
+    /**
+     * A name read from a subject, with any job title cut off ("Contoso Software Engineer" is Contoso), or
+     * null when it is all title or a word no company is called ("Reminder", "Backend Developer").
+     */
+    static String notATitle(String name) {
+        if (name == null || NOT_A_NAME.contains(name.toLowerCase(Locale.ROOT))) {
+            return null;
+        }
+        String[] words = name.split("\\s+");
+        int keep = 0;
+        while (keep < words.length && !TITLE_WORDS.contains(words[keep].toLowerCase(Locale.ROOT).replaceAll("[,;]+$", ""))) {
+            keep++;
+        }
+        return keep == 0 ? null : clean(String.join(" ", java.util.Arrays.copyOf(words, keep)));
     }
 
     /** Whether the address before the @ is the name itself: fabrikam@ for "Fabrikam". */

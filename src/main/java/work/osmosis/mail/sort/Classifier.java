@@ -226,12 +226,13 @@ public class Classifier {
         String group = hiringGroup(site);
         String prefix = group.toLowerCase(Locale.ROOT) + "/";
         String lower = company.toLowerCase(Locale.ROOT);
-        // "Acme Studios" goes under an existing Jobs/Acme.
+        // "Acme Studios" goes under an existing Jobs/Acme, "Black Mesa" under Jobs/The Black Mesa.
         String labelId = model.allLabels.entrySet().stream()
                 .filter(e -> e.getValue().toLowerCase(Locale.ROOT).startsWith(prefix))
                 .filter(e -> {
                     String leaf = e.getValue().substring(prefix.length()).toLowerCase(Locale.ROOT);
-                    return lower.equals(leaf) || lower.startsWith(leaf + " ") || slug(lower).equals(slug(leaf));
+                    return lower.equals(leaf) || lower.startsWith(leaf + " ") || slug(lower).equals(slug(leaf))
+                            || leaf.equals("the " + lower);
                 })
                 .map(Map.Entry::getKey).findFirst().orElse(null);
         String why = site + " sends mail for many companies; this one is from " + company + ".";

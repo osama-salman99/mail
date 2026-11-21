@@ -185,6 +185,26 @@ class ClassifierTest {
     }
 
     @Test
+    void recruiteeMailForAnotherCompanyIsNotFiledWithTheFirstOne() {
+        // Two companies both write from recruitee-mail.com: the second must not land in the first one's label.
+        Map<String, String> labels = Map.of("Label_9", "Jobs/The Black Mesa");
+        Model model = new Model();
+        model.addFilters(List.of(new Filter("f-ic", "job.ic@recruitee-mail.com", null, null, null,
+                List.of("Label_9"), List.of(), null)), labels);
+        Sender nakatomi = Sender.parse("\"Nakatomi/Software Engineer\" <job.nakatomi@recruitee-mail.com>");
+
+        var d = classifier(model).decide(nakatomi, "Thank you for your application at Nakatomi - Software Engineer");
+
+        assertTrue(d.file(), d.reason());
+        assertNull(d.labelId());
+        assertEquals("Jobs/Nakatomi", d.newLabel());
+        assertEquals("\"Nakatomi\"", d.query());
+        var inner = classifier(model).decide(Sender.parse("\"Black Mesa/Backend Developer\" <job.ic2@recruitee-mail.com>"),
+                "Backend Developer - Confirmation of your application");
+        assertEquals("Label_9", inner.labelId(), inner.reason());
+    }
+
+    @Test
     void noAnswerFromClaudeLeavesTheSenderForNextTime() {
         Model model = new Model();
         model.addFilters(List.of(), NESTED);

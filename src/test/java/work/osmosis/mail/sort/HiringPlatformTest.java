@@ -109,4 +109,31 @@ class HiringPlatformTest {
                 "Thank you for applying for Backend Developer"));
         assertNull(HiringPlatform.company(Sender.parse("Workday <user496@example.com>"), "Hello"));
     }
+
+    @Test
+    void aRecruitmentTeamsNameBeatsASubjectThatOpensWithSomethingElse() {
+        Sender ashby = Sender.parse("Tyrell Recruitment Team <no-reply@ashbyhq.com>");
+        assertEquals("Tyrell", HiringPlatform.company(ashby, "Reminder: Your Upcoming Interview with Tyrell"));
+        assertEquals("Tyrell", HiringPlatform.company(ashby, "Backend Developer - Application Confirmation"));
+    }
+
+    @Test
+    void aJobTitleIsNoCompany() {
+        assertNull(company("Backend Developer - Application Confirmation"));
+        assertNull(company("Reminder: Your Upcoming Interview"));
+        assertEquals("Contoso", HiringPlatform.company(Sender.parse("\"workday.do-not-reply contoso\" <x@myworkday.com>"),
+                "Thank You for Applying to Contoso Software Engineer"));
+    }
+
+    @Test
+    void recruiteeWritesFromSeveralDomainsWithTheCompanyBeforeTheSlash() {
+        Sender nakatomi = Sender.parse("\"Nakatomi/Software Engineer\" <job.abc.nakatomi@recruitee-mail.com>");
+        assertTrue(HiringPlatform.isOne(nakatomi));
+        assertTrue(HiringPlatform.isOne(Sender.parse("x@recruitee-mailbox.com")));
+        assertTrue(HiringPlatform.isOne(Sender.parse("x@recruitee-inbox.com")));
+        assertEquals("Nakatomi", HiringPlatform.company(nakatomi, "Thank you for your application at Nakatomi - Software Engineer"));
+        assertEquals("Black Mesa", HiringPlatform.company(
+                Sender.parse("\"Black Mesa/Backend Developer\" <job.x@recruitee-mail.com>"),
+                "Backend Developer - Confirmation of your application"));
+    }
 }
