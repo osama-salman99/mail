@@ -314,11 +314,36 @@ public class Classifier {
                     .map(Map.Entry::getKey).findFirst().orElse(null);
         }
         if (labelId != null) {
-            return shape(new Decision(true, labelId, from, asked.scope(), "CLAUDE", 1, why + " Goes under "
-                    + model.allLabels.get(labelId) + ".", model.labelTemplate.get(labelId), null), sender);
+            return shape(forCompany(new Decision(true, labelId, from, asked.scope(), "CLAUDE", 1, why + " Goes under "
+                    + model.allLabels.get(labelId) + ".", model.labelTemplate.get(labelId), null), sender), sender);
         }
-        return shape(new Decision(true, null, from, asked.scope(), sender.shared() ? "OTHER" : "NEW_LABEL", 1,
-                why + " Gets a new label: " + name + ".", siblingTemplate(name), name), sender);
+        return shape(forCompany(new Decision(true, null, from, asked.scope(), sender.shared() ? "OTHER" : "NEW_LABEL", 1,
+                why + " Gets a new label: " + name + ".", siblingTemplate(name), name), sender), sender);
+    }
+
+    /**
+     * A company's job label for a service that is not that company: Inksign sent Aperture's contract,
+     * a scheduling service booked Northwind's interviews. Such a service writes for others too, so the filter takes
+     * only mail that names the company, the way a hiring platform's does.
+     */
+    private Decision forCompany(Decision d, Sender sender) {
+        String name = d.labelId() != null ? nameOf(d.labelId()) : d.newLabel();
+        if (!isJobs(name) || !name.contains("/") || d.query() != null) {
+            return d;
+        }
+        String company = name.substring(name.lastIndexOf('/') + 1);
+        String own = slug(company);
+        String brand = slug(sender.brand());
+        if (own.length() < 2 || own.equals("uncategorized") || brand.contains(own) || own.contains(brand)) {
+            return d;
+        }
+        String query = "\"" + company + "\"";
+        if (blocked.contains(key(d.from(), query))) {
+            return Decision.leave(d.labelId(), "You undid the filter for " + company + " mail from " + d.from() + " before.");
+        }
+        return new Decision(true, d.labelId(), d.from(), d.scope(), d.method(), d.confidence(), d.reason()
+                + " Only mail naming " + company + ": " + sender.site() + " writes for others too.",
+                d.template(), d.newLabel(), query);
     }
 
     /** Whether a label is for job mail: Jobs, or anything under it. */

@@ -185,6 +185,38 @@ class ClassifierTest {
     }
 
     @Test
+    void aCompanysJobLabelForAServiceThatWritesForOthersTakesOnlyMailNamingTheCompany() {
+        // Inksign sent Aperture's contract: without the name, anyone's signing request would land in Jobs/Aperture.
+        Map<String, String> labels = Map.of("Label_9", "Jobs/Aperture");
+        Model model = new Model();
+        model.addFilters(List.of(), labels);
+        Classifier c = classifier(model);
+        Sender sender = Sender.parse("Inksign <noreply@inksign.example>");
+        var asked = c.decide(sender, "Document waiting for your signature");
+
+        var d = c.fromAdvice(asked, sender, existing("Jobs/Aperture"));
+
+        assertTrue(d.file(), d.reason());
+        assertEquals("Label_9", d.labelId());
+        assertEquals("\"Aperture\"", d.query());
+    }
+
+    @Test
+    void aCompanysOwnAddressNeedsNoName() {
+        Model model = new Model();
+        model.addFilters(List.of(), Map.of());
+        Classifier c = classifier(model);
+        Sender sender = Sender.parse("Kim <kim@tyrell.example>");
+        var asked = c.decide(sender, "Introductory call with Tyrell");
+
+        var d = c.fromAdvice(asked, sender, brandNew("Jobs/Tyrell"));
+
+        assertTrue(d.file(), d.reason());
+        assertNull(d.query());
+        assertEquals("kim@tyrell.example", d.from());
+    }
+
+    @Test
     void recruiteeMailForAnotherCompanyIsNotFiledWithTheFirstOne() {
         // Two companies both write from recruitee-mail.com: the second must not land in the first one's label.
         Map<String, String> labels = Map.of("Label_9", "Jobs/The Black Mesa");
