@@ -17,7 +17,8 @@ self.addEventListener('push', function (event) {
   }));
 });
 
-// A tap opens the app on the page the notification is about.
+// A tap opens the app on the page the notification is about. Already open there, it is only brought forward:
+// navigating would reload it, losing the place and any open row (the page refreshes itself when it shows).
 self.addEventListener('notificationclick', function (event) {
   event.notification.close();
   var url = new URL((event.notification.data && event.notification.data.url) || '/', self.location.origin).href;
@@ -25,7 +26,8 @@ self.addEventListener('notificationclick', function (event) {
     for (var i = 0; i < open.length; i++) {
       if ('focus' in open[i]) {
         var c = open[i];
-        return c.focus().then(function () { return c.navigate ? c.navigate(url) : null; }).catch(function () {});
+        var there = new URL(c.url).pathname === new URL(url).pathname;
+        return c.focus().then(function () { return !there && c.navigate ? c.navigate(url) : null; }).catch(function () {});
       }
     }
     return self.clients.openWindow(url);
