@@ -416,6 +416,13 @@ h2::before {
 .problemtext { margin-top: 6px; font-weight: 300; overflow-wrap: anywhere; }
 
 .empty { color: var(--soft); font-weight: 300; padding: 8px 2px; }
+/* A list with nothing in it: its icon and a few words, in the middle of the space the list would fill. */
+.blank { display: grid; justify-items: center; align-content: center; gap: 12px; min-height: 46vh; color: var(--soft); }
+.blank.small { min-height: 30vh; }
+.blankicon { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%;
+    background: var(--glass); border: 1px solid var(--glass-edge); }
+.blankicon svg { width: 30px; height: 30px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.blanksay { font-size: 17px; font-weight: 600; letter-spacing: -.01em; color: var(--text); }
 
 a { color: var(--gold-ink, var(--gold)); }
 

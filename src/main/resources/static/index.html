@@ -383,6 +383,17 @@
     return 'unsure';
   }
 
+  /* A list with nothing in it: an icon and a few words, in the middle of the space the list would fill. */
+  var INBOX = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 13.5 6 5.5h12l2.5 8V18a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 18z"/><path d="M3.5 13.5H8l1.5 2.5h5l1.5-2.5h4.5"/></svg>';
+  var LOOK = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/></svg>';
+  function blank(icon, words, cls) {
+    var b = el('div', 'blank' + (cls ? ' ' + cls : ''));
+    var i = el('span', 'blankicon');
+    i.innerHTML = icon;
+    b.append(i, el('span', 'blanksay', words));
+    return b;
+  }
+
   function tag(text, cls) { return el('span', 'tag' + (cls ? ' ' + cls : ''), text); }
 
   // In the label's own Gmail colours; a label with none looks the way Gmail shows it, plain grey.
@@ -489,7 +500,10 @@
     (s.alone || []).forEach(function (m) { items.push({ at: m.seenAt, row: function () { return aloneRow(m); } }); });
     (s.left || []).forEach(function (m) { items.push({ at: m.seenAt, row: function () { return leftRow(m); } }); });
     var box = document.getElementById('feed');
-    if (!items.length) { box.replaceChildren(el('div', 'empty', '—')); return; }
+    if (!items.length) {
+      box.replaceChildren(s.connected ? blank(INBOX, 'Nothing sorted yet') : el('div', 'empty', '—'));
+      return;
+    }
     items.sort(function (a, b) { return new Date(b.at) - new Date(a.at); });
     var out = [], day = null, panel = null;
     items.forEach(function (it) {
@@ -665,7 +679,7 @@
         // never meets a page rebuilt under it every 15 s. Times like "3 min ago" move once a minute.
         var minute = Math.floor(Date.now() / 60000);
         if (changed('header', [s.configured, s.connected, s.account, s.activity, s.lastCheck, s.problem, s.filters, s.alone, s.left, minute, location.search])) { renderHeader(s); }
-        if (changed('feed', [s.filters, s.alone, s.left, dayKey(new Date())])) { renderFeed(s); }
+        if (changed('feed', [s.connected, s.filters, s.alone, s.left, dayKey(new Date())])) { renderFeed(s); }
   }
 
   /* ---- coming back after iOS threw the page away ----
@@ -725,7 +739,7 @@
       if (!groups.has(top)) { groups.set(top, []); }
       groups.get(top).push(l);
     });
-    if (!groups.size) { box.replaceChildren(el('div', 'empty', '—')); return; }
+    if (!groups.size) { box.replaceChildren(q ? blank(LOOK, 'No match') : el('div', 'empty', '—')); return; }
     // Labels with nothing under them share one panel up top; a family of labels gets its own heading.
     var single = [];
     var families = [];
@@ -1135,7 +1149,7 @@
     var q = document.getElementById('s-find').value.trim().toLowerCase();
     var ls = lastLabels.filter(function (l) { return !q || l.name.toLowerCase().indexOf(q) >= 0; })
       .slice().sort(function (a, b) { return a.name.localeCompare(b.name); });
-    if (!ls.length) { box.replaceChildren(el('div', 'empty', '—')); return; }
+    if (!ls.length) { box.replaceChildren(blank(LOOK, 'No match', 'small')); return; }
     box.replaceChildren.apply(box, ls.map(moverRow));
   }
 
