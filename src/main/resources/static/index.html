@@ -140,15 +140,16 @@
   // Every call to the server. An answer that is not "ok" comes back as one short tag (the owner's rule: no
   // sentences): signed out (the sign-in wall answers with a redirect, which manual mode keeps here instead of
   // following it to the sign-in page), offline, or what the server said.
-  function call(path, opts, sent) {
+  function call(path, opts, sent, asText) {
     var o = { credentials: 'same-origin', cache: 'no-store', redirect: 'manual' };
     for (var k in opts || {}) { o[k] = opts[k]; }
     return (sent || fetch(path, o)).then(function (r) {
-      if (r.ok) { return r.json(); }
+      if (r.ok) { return asText ? r.text() : r.json(); }
       return r.json().catch(function () { return null; }).then(function (body) { return Promise.reject(why(r, body)); });
     }, function () { return Promise.reject({ tag: 'Offline', offline: true }); });
   }
   function why(r, body) {
+    if (r.type === 'opaqueredirect' || r.status === 401 || r.status === 403) { forgetKept(); }
     if (r.type === 'opaqueredirect' || r.status === 401) { return { tag: 'Signed out', signedOut: true, status: 401 }; }
     var said = body && body.error ? String(body.error) : '';
     var tag = r.status === 403 ? 'View only'
@@ -161,6 +162,22 @@
       : /no such/i.test(said) ? 'Gone'
       : r.status >= 500 ? 'Server error' : 'Refused';
     return { tag: tag, status: r.status, said: said };
+  }
+
+  /* ---- the last answers, kept on the phone by the shared opening (osmosisSnap, the home-screen app only) ----
+     The next open draws them at once and the opening starts on them, instead of waiting a round trip for the
+     same rows; the fresh answer then changes only what differs, once the opening is over. Older copies of the
+     opening script have no osmosisSnap, and then nothing here does anything. */
+  var DAY = 864e5;
+  function kept(name, maxAge) {
+    try { return window.osmosisSnap ? window.osmosisSnap.get(name, maxAge) : null; } catch (e) { return null; }
+  }
+  function keep(name, text) { try { if (window.osmosisSnap) { window.osmosisSnap.keep(name, text); } } catch (e) {} }
+  function forgetKept() { try { if (window.osmosisSnap) { window.osmosisSnap.forget(); } } catch (e) {} }
+  // Runs fn once the opening's cover is gone (at once when there is no opening, or it is over).
+  function afterOpening(fn) {
+    var done = window.osmosisStartDone;
+    if (done && done.then) { done.then(fn, fn); } else { fn(); }
   }
 
   function csrfToken(force) {
@@ -661,8 +678,17 @@
     var boot = window.__boot;
     window.__boot = null;
     if (boot) { boot = boot.catch(function () { return fetch('/api/state', { credentials: 'same-origin', cache: 'no-store', redirect: 'manual' }); }); }
-    return call('/api/state', null, boot)
-      .then(function (s) { setTrouble(null); draw(s); store('mail-state', s); labelsSoon(); })
+    return call('/api/state', null, boot, true)
+      .then(function (text) {
+        var s = JSON.parse(text);
+        setTrouble(null);
+        keep('state', text);
+        store('mail-state', s);
+        function paint() { draw(s); labelsSoon(); }
+        // The rows on screen came from the kept copy: the fresh answer waits for the opening, so nothing
+        // changes under the parts while they spring in (draw() then redraws only the parts that differ).
+        if (fromKept) { fromKept = false; afterOpening(paint); } else { paint(); }
+      })
       .catch(function (e) {
         // What was last drawn stays; the strip up top says why it is not fresh.
         setTrouble(e && e.signedOut ? e : e && e.offline ? e : { tag: 'Server down' });
@@ -674,7 +700,9 @@
         document.querySelectorAll('#tools > .ghost').forEach(function (g) { g.remove(); });
       });
   }
+  var lastState = null, fromKept = false;
   function draw(s) {
+        lastState = s;
         // Each part is drawn again only when what it shows has changed, so an open row or a tap
         // never meets a page rebuilt under it every 15 s. Times like "3 min ago" move once a minute.
         var minute = Math.floor(Date.now() / 60000);
@@ -712,18 +740,28 @@
 
   // Drawn again only when the labels changed, so the minute's refresh never rebuilds the list under a finger.
   function loadLabels() {
-    return call('/api/labels')
-      .then(function (d) {
-        var fresh = d.labels || [];
+    return call('/api/labels', null, null, true)
+      .then(function (text) {
+        var fresh = JSON.parse(text).labels || [];
+        keep('labels', text);
         var same = lastLabels && labelsDrawn && JSON.stringify(fresh) === JSON.stringify(lastLabels);
         lastLabels = fresh;
         store('mail-labels', lastLabels);
-        if (!same) { renderLabels(); }
+        if (!same) { if (labelsDrawn) { afterOpening(renderLabels); } else { renderLabels(); } }
       })
       .catch(function (e) {
         if (e && e.signedOut) { setTrouble(e); }
         if (!lastLabels) { document.getElementById('label-list').replaceChildren(el('div', 'empty', '—')); }
       });
+  }
+
+  // The labels last seen: this visit's, else the copy kept on the phone (a list of the owner's own labels,
+  // so three days old is still right in all but a rare case, and the fresh answer replaces it).
+  function keptLabels() {
+    if (lastLabels) { return lastLabels; }
+    var l = stored('mail-labels');
+    if (!l) { var t = kept('labels', 3 * DAY); if (t) { try { l = JSON.parse(t).labels || null; } catch (e) {} } }
+    return l || null;
   }
 
   var labelsDrawn = false;
@@ -916,7 +954,7 @@
     document.getElementById('tab-labels').hidden = name !== 'labels';
     if (name === 'labels') {
       // The last copy is drawn at once (from this visit, or the one before) and the fresh answer replaces it.
-      if (!lastLabels) { lastLabels = stored('mail-labels'); }
+      if (!lastLabels) { lastLabels = keptLabels(); }
       if (lastLabels && !labelsDrawn) { renderLabels(); }
       loadLabels();
     }
@@ -988,7 +1026,7 @@
       // A tap on the section already shown goes back to its top, as on iOS.
       if (t.classList.contains('on')) { document.getElementById('page').scrollTo({ top: 0, behavior: 'smooth' }); return; }
       var name = t.dataset.tab;
-      if (name === 'labels' && !lastLabels) { lastLabels = stored('mail-labels'); }
+      if (name === 'labels' && !lastLabels) { lastLabels = keptLabels(); }
       // The dock answers the tap in this frame; the lists slide once the browser has its picture of the old one.
       markTab(name);
       swapViews(name === 'labels' ? 1 : -1, [[document.getElementById('page'), 'tx-page']], function () {
@@ -1103,7 +1141,7 @@
     head.replaceChildren(row);
     document.getElementById('s-title').textContent = what.verb === 'Label' ? 'Label as' : 'Move to';
     document.getElementById('s-find').value = '';
-    if (!lastLabels) { lastLabels = stored('mail-labels'); }
+    if (!lastLabels) { lastLabels = keptLabels(); }
     drawMover();
     if (!lastLabels) { loadLabels().then(drawMover); }
     document.getElementById('sheet-in').scrollTop = 0;
@@ -1210,16 +1248,32 @@
   }
 
   (function comeBack() {
-    var place = stored('mail-place'), state = stored('mail-state');
-    if (!place || !state) { return; }
-    actOpen = place.rows || {};
-    opened = place.labels || {};
-    document.getElementById('find').value = place.find || '';
+    var place = stored('mail-place'), state = place ? stored('mail-state') : null;
+    if (!state) {
+      // A fresh open: the last answer kept on the phone (the owner's own activity, so a day old is fine; how
+      // long ago Mail checked is worked out from the clock).
+      var text = kept('state', DAY);
+      if (text) { try { state = JSON.parse(text); } catch (e) { state = null; } }
+      place = null;
+    }
+    if (!state) { return; }
+    // What Mail is doing right now is only known from a fresh answer: a kept "Asking …" would be a lie.
+    state.activity = null;
+    if (place) {
+      actOpen = place.rows || {};
+      opened = place.labels || {};
+      document.getElementById('find').value = place.find || '';
+    }
     draw(state);
-    if (!document.getElementById('tab-labels').hidden) {
-      var labels = stored('mail-labels');
+    fromKept = true;
+    var labelsTab = !document.getElementById('tab-labels').hidden;
+    if (labelsTab && !labelsDrawn) {
+      var labels = keptLabels();
       if (labels) { lastLabels = labels; renderLabels(); }
     }
+    // The rows are on screen: the opening may start now rather than after the answer.
+    if (!labelsTab || labelsDrawn) { try { if (window.osmosisSnap) { window.osmosisSnap.drawn(); } } catch (e) {} }
+    if (!place) { return; }
     var page = document.getElementById('page'), y = place.y || 0, moved = false;
     page.scrollTop = y;
     // Until Manrope has loaded, the stand-in font is wider and wraps some rows onto a second line, so the
@@ -1241,8 +1295,11 @@
   window.addEventListener('online', fresh);
   var hiddenAt = 0;
   document.addEventListener('visibilitychange', function () {
-    if (document.hidden) { hiddenAt = Date.now(); } else if (hiddenAt && Date.now() - hiddenAt > 3000) { fresh(); }
+    if (document.hidden) { hiddenAt = Date.now(); return; }
+    if (lastState) { draw(lastState); }
+    if (hiddenAt && Date.now() - hiddenAt > 3000) { fresh(); }
   });
+  window.addEventListener('pageshow', function (e) { if (e.persisted && lastState) { draw(lastState); } });
   setInterval(function () {
     if (!document.hidden && !document.getElementById('tab-labels').hidden) { loadLabels(); }
   }, 60000);
