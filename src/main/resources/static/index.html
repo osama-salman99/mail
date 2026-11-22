@@ -641,7 +641,7 @@
 
   function load() {
     return call('/api/state')
-      .then(function (s) { setTrouble(null); draw(s); store('mail-state', s); })
+      .then(function (s) { setTrouble(null); draw(s); store('mail-state', s); labelsSoon(); })
       .catch(function (e) {
         // What was last drawn stays; the strip up top says why it is not fresh.
         setTrouble(e && e.signedOut ? e : e && e.offline ? e : { tag: 'Server down' });
@@ -687,18 +687,27 @@
   // The words Mail keeps job mail out with; a "not" list holding them reads as "job mail".
   var JOB_WORDS = ['recruiter', 'vacancy', 'sollicitatie'];
 
+  // Drawn again only when the labels changed, so the minute's refresh never rebuilds the list under a finger.
   function loadLabels() {
     return call('/api/labels')
-      .then(function (d) { lastLabels = d.labels || []; renderLabels(); store('mail-labels', lastLabels); })
+      .then(function (d) {
+        var fresh = d.labels || [];
+        var same = lastLabels && labelsDrawn && JSON.stringify(fresh) === JSON.stringify(lastLabels);
+        lastLabels = fresh;
+        store('mail-labels', lastLabels);
+        if (!same) { renderLabels(); }
+      })
       .catch(function (e) {
         if (e && e.signedOut) { setTrouble(e); }
         if (!lastLabels) { document.getElementById('label-list').replaceChildren(el('div', 'empty', '—')); }
       });
   }
 
+  var labelsDrawn = false;
   function renderLabels() {
     var box = document.getElementById('label-list');
     if (!lastLabels) { return; }
+    labelsDrawn = true;
     var q = document.getElementById('find').value.trim().toLowerCase();
     var groups = new Map();
     lastLabels.forEach(function (l) {
@@ -860,16 +869,33 @@
   document.getElementById('find').addEventListener('input', renderLabels);
 
   // ── tabs, remembered in the address so a reload or a home-screen launch keeps the place ──
-  function showTab(name) {
-    if (name !== 'labels') { name = 'activity'; }
+  // The lit section in the dock.
+  function markTab(name) {
     document.querySelectorAll('.dt').forEach(function (t) {
       var on = t.dataset.tab === name;
       t.classList.toggle('on', on);
       if (on) { t.setAttribute('aria-current', 'page'); } else { t.removeAttribute('aria-current'); }
     });
+  }
+  function showTab(name) {
+    if (name !== 'labels') { name = 'activity'; }
+    markTab(name);
     document.getElementById('tab-activity').hidden = name !== 'activity';
     document.getElementById('tab-labels').hidden = name !== 'labels';
-    if (name === 'labels') { loadLabels(); }
+    if (name === 'labels') {
+      // The last copy is drawn at once (from this visit, or the one before) and the fresh answer replaces it.
+      if (!lastLabels) { lastLabels = stored('mail-labels'); }
+      if (lastLabels && !labelsDrawn) { renderLabels(); }
+      loadLabels();
+    }
+  }
+  /* The labels are asked for quietly a moment after Activity has drawn, so the first tap on Labels (or Move)
+     answers at once instead of holding the screen still for the ~0.3 s Gmail's list takes to arrive. */
+  var labelsAsked = false;
+  function labelsSoon() {
+    if (labelsAsked || lastLabels) { return; }
+    labelsAsked = true;
+    setTimeout(function () { if (!lastLabels) { loadLabels(); } }, 1200);
   }
   /* The fleet's switch between tabs (as Health's): the old tab's picture is held until the new one is
      ready (at most 0.7 s), then slides 24px away and fades out (170 ms) while the new one slides in
@@ -930,6 +956,9 @@
       // A tap on the section already shown goes back to its top, as on iOS.
       if (t.classList.contains('on')) { document.getElementById('page').scrollTo({ top: 0, behavior: 'smooth' }); return; }
       var name = t.dataset.tab;
+      if (name === 'labels' && !lastLabels) { lastLabels = stored('mail-labels'); }
+      // The dock answers the tap in this frame; the lists slide once the browser has its picture of the old one.
+      markTab(name);
       swapViews(name === 'labels' ? 1 : -1, [[document.getElementById('page'), 'tx-page']], function () {
         document.getElementById('page').scrollTop = 0;
         history.replaceState(null, '', name === 'labels' ? '#labels' : location.pathname + location.search);
@@ -1042,6 +1071,7 @@
     head.replaceChildren(row);
     document.getElementById('s-title').textContent = what.verb === 'Label' ? 'Label as' : 'Move to';
     document.getElementById('s-find').value = '';
+    if (!lastLabels) { lastLabels = stored('mail-labels'); }
     drawMover();
     if (!lastLabels) { loadLabels().then(drawMover); }
     document.getElementById('sheet-in').scrollTop = 0;
