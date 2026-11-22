@@ -7,6 +7,9 @@
 <meta name="color-scheme" content="light dark">
 <!-- The page's own background, before anything else arrives, so iOS never shows a blank light frame while it opens. -->
 <style>html{background:#08140B}@media (prefers-color-scheme: light){html{background:#EDF6EF}}</style>
+<!-- Activity is asked for first, while the opening script and the stylesheets are still on their way. The start-up code
+     below takes this answer (the same options as its own calls, so signing out still shows as a redirect). -->
+<script>try { window.__boot = fetch('/api/state', { credentials: 'same-origin', cache: 'no-store', redirect: 'manual' }); window.__boot.catch(function () {}); } catch (e) {}</script>
 <!-- Opening from the home screen: the parts settle into place like iOS after unlocking; light mode fades up from dark. -->
 <script src="https://example.test/osmosis-start.js?2"></script>
 <script>
@@ -137,10 +140,10 @@
   // Every call to the server. An answer that is not "ok" comes back as one short tag (the owner's rule: no
   // sentences): signed out (the sign-in wall answers with a redirect, which manual mode keeps here instead of
   // following it to the sign-in page), offline, or what the server said.
-  function call(path, opts) {
+  function call(path, opts, sent) {
     var o = { credentials: 'same-origin', cache: 'no-store', redirect: 'manual' };
     for (var k in opts || {}) { o[k] = opts[k]; }
-    return fetch(path, o).then(function (r) {
+    return (sent || fetch(path, o)).then(function (r) {
       if (r.ok) { return r.json(); }
       return r.json().catch(function () { return null; }).then(function (body) { return Promise.reject(why(r, body)); });
     }, function () { return Promise.reject({ tag: 'Offline', offline: true }); });
@@ -640,15 +643,21 @@
   }
 
   function load() {
-    return call('/api/state')
+    // The first time, the answer the top of the page already asked for (a fresh call if that one failed).
+    var boot = window.__boot;
+    window.__boot = null;
+    if (boot) { boot = boot.catch(function () { return fetch('/api/state', { credentials: 'same-origin', cache: 'no-store', redirect: 'manual' }); }); }
+    return call('/api/state', null, boot)
       .then(function (s) { setTrouble(null); draw(s); store('mail-state', s); labelsSoon(); })
       .catch(function (e) {
         // What was last drawn stays; the strip up top says why it is not fresh.
         setTrouble(e && e.signedOut ? e : e && e.offline ? e : { tag: 'Server down' });
         var status = document.getElementById('status');
         if (status.querySelector('.ghost')) { status.textContent = '—'; }
-        // Never answered: the faint rows give way to the empty dashes.
+        // Never answered: the faint rows give way to the empty dashes, and the faint buttons go (the opening
+        // waits while any placeholder shows, so one left here held it for 1.8 s).
         document.querySelectorAll('.list > .ghost').forEach(function (g) { g.replaceWith(el('div', 'empty', '—')); });
+        document.querySelectorAll('#tools > .ghost').forEach(function (g) { g.remove(); });
       });
   }
   function draw(s) {
