@@ -48,7 +48,7 @@ class CachePolicyConfig {
     }
 
     /** The page's own stylesheets, which it asks for with the release in the address. */
-    private static final Set<String> VERSIONED = Set.of("/app.css", "/brand.css");
+    private static final Set<String> VERSIONED = Set.of("/app.css", "/brand.css", "/favicon.svg", "/favicon.png");
 
     /** Kept by the phone for a year, as the address changes with every release. */
     static final String KEEP = "private, max-age=31536000, immutable";

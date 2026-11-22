@@ -35,7 +35,7 @@ class PageCacheTest extends WithFakeAuth {
                     .andExpect(header().string("Cache-Control", "private, no-cache"));
         }
         // With the release in the address, the page's stylesheets are kept by the phone (never by Cloudflare).
-        for (String file : new String[] {"/app.css?v=v9", "/brand.css?v=v9"}) {
+        for (String file : new String[] {"/app.css?v=v9", "/brand.css?v=v9", "/favicon.svg?v=v9", "/favicon.png?v=v9"}) {
             mvc.perform(get(file).cookie(reader).accept(MediaType.ALL))
                     .andExpect(status().isOk())
                     .andExpect(header().string("Cache-Control", "private, max-age=31536000, immutable"));
@@ -43,7 +43,9 @@ class PageCacheTest extends WithFakeAuth {
         // The page asks for them that way.
         mvc.perform(get("/index.html").cookie(reader).accept(MediaType.TEXT_HTML))
                 .andExpect(content().string(Matchers.containsString("/app.css?v=")))
-                .andExpect(content().string(Matchers.containsString("/brand.css?v=")));
+                .andExpect(content().string(Matchers.containsString("/brand.css?v=")))
+                .andExpect(content().string(Matchers.containsString("/favicon.svg?v=")))
+                .andExpect(content().string(Matchers.containsString("/favicon.png?v=")));
         for (String file : new String[] {"/app.css", "/brand.css", "/app.css?v="}) {
             mvc.perform(get(file).cookie(reader).accept(MediaType.ALL))
                     .andExpect(status().isOk())
