@@ -59,7 +59,10 @@ public class ApiController {
             out.put("samples", model.samples());
             out.put("learnedAt", model.builtAt());
         }
-        out.put("filters", made.findTop200ByOrderByCreatedAtDesc().stream().map(this::filter).toList());
+        // Only what the page draws: a filter taken back is gone from Gmail and from the page, and why a filter was
+        // made, its scope and the email that started it stay in the database (they were a third of every answer).
+        out.put("filters", made.findTop200ByOrderByCreatedAtDesc().stream()
+                .filter(f -> f.getUndoneAt() == null).map(this::filter).toList());
         out.put("left", seen.findTop100ByOutcomeOrderBySeenAtDesc("LEFT").stream().map(this::left).toList());
         out.put("alone", seen.findTop100ByOutcomeOrderBySeenAtDesc("LABELLED").stream().map(this::alone).toList());
         return out;
@@ -165,17 +168,13 @@ public class ApiController {
         out.put("fromValues", LabelRules.alternatives(f.getCriteriaFrom() == null ? "" : f.getCriteriaFrom()));
         out.put("notJobs", Classifier.NOT_JOB_MAIL.equals(query));
         out.put("words", query == null || Classifier.NOT_JOB_MAIL.equals(query) ? null : query);
-        out.put("scope", f.getScope());
-        out.put("reason", f.getReason());
         out.put("method", f.getMethod());
-        out.put("triggerFrom", f.getTriggerFrom());
         out.put("triggerSubject", f.getTriggerSubject());
         out.put("createdAt", f.getCreatedAt());
         out.put("changed", f.getChangedCount());
         out.put("archives", f.getRemoveLabelIds() != null && f.getRemoveLabelIds().contains("INBOX"));
         out.put("forwardTo", f.getForwardTo());
         out.put("undoneAt", f.getUndoneAt());
-        out.put("decideAgain", f.isDecideAgain());
         out.put("newLabel", f.getCreatedLabelId() != null);
         return out;
     }
