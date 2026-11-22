@@ -956,16 +956,18 @@
       // The last copy is drawn at once (from this visit, or the one before) and the fresh answer replaces it.
       if (!lastLabels) { lastLabels = keptLabels(); }
       if (lastLabels && !labelsDrawn) { renderLabels(); }
+      labelsAsked = true;
       loadLabels();
     }
   }
-  /* The labels are asked for quietly a moment after Activity has drawn, so the first tap on Labels (or Move)
-     answers at once instead of holding the screen still for the ~0.3 s Gmail's list takes to arrive. */
+  /* The labels are asked for quietly once the opening is over (Activity never shows them), so the first tap on
+     Labels (or Move) answers at once with a fresh list; the kept copy covers the moment before. It waited a fixed
+     1.2 s before, which left the labels a second late. */
   var labelsAsked = false;
   function labelsSoon() {
-    if (labelsAsked || lastLabels) { return; }
+    if (labelsAsked) { return; }
     labelsAsked = true;
-    setTimeout(function () { if (!lastLabels) { loadLabels(); } }, 1200);
+    afterOpening(function () { setTimeout(function () { loadLabels(); }, 150); });
   }
   /* The fleet's switch between tabs (as Health's): the old tab's picture is held until the new one is
      ready (at most 0.7 s), then slides 24px away and fades out (170 ms) while the new one slides in
@@ -1057,9 +1059,13 @@
     // The ask is shown at once, in the same frame as the first rows: it came a moment later before (after the
     // worker had registered) and pushed the whole list down by its height.
     if (Notification.permission !== 'granted') { askForPush(Notification.permission === 'denied'); }
-    navigator.serviceWorker.register('/sw.js').then(function (reg) {
-      if (Notification.permission === 'granted') { subscribe(reg); }
-    }).catch(function () {});
+    // The worker and the push key are not needed to show anything: they wait until the opening is over, so
+    // their requests never queue in front of what the first screen draws.
+    afterOpening(function () {
+      navigator.serviceWorker.register('/sw.js').then(function (reg) {
+        if (Notification.permission === 'granted') { subscribe(reg); }
+      }).catch(function () {});
+    });
   }
 
   function askForPush(denied) {
