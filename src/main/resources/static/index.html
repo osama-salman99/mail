@@ -795,15 +795,20 @@
       return row;
     }
     // A search opens every row it found something in, so the match shows straight away.
-    var open = !!opened[l.id] || (!!q && l.name.toLowerCase().indexOf(q) < 0);
+    // A tap decides (opened[id] true or false); untouched, a row is open when the search found it by a sender.
+    var open = l.id in opened ? !!opened[l.id] : (!!q && l.name.toLowerCase().indexOf(q) < 0);
     head.setAttribute('aria-expanded', String(open));
     head.append(el('span', 'lcount', String(count)), el('span', 'chev', '›'));
+    // Only this row is drawn again, not the whole list of labels (which took up to 0.4 s before the row moved).
     head.addEventListener('click', function () {
       var was = open;
-      if (opened[l.id]) { delete opened[l.id]; } else { opened[l.id] = true; }
-      openOrShut(row, was, renderLabels, function () {
-        return document.querySelector('#label-list .lrow[data-id="' + CSS.escape(String(l.id)) + '"]');
-      });
+      if (was && !q) { delete opened[l.id]; } else { opened[l.id] = !was; }
+      var next = null;
+      openOrShut(row, was, function () {
+        if (!row.isConnected) { return; }
+        next = labelRow(l, top, q);
+        row.replaceWith(next);
+      }, function () { return next; });
     });
     row.append(head);
     if (open) { row.append(body(sh, q)); }
@@ -875,7 +880,11 @@
     return x;
   }
 
-  document.getElementById('find').addEventListener('input', renderLabels);
+  // A new search starts from what it finds: rows shut by a tap during the last one open again if they match.
+  document.getElementById('find').addEventListener('input', function () {
+    Object.keys(opened).forEach(function (k) { if (!opened[k]) { delete opened[k]; } });
+    renderLabels();
+  });
 
   // ── tabs, remembered in the address so a reload or a home-screen launch keeps the place ──
   // The lit section in the dock.
