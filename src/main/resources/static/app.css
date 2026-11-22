@@ -432,8 +432,7 @@ a { color: var(--gold-ink, var(--gold)); }
 /* Touch: backdrop blur over an animating field is the one expensive thing here;
    a phone gets tinted glass instead, as on the launcher. */
 @media (hover: none) {
-    .lbox, .moremenu { -webkit-backdrop-filter: none; backdrop-filter: none; }
-    .lbox { background: var(--glass-touch); border-color: rgba(var(--lift), .13); }
+    .moremenu { -webkit-backdrop-filter: none; backdrop-filter: none; }
     .moremenu { background: var(--menu-solid); }
 }
 
@@ -491,13 +490,12 @@ a { color: var(--gold-ink, var(--gold)); }
 .lgroup h2 { margin-top: 28px; }
 .lgroup:first-child .lbox:first-child { margin-top: 18px; }
 .lgroup h2 .count { color: var(--soft); font-weight: 300; letter-spacing: .05em; }
-/* One glass panel per family of labels, a hairline between its rows. */
+/* One glass panel per family of labels, a hairline between its rows. Tinted, not blurred: a blur behind the rows
+   scrolled heavily over the drifting light, and content cards never carry one (the phone already had this look). */
 .lbox {
     border-radius: 16px;
-    background: var(--glass);
-    border: 1px solid var(--glass-edge);
-    -webkit-backdrop-filter: blur(18px) saturate(160%);
-    backdrop-filter: blur(18px) saturate(160%);
+    background: var(--glass-touch);
+    border: 1px solid rgba(var(--lift), .13);
     overflow: hidden;
 }
 .lrow { --c: var(--soft); }
