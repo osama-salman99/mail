@@ -15,8 +15,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import work.osmosis.mail.gmail.GoogleAuth;
 
 /**
- * The page may be kept in the browser's back/forward cache (no-cache: still checked with the server),
- * so coming back from Gmail shows the page where it was left. Its stylesheets are kept by the phone only when
+ * The page may be kept in the browser's back/forward cache (private, no-cache: still checked with the server,
+ * and kept by the phone only), and the sign-in's redirect is never kept, so coming back from Gmail shows the page where it was left. Its stylesheets are kept by the phone only when
  * asked for with the release in the address; without it, and the API, keep no-store.
  */
 class PageCacheTest extends WithFakeAuth {
@@ -32,7 +32,7 @@ class PageCacheTest extends WithFakeAuth {
         for (String page : new String[] {"/", "/index.html"}) {
             mvc.perform(get(page).cookie(reader).accept(MediaType.TEXT_HTML, MediaType.ALL))
                     .andExpect(status().isOk())
-                    .andExpect(header().string("Cache-Control", "no-cache"));
+                    .andExpect(header().string("Cache-Control", "private, no-cache"));
         }
         // With the release in the address, the page's stylesheets are kept by the phone (never by Cloudflare).
         for (String file : new String[] {"/app.css?v=v9", "/brand.css?v=v9"}) {
@@ -52,6 +52,17 @@ class PageCacheTest extends WithFakeAuth {
         for (String api : new String[] {"/api/state", "/api/state?v=v9"}) {
             mvc.perform(get(api).cookie(reader).accept(MediaType.APPLICATION_JSON))
                     .andExpect(status().isOk())
+                    .andExpect(header().string("Cache-Control", Matchers.containsString("no-store")));
+        }
+    }
+
+    /** The sign-in's redirect is for a signed-out visitor: never kept by anyone, or a phone could open it again. */
+    @Test
+    void theSignInRedirectIsNeverStored() throws Exception {
+        google.rememberAccount(Wall.ACCOUNT);
+        for (String page : new String[] {"/", "/index.html"}) {
+            mvc.perform(get(page).accept(MediaType.TEXT_HTML, MediaType.ALL))
+                    .andExpect(status().is3xxRedirection())
                     .andExpect(header().string("Cache-Control", Matchers.containsString("no-store")));
         }
     }
