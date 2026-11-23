@@ -712,3 +712,17 @@ html.tx #osmosis-ver { view-transition-name: tx-badge; }
     /* Each column's first family heading sits where the first panel of the other column starts. */
     .lcol > .lgroup:first-child > h2 { margin-top: 18px; }
 }
+
+/* Very large screens (4K at 100%, TVs): the page scales up as a whole. */
+@media (min-width: 2880px) { html { zoom: 1.5; } }
+@media (min-width: 3600px) { html { zoom: 2; } }
+/* Under that zoom vh and vw still count the screen's real pixels, so a full-height page came out twice the screen's
+   height. Sizes taken from the window are divided by the zoom (--z) to fit the screen exactly. */
+@media (min-width: 2880px) {
+    :root { --z: 1.5; }
+    body, .wrap { height: calc(100dvh / var(--z)); }
+    #page { margin-inline: calc(50% - 50vw / var(--z)); padding-inline: calc(50vw / var(--z) - 50%); }
+    .blank { min-height: calc(46vh / var(--z)); }
+    .blank.small { min-height: calc(30vh / var(--z)); }
+}
+@media (min-width: 3600px) { :root { --z: 2; } }
