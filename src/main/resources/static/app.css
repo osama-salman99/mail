@@ -705,7 +705,7 @@ html.tx #osmosis-ver { view-transition-name: tx-badge; }
     #tab-labels > .find { margin-top: 18px; }
 }
 @media (min-width: 1120px) {
-    .wrap { max-width: 1440px; }
+    .wrap { max-width: none; }
     #page { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
     #tab-labels > .find { max-width: calc(50% - 16px); }
     #label-list.split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 32px; align-items: start; }
@@ -713,16 +713,18 @@ html.tx #osmosis-ver { view-transition-name: tx-badge; }
     .lcol > .lgroup:first-child > h2 { margin-top: 18px; }
 }
 
-/* Very large screens (4K at 100%, TVs): the page scales up as a whole. */
-@media (min-width: 2880px) { html { zoom: 1.5; } }
-@media (min-width: 3600px) { html { zoom: 2; } }
-/* Under that zoom vh and vw still count the screen's real pixels, so a full-height page came out twice the screen's
-   height. Sizes taken from the window are divided by the zoom (--z) to fit the screen exactly. */
-@media (min-width: 2880px) {
-    :root { --z: 1.5; }
+html { --z: 1; }
+/* Big monitors and TVs: the page grows as a whole to fill the screen. */
+@media (min-width: 1800px) and (min-height: 1000px) { html { zoom: 1.25; --z: 1.25; } }
+@media (min-width: 2160px) and (min-height: 1200px) { html { zoom: 1.5; --z: 1.5; } }
+@media (min-width: 2520px) and (min-height: 1400px) { html { zoom: 1.75; --z: 1.75; } }
+@media (min-width: 2880px) and (min-height: 1600px) { html { zoom: 2; --z: 2; } }
+@media (min-width: 3600px) and (min-height: 2000px) { html { zoom: 2.5; --z: 2.5; } }
+/* Under that zoom vh and vw still count the screen's real pixels, so a full-height page came out taller than the
+   screen. Sizes taken from the window are divided by the zoom (--z) to fit the screen exactly. */
+@media (min-width: 1800px) and (min-height: 1000px) {
     body, .wrap { height: calc(100dvh / var(--z)); }
     #page { margin-inline: calc(50% - 50vw / var(--z)); padding-inline: calc(50vw / var(--z) - 50%); }
     .blank { min-height: calc(46vh / var(--z)); }
     .blank.small { min-height: calc(30vh / var(--z)); }
 }
-@media (min-width: 3600px) { :root { --z: 2; } }
