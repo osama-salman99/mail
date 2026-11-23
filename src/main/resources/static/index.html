@@ -787,7 +787,28 @@
     var out = [];
     if (single.length) { out.push(panel(null, single, q)); }
     families.forEach(function (g) { out.push(panel(g[0], g[1], q)); });
-    box.replaceChildren.apply(box, out);
+    var split = THREE.matches && out.length > 1;
+    box.classList.toggle('split', split);
+    if (!split) { box.replaceChildren.apply(box, out); return; }
+    var left = el('div', 'lcol'), right = el('div', 'lcol');
+    left.append.apply(left, out);
+    box.replaceChildren(left, right);
+    halves(left, right, out);
+  }
+
+  /* On a wide screen the panels go into two columns: the first ones on the left and the rest on the right, in the
+     phone's order, cut where the two come out nearest in height (both columns are the same width, so a panel
+     measured in the left one is as tall in the right). Fixed at drawing time, so a row opening never sends
+     panels across from one column to the other. */
+  function halves(left, right, panels) {
+    var sizes = panels.map(function (p) { return p.offsetHeight; });
+    var total = sizes.reduce(function (a, b) { return a + b; }, 0), run = 0, cut = 1, best = Infinity;
+    for (var i = 0; i < panels.length - 1; i++) {
+      run += sizes[i];
+      var gap = Math.abs(total - 2 * run);
+      if (gap < best) { best = gap; cut = i + 1; }
+    }
+    right.append.apply(right, panels.slice(cut));
   }
 
   function panel(top, ls, q) {
@@ -947,6 +968,22 @@
       if (on) { t.setAttribute('aria-current', 'page'); } else { t.removeAttribute('aria-current'); }
     });
   }
+  /* From 720px wide both sections show side by side (Labels as well as Activity), and from 1120px the labels take
+     two columns. */
+  var WIDE = matchMedia('(min-width: 720px)'), THREE = matchMedia('(min-width: 1120px)');
+  function labelsShown() { return !document.getElementById('tab-labels').hidden || WIDE.matches; }
+  function wideLabels() {
+    if (!WIDE.matches) { return; }
+    if (!lastLabels) { lastLabels = keptLabels(); }
+    if (lastLabels && !labelsDrawn) { renderLabels(); }
+    labelsAsked = true;
+    loadLabels();
+  }
+  function onWidth() {
+    if (WIDE.matches && !labelsDrawn) { wideLabels(); }
+    else if (labelsDrawn) { renderLabels(); }
+  }
+  if (WIDE.addEventListener) { WIDE.addEventListener('change', onWidth); THREE.addEventListener('change', onWidth); }
   function showTab(name) {
     if (name !== 'labels') { name = 'activity'; }
     markTab(name);
@@ -1039,6 +1076,7 @@
     });
   });
   showTab(location.hash.slice(1));
+  wideLabels();
 
   // The drift stops in a tab nobody is looking at, as on the launcher.
   document.addEventListener('visibilitychange', function () {
@@ -1272,7 +1310,7 @@
     }
     draw(state);
     fromKept = true;
-    var labelsTab = !document.getElementById('tab-labels').hidden;
+    var labelsTab = labelsShown();
     if (labelsTab && !labelsDrawn) {
       var labels = keptLabels();
       if (labels) { lastLabels = labels; renderLabels(); }
@@ -1296,7 +1334,7 @@
   // the page never shows a check from minutes ago (only what changed is drawn again).
   function fresh() {
     load();
-    if (!document.getElementById('tab-labels').hidden) { loadLabels(); }
+    if (labelsShown()) { loadLabels(); }
   }
   window.addEventListener('online', fresh);
   var hiddenAt = 0;
@@ -1307,7 +1345,7 @@
   });
   window.addEventListener('pageshow', function (e) { if (e.persisted && lastState) { draw(lastState); } });
   setInterval(function () {
-    if (!document.hidden && !document.getElementById('tab-labels').hidden) { loadLabels(); }
+    if (!document.hidden && labelsShown()) { loadLabels(); }
   }, 60000);
 })();
 </script>
