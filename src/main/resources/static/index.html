@@ -87,7 +87,7 @@
   </div>
 
   <div id="tab-labels" hidden>
-    <input type="search" id="find" class="find" placeholder="Find" autocomplete="off" spellcheck="false" aria-label="Find a label or sender">
+    <input type="search" id="find" class="find" placeholder="Find" autocomplete="off" spellcheck="false" enterkeyhint="search" aria-label="Find a label or sender">
     <!-- Not id="labels": the address says #labels for this tab, and a page element of that name made the
          browser scroll the whole screen to it on opening, pushing the top bar off and lifting the tab bar. -->
     <div id="label-list"><div class="empty">…</div></div>
@@ -958,6 +958,23 @@
     Object.keys(opened).forEach(function (k) { if (!opened[k]) { delete opened[k]; } });
     renderLabels();
   });
+  searchKeys(document.getElementById('find'));
+
+  // The list narrows as you type, so the keyboard's search key has nothing left to do: it puts the keyboard
+  // away and leaves the results in view (as in Sessions). Not while a word is still being composed. Esc
+  // empties the field first; pressed again it lets go (and in the Move sheet, closes it).
+  function searchKeys(input) {
+    input.addEventListener('keydown', function (e) {
+      if (e.isComposing) { return; }
+      if (e.key === 'Enter') { e.preventDefault(); input.blur(); return; }
+      if (e.key !== 'Escape') { return; }
+      if (input.value) {
+        e.preventDefault(); e.stopPropagation();
+        input.value = '';
+        input.dispatchEvent(new Event('input'));
+      } else { input.blur(); }
+    });
+  }
 
   // ── tabs, remembered in the address so a reload or a home-screen launch keeps the place ──
   // The lit section in the dock.
@@ -1223,6 +1240,7 @@
   document.getElementById('sx').addEventListener('click', function () { closeMover(); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && mover) { closeMover(); } });
   document.getElementById('s-find').addEventListener('input', drawMover);
+  searchKeys(document.getElementById('s-find'));
 
   function drawMover() {
     if (!mover) { return; }
