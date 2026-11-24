@@ -221,7 +221,7 @@ public class Sorter {
             record.setReceivedAt(message.date());
             record.setSeenAt(Instant.now());
 
-            Decision decision = classifier.decide(sender, message.subject());
+            Decision decision = classifier.decide(sender, message.subject(), message.copied());
             if (Classifier.ASK.equals(decision.method())) {
                 // One question per sender: its other messages are labelled by the filter its answer makes.
                 asking.putIfAbsent(decision.from(), new Asked(decision, sender, message, record));
@@ -273,7 +273,7 @@ public class Sorter {
         if (!toAsk.isEmpty()) {
             activity = "Asking Claude about " + count(toAsk.size(), "email");
             List<LabelAdvisor.Case> cases = toAsk.stream().map(u -> new LabelAdvisor.Case(u.message().id(), u.sender(),
-                    java.util.Collections.singletonList(u.message().subject()))).toList();
+                    java.util.Collections.singletonList(u.message().subject()), copiedSites(u))).toList();
             try {
                 answers = advisor.adviseEmails(model, cases);
                 missed.claudeAnswered();
@@ -298,6 +298,16 @@ public class Sorter {
             }
         }
         missed.flush();
+    }
+
+    /**
+     * The company sites an email was also addressed to (Cc, Reply-To): Bob's HR mail for Aperture named
+     * Aperture only there. Sites only, never addresses; mailbox providers and the sender's own site are left out.
+     */
+    private static List<String> copiedSites(Unplaced u) {
+        return u.message().copied().stream().map(a -> Sender.parse("<" + a + ">"))
+                .filter(s -> s.isKnown() && !s.shared() && !s.site().equals(u.sender().site()))
+                .map(Sender::site).distinct().toList();
     }
 
     /** Puts Claude's label on this one email, making the label if it is new; its name, or null. */

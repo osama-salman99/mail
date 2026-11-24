@@ -85,9 +85,19 @@ public class GmailClient {
                          List<String> addLabelIds, List<String> removeLabelIds, String forward) {
     }
 
-    /** The headers of one message that the classifier reads. */
-    public record Message(String id, List<String> labelIds, String from, String subject, Instant date) {
+    /**
+     * The headers of one message that the classifier reads; {@code copied} holds its Cc and Reply-To
+     * addresses, which can name the company an HR system writes for.
+     */
+    public record Message(String id, List<String> labelIds, String from, String subject, Instant date,
+                          List<String> copied) {
+        public Message(String id, List<String> labelIds, String from, String subject, Instant date) {
+            this(id, labelIds, from, subject, date, List.of());
+        }
     }
+
+    private static final java.util.regex.Pattern ADDRESS =
+            java.util.regex.Pattern.compile("[A-Za-z0-9._%+'=-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}");
 
     public String accountEmail() throws IOException, InterruptedException {
         return call("GET", "profile", null).path("emailAddress").asText();
@@ -271,19 +281,26 @@ public class GmailClient {
 
     public Message message(String id) throws IOException, InterruptedException {
         JsonNode node = call("GET", "messages/" + enc(id)
-                + "?format=metadata&metadataHeaders=From&metadataHeaders=Subject", null);
+                + "?format=metadata&metadataHeaders=From&metadataHeaders=Subject"
+                + "&metadataHeaders=Cc&metadataHeaders=Reply-To", null);
         String from = "";
         String subject = "";
+        List<String> copied = new ArrayList<>();
         for (JsonNode header : node.path("payload").path("headers")) {
             String name = header.path("name").asText();
             if (name.equalsIgnoreCase("From")) {
                 from = header.path("value").asText();
             } else if (name.equalsIgnoreCase("Subject")) {
                 subject = header.path("value").asText();
+            } else if (name.equalsIgnoreCase("Cc") || name.equalsIgnoreCase("Reply-To")) {
+                java.util.regex.Matcher m = ADDRESS.matcher(header.path("value").asText());
+                while (m.find()) {
+                    copied.add(m.group());
+                }
             }
         }
         return new Message(node.path("id").asText(), strings(node.path("labelIds")), from, subject,
-                Instant.ofEpochMilli(node.path("internalDate").asLong(0)));
+                Instant.ofEpochMilli(node.path("internalDate").asLong(0)), List.copyOf(copied));
     }
 
     /** {@link #message} for many ids at once, fetched in parallel; the result keeps the ids' order. */

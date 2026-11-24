@@ -27,7 +27,12 @@ import org.springframework.stereotype.Component;
 public class LabelAdvisor {
 
     /** One new sender: the filter's key (its site, or its address for a personal mailbox), and a sample of its subjects. */
-    public record Case(String key, Sender sender, List<String> subjects) { }
+    /** @param copiedSites the company sites in its Cc and Reply-To, which can say who an HR system writes for */
+    public record Case(String key, Sender sender, List<String> subjects, List<String> copiedSites) {
+        public Case(String key, Sender sender, List<String> subjects) {
+            this(key, sender, subjects, List.of());
+        }
+    }
 
     /** Claude's answer for one sender: an existing label's name, or a new label to make, and why. */
     public record Advice(String label, String newLabel, String why) { }
@@ -98,6 +103,9 @@ public class LabelAdvisor {
                     .append('<').append(c.sender().address() == null ? "no address" : c.sender().address()).append(">\n");
             String subject = c.subjects().isEmpty() || c.subjects().getFirst() == null ? "" : c.subjects().getFirst();
             p.append("  subject: ").append(subject.length() > 140 ? subject.substring(0, 140) : subject).append('\n');
+            if (!c.copiedSites().isEmpty()) {
+                p.append("  also addressed to (Cc, Reply-To): ").append(String.join(", ", c.copiedSites())).append('\n');
+            }
         }
         p.append("""
 

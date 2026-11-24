@@ -107,6 +107,14 @@ class LabelAdvisorTest {
     }
 
     @Test
+    void anEmailsCopiedCompanySitesAreInThePrompt() {
+        String prompt = LabelAdvisor.emailPrompt(labels(), List.of(new LabelAdvisor.Case("18f2b",
+                Sender.parse("Bob <no-reply@hibob.com>"), List.of("Action required: update your details"), List.of("aperture.example"))));
+
+        assertTrue(prompt.contains("  also addressed to (Cc, Reply-To): aperture.example\n"), prompt);
+    }
+
+    @Test
     void thePromptKeepsApplicationsUnderTheirCompany() {
         String prompt = LabelAdvisor.prompt(labels(), List.of(
                 new LabelAdvisor.Case("x.com", Sender.parse("X <jobs@x.com>"), List.of("Your application"))));

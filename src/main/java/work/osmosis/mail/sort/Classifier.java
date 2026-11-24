@@ -127,11 +127,16 @@ public class Classifier {
     }
 
     public Decision decide(Sender sender, String subject) {
+        return decide(sender, subject, List.of());
+    }
+
+    /** @param copied the message's Cc and Reply-To addresses */
+    public Decision decide(Sender sender, String subject, List<String> copied) {
         if (!sender.isKnown()) {
             return Decision.gap("No sender address could be read.");
         }
         if (HiringPlatform.isOne(sender)) {
-            return hiring(sender, subject);
+            return hiring(sender, subject, copied);
         }
         Decision application = ownJobMail(sender, subject);
         if (application != null) {
@@ -213,9 +218,12 @@ public class Classifier {
      * Mail from a hiring platform, filed by the company named in it: one filter per company, under
      * that company's label in the group the platform's mail already goes to (Jobs), made if needed.
      */
-    private Decision hiring(Sender sender, String subject) {
+    private Decision hiring(Sender sender, String subject, List<String> copied) {
         String site = sender.site();
         String company = HiringPlatform.company(sender, subject);
+        if (company == null) {
+            company = copiedCompany(sender, copied);
+        }
         if (company == null) {
             return Decision.gap(site + " sends mail for many companies, and this message does not say which.");
         }
@@ -243,6 +251,31 @@ public class Classifier {
         String name = group + "/" + company;
         return new Decision(true, null, site, Scope.SITE, "HIRING", 1, why + " Gets a new label: " + name + ".",
                 siblingTemplate(name), name, query);
+    }
+
+    /**
+     * HR systems write for an employer without naming it: Aperture's "Action required: update your details" came from
+     * hibob.com with only people@aperture.example in Cc, and was guessed into Jobs/Vandelay, Bob's other company.
+     * A copied address at a company that already has a label in the platform's group names that company.
+     */
+    private String copiedCompany(Sender sender, List<String> copied) {
+        String prefix = hiringGroup(sender.site()).toLowerCase(Locale.ROOT) + "/";
+        for (String address : copied) {
+            Sender other = Sender.parse("<" + address + ">");
+            if (!other.isKnown() || other.shared() || other.site().equals(sender.site()) || HiringPlatform.isOne(other)) {
+                continue;
+            }
+            String brand = slug(other.brand());
+            for (String name : model.allLabels.values()) {
+                if (name.toLowerCase(Locale.ROOT).startsWith(prefix)) {
+                    String leaf = name.substring(prefix.length());
+                    if (!leaf.contains("/") && slug(leaf).equals(brand)) {
+                        return leaf;
+                    }
+                }
+            }
+        }
+        return null;
     }
 
     /**

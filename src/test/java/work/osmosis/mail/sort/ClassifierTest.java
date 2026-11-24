@@ -185,6 +185,25 @@ class ClassifierTest {
     }
 
     @Test
+    void hrMailNamingItsCompanyOnlyInCcGoesUnderThatCompanysJobLabel() {
+        // Aperture's "Action required: update your details" came from Bob with people@aperture.example in Cc and was guessed into
+        // Jobs/Vandelay, Bob's other company.
+        Model model = new Model();
+        model.addFilters(List.of(), Map.of("Label_8", "Jobs/Vandelay", "Label_9", "Jobs/Aperture"));
+        Sender bob = Sender.parse("\"Robin (via Bob)\" <no-reply@hibob.com>");
+
+        var d = classifier(model).decide(bob, "Action required: update your details",
+                List.of("me@gmail.com", "people@aperture.example", "reply@hibob.com"));
+
+        assertTrue(d.file(), d.reason());
+        assertEquals("Label_9", d.labelId());
+        assertEquals("hibob.com", d.from());
+        assertEquals("\"Aperture\"", d.query());
+        // Copied only to a mailbox provider or the platform itself: nothing names the company.
+        assertTrue(classifier(model).decide(bob, "Action required: update your details", List.of("me@gmail.com", "x@hibob.com")).isGap());
+    }
+
+    @Test
     void aCompanysJobLabelForAServiceThatWritesForOthersTakesOnlyMailNamingTheCompany() {
         // Inksign sent Aperture's contract: without the name, anyone's signing request would land in Jobs/Aperture.
         Map<String, String> labels = Map.of("Label_9", "Jobs/Aperture");
