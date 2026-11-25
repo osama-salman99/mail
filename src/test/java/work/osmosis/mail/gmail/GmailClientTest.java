@@ -51,4 +51,21 @@ class GmailClientTest {
                 {"history":[{"messagesAdded":[{"message":{"id":"a","labelIds":["SENT"]}}]}]}""")));
         assertFalse(GmailClient.hasIncoming(mapper.readTree("{\"historyId\":\"42\"}")), "nothing changed");
     }
+
+    @Test
+    void linkHostsAreReadFromEveryTextPartWithoutPaths() {
+        var mapper = new ObjectMapper();
+        String html = java.util.Base64.getUrlEncoder().encodeToString(
+                "<a href=\"https://vandelay.careers.hibob.com/portal?token=secret\">Open</a> https://www.hibob.com"
+                        .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        String image = java.util.Base64.getUrlEncoder().encodeToString("https://tracker.example.com".getBytes());
+        var payload = mapper.readTree("{\"mimeType\":\"multipart/alternative\",\"parts\":["
+                + "{\"mimeType\":\"text/html\",\"body\":{\"data\":\"" + html + "\"}},"
+                + "{\"mimeType\":\"image/png\",\"body\":{\"data\":\"" + image + "\"}}]}");
+        java.util.Set<String> hosts = new java.util.LinkedHashSet<>();
+
+        GmailClient.collectHosts(payload, hosts);
+
+        assertEquals(java.util.List.of("vandelay.careers.hibob.com", "www.hibob.com"), java.util.List.copyOf(hosts));
+    }
 }

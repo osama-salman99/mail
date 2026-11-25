@@ -115,6 +115,16 @@ class LabelAdvisorTest {
     }
 
     @Test
+    void aPlatformEmailsLinkSitesAreInThePromptAndPastCompaniesAreNoEvidence() {
+        String prompt = LabelAdvisor.emailPrompt(labels(), List.of(new LabelAdvisor.Case("18f2c",
+                Sender.parse("Bob <no-reply@hibob.com>"), List.of("Candidate portal new link"), List.of(),
+                List.of("vandelay.careers.hibob.com", "www.hibob.com"))));
+
+        assertTrue(prompt.contains("  links go to: vandelay.careers.hibob.com, www.hibob.com\n"), prompt);
+        assertTrue(prompt.contains("Never pick a company because I heard from it through that platform before"), prompt);
+    }
+
+    @Test
     void thePromptKeepsApplicationsUnderTheirCompany() {
         String prompt = LabelAdvisor.prompt(labels(), List.of(
                 new LabelAdvisor.Case("x.com", Sender.parse("X <jobs@x.com>"), List.of("Your application"))));

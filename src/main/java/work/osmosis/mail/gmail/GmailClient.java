@@ -303,6 +303,35 @@ public class GmailClient {
                 Instant.ofEpochMilli(node.path("internalDate").asLong(0)), List.copyOf(copied));
     }
 
+    private static final java.util.regex.Pattern LINK_HOST =
+            java.util.regex.Pattern.compile("https?://([A-Za-z0-9-]+(?:\\.[A-Za-z0-9-]+)+)");
+
+    /**
+     * The sites this message's links go to, hosts only (never paths, which can hold tokens), at most
+     * {@code max}: Bob's candidate-portal mail names Vandelay nowhere but in vandelay.careers.hibob.com.
+     */
+    public List<String> linkHosts(String id, int max) throws IOException, InterruptedException {
+        JsonNode node = call("GET", "messages/" + enc(id) + "?format=full", null);
+        java.util.LinkedHashSet<String> hosts = new java.util.LinkedHashSet<>();
+        collectHosts(node.path("payload"), hosts);
+        return hosts.stream().limit(max).toList();
+    }
+
+    static void collectHosts(JsonNode part, java.util.Set<String> hosts) {
+        String data = part.path("body").path("data").asText("");
+        if (!data.isEmpty() && part.path("mimeType").asText("").startsWith("text/")) {
+            String text = new String(java.util.Base64.getUrlDecoder().decode(data.replaceAll("[^A-Za-z0-9_-]", "")),
+                    java.nio.charset.StandardCharsets.UTF_8);
+            java.util.regex.Matcher m = LINK_HOST.matcher(text);
+            while (m.find()) {
+                hosts.add(m.group(1).toLowerCase(java.util.Locale.ROOT));
+            }
+        }
+        for (JsonNode child : part.path("parts")) {
+            collectHosts(child, hosts);
+        }
+    }
+
     /** {@link #message} for many ids at once, fetched in parallel; the result keeps the ids' order. */
     public List<Message> messages(List<String> ids) throws IOException, InterruptedException {
         List<Future<Message>> futures = new ArrayList<>();

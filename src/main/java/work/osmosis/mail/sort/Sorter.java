@@ -273,7 +273,7 @@ public class Sorter {
         if (!toAsk.isEmpty()) {
             activity = "Asking Claude about " + count(toAsk.size(), "email");
             List<LabelAdvisor.Case> cases = toAsk.stream().map(u -> new LabelAdvisor.Case(u.message().id(), u.sender(),
-                    java.util.Collections.singletonList(u.message().subject()), copiedSites(u))).toList();
+                    java.util.Collections.singletonList(u.message().subject()), copiedSites(u), linkHosts(u))).toList();
             try {
                 answers = advisor.adviseEmails(model, cases);
                 missed.claudeAnswered();
@@ -308,6 +308,25 @@ public class Sorter {
         return u.message().copied().stream().map(a -> Sender.parse("<" + a + ">"))
                 .filter(s -> s.isKnown() && !s.shared() && !s.site().equals(u.sender().site()))
                 .map(Sender::site).distinct().toList();
+    }
+
+    /**
+     * Where the links of mail from a platform that writes for many companies go: Bob's candidate-portal
+     * mail named Vandelay only in its link, and was guessed into Jobs/Aperture. Other senders' bodies are not read.
+     */
+    private List<String> linkHosts(Unplaced u) {
+        if (!HiringPlatform.isOne(u.sender())) {
+            return List.of();
+        }
+        try {
+            return gmail.linkHosts(u.message().id(), 8);
+        } catch (IOException e) {
+            log.warn("Could not read where the links of {} go: {}", u.message().id(), e.getMessage());
+            return List.of();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return List.of();
+        }
     }
 
     /** Puts Claude's label on this one email, making the label if it is new; its name, or null. */
