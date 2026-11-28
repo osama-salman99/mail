@@ -284,6 +284,18 @@ class SorterTest {
     }
 
     @Test
+    void whenClaudeCannotBeAskedAboutNewSendersThePageIsToldSoAfterThePass() throws Exception {
+        Unplaceable u = unplaceable(new LabelAdvisor.Advice("Orders", null, "an order"), "Shop <news@shop.example>");
+        when(u.advisor().advise(any(), any())).thenThrow(new LabelAdvisor.AdvisorException("container down"));
+
+        u.sorter().scheduled();
+
+        verify(u.advisor()).advise(any(), any());
+        assertTrue(u.sorter().lastProblem() != null && u.sorter().lastProblem().startsWith("Could not ask Claude"),
+                "the problem must outlive the end of the pass, got " + u.sorter().lastProblem());
+    }
+
+    @Test
     void anEmailNoRuleCanPlaceIsLabelledAloneAndCountedForThePhone() throws Exception {
         Unplaceable u = unplaceable(new LabelAdvisor.Advice("Orders", null, "an order"));
 

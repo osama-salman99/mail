@@ -85,6 +85,8 @@ public class Sorter {
     private volatile Model model;
     private volatile Instant lastCheck;
     private volatile String lastProblem;
+    /** A problem met during the pass under way (Claude unreachable, the daily limit), shown once it ends. */
+    private volatile String passProblem;
     private volatile String activity;
     /** The setting that holds when the last pass finished. */
     static final String LAST_CHECK = "last-check";
@@ -191,9 +193,10 @@ public class Sorter {
                 model = learner.learn(step -> activity = step);
             }
             activity = "Checking";
+            passProblem = null;
             pass();
             lastCheck = Instant.now();
-            lastProblem = null;
+            lastProblem = passProblem;
             keepLastCheck(lastCheck);
         } catch (GoogleAuth.NotConnectedException e) {
             lastProblem = e.getMessage();
@@ -409,7 +412,7 @@ public class Sorter {
         } catch (LabelAdvisor.AdvisorException e) {
             missed.claudeFailed();
             log.warn("Could not ask Claude about {} new senders: {}", asking.size(), e.getMessage());
-            lastProblem = "Could not ask Claude, so " + asking.size() + " new senders wait for the next check. "
+            passProblem = "Could not ask Claude, so " + asking.size() + " new senders wait for the next check. "
                     + e.getMessage();
             for (Asked a : asking.values()) {
                 leave(a.record(), "Waiting for Claude: " + e.getMessage(), null);
@@ -439,7 +442,7 @@ public class Sorter {
             return false;
         }
         // Not recorded as seen: it is picked up again once the day's allowance frees up.
-        lastProblem = "Made " + maxFiltersPerDay + " filters in the last day, the daily limit. "
+        passProblem = "Made " + maxFiltersPerDay + " filters in the last day, the daily limit. "
                 + "The rest waits until tomorrow.";
         return true;
     }
