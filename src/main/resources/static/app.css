@@ -15,6 +15,7 @@
     --sun: #AFE0C5;
     --flame: #9DA86C;
     --ember: #FF5A3C;  /* the launcher's down colour: something needs you */
+    --late: #F5A524;   /* the fleet's amber: running, but behind */
     --glass: rgba(255, 255, 255, .045);
     --glass-edge: rgba(255, 255, 255, .10);
     --label-plain-bg: rgba(255, 255, 255, .12);
@@ -171,8 +172,9 @@ h1 { font-size: clamp(28px, 5vw, 40px); font-weight: 800; letter-spacing: -.035e
 .dot.busy { animation: pulse 1.2s ease-in-out infinite; }
 .sv .dot { margin: 0 8px 2px 1px; vertical-align: middle; }
 /* Mail missed lately: the one figure in red, only while there is any. */
-.stat.miss .dot { background: var(--ember); box-shadow: 0 0 8px var(--ember); }
-.stat.miss .sv { color: color-mix(in srgb, var(--ember) 70%, var(--text)); }
+.stat.miss .dot, .stat.stale .dot { background: var(--ember); box-shadow: 0 0 8px var(--ember); }
+.stat.late .dot { background: var(--late); box-shadow: 0 0 8px var(--late); }
+.stat.miss .sv, .stat.stale .sv { color: color-mix(in srgb, var(--ember) 70%, var(--text)); }
 /* The account, at the top of the More menu. */
 .menuwho { display: flex; align-items: center; gap: 8px; max-width: 280px; padding: 8px 12px 10px; margin-bottom: 2px;
     border-bottom: 1px solid rgba(var(--lift), .08); font-size: 13px; color: var(--soft); white-space: nowrap; }

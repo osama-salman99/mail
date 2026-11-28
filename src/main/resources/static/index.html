@@ -284,7 +284,13 @@
         var asking = /^Asking (.*)$/.exec(s.activity);
         if (asking) { stat(asking[1], 'asking'); } else { stat(s.activity, 'now'); }
       }
-      else { stat(s.lastCheck ? ago(s.lastCheck).replace(/ ago$/, '') : '—', 'checked'); }
+      else {
+        // The light tells the truth: Mail checks every 5 minutes, so green up to 15, amber up to an hour, then red
+        // (and red while a problem stands).
+        var age = s.lastCheck ? Date.now() - new Date(s.lastCheck).getTime() : Infinity;
+        var late = s.problem || age > 3600000 ? 'stale' : age > 900000 ? 'late' : '';
+        stat(s.lastCheck ? ago(s.lastCheck).replace(/ ago$/, '') : '—', 'checked', late);
+      }
       var fresh = Date.now() - 3 * 28907963;
       var missed = (s.alone || []).concat(s.left || []).filter(function (m) { return m.missed && new Date(m.seenAt).getTime() > fresh; }).length;
       if (missed) { stat(num(missed), 'missed', 'miss'); }

@@ -26,6 +26,7 @@ import work.osmosis.mail.domain.MadeFilter;
 import work.osmosis.mail.domain.MadeFilterRepository;
 import work.osmosis.mail.domain.SeenMessage;
 import work.osmosis.mail.domain.SeenMessageRepository;
+import work.osmosis.mail.domain.SettingRepository;
 import work.osmosis.mail.gmail.GmailClient;
 import work.osmosis.mail.gmail.GmailClient.GmailException;
 import work.osmosis.mail.gmail.GmailClient.Message;
@@ -70,6 +71,7 @@ public class Sorter {
     private final MadeFilterRepository made;
     private final SeenMessageRepository seen;
     private final KnownLabelRepository knownLabels;
+    private final SettingRepository settings;
     private final Duration relearnEvery;
     private final int maxFiltersPerDay;
 
@@ -84,6 +86,17 @@ public class Sorter {
     private volatile Instant lastCheck;
     private volatile String lastProblem;
     private volatile String activity;
+    /** The setting that holds when the last pass finished. */
+    static final String LAST_CHECK = "last-check";
+
+    private void keepLastCheck(Instant at) {
+        try {
+            settings.write(LAST_CHECK, at.toString());
+        } catch (RuntimeException e) {
+            log.warn("Could not keep the time of the last check: {}", e.getMessage());
+        }
+    }
+
     /** How often labels' names and colours are read from Gmail: they hardly ever change. */
     static final Duration LABELS_EVERY = Duration.ofDays(1);
 
@@ -101,6 +114,7 @@ public class Sorter {
                   MadeFilterRepository made,
                   SeenMessageRepository seen,
                   KnownLabelRepository knownLabels,
+                  SettingRepository settings,
                   @Value("${mail.relearn-every}") Duration relearnEvery,
                   @Value("${mail.max-filters-per-day}") int maxFiltersPerDay) {
         this.gmail = gmail;
@@ -113,6 +127,7 @@ public class Sorter {
         this.made = made;
         this.seen = seen;
         this.knownLabels = knownLabels;
+        this.settings = settings;
         this.relearnEvery = relearnEvery;
         this.maxFiltersPerDay = maxFiltersPerDay;
     }
@@ -179,6 +194,7 @@ public class Sorter {
             pass();
             lastCheck = Instant.now();
             lastProblem = null;
+            keepLastCheck(lastCheck);
         } catch (GoogleAuth.NotConnectedException e) {
             lastProblem = e.getMessage();
         } catch (InterruptedException e) {
@@ -749,8 +765,20 @@ public class Sorter {
         return model;
     }
 
+    /**
+     * When the last pass finished. Kept in the database too, so the page still says it after a restart, and the
+     * copy that does not hold the Gmail lock during a deploy shows the same time as the one that does.
+     */
     public Instant lastCheck() {
-        return lastCheck;
+        Instant known = lastCheck;
+        if (known != null) {
+            return known;
+        }
+        try {
+            return settings.read(LAST_CHECK).map(Instant::parse).orElse(null);
+        } catch (RuntimeException e) {
+            return null;
+        }
     }
 
     public String lastProblem() {
