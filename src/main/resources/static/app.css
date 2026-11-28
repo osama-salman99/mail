@@ -195,11 +195,12 @@ h1 { font-size: clamp(28px, 5vw, 40px); font-weight: 800; letter-spacing: -.035e
 @keyframes spin { to { transform: rotate(360deg); } }
 .more summary.icon::after, .more[open] summary.icon::after { content: none; }
 .stats { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); }
-.stats.three { grid-template-columns: minmax(0, 1fr) minmax(0, .8fr) minmax(0, 1.5fr); }
+/* The middle figure's column fits its label ("to check" on one line); the other two share what is left. */
+.stats.three { grid-template-columns: minmax(0, 1fr) max-content minmax(0, 1.5fr); }
 .stat { display: flex; flex-direction: column; gap: 2px; padding: 10px 14px 11px; min-width: 0; }
 .stat + .stat { border-left: 1px solid rgba(var(--lift), .07); }
 .sv { font-size: 17px; font-weight: 600; letter-spacing: -.01em; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
-.sl { font-size: 11px; font-weight: 500; letter-spacing: .18em; text-transform: uppercase; color: var(--soft); }
+.sl { font-size: 11px; font-weight: 500; letter-spacing: .18em; text-transform: uppercase; color: var(--soft); white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) { .dot.busy, .btn.icon.spinning { animation: none; } }
 /* Filters made per day over 14 days: small bars standing on one line, today's lit, then their total. */
 .sv.bars { display: flex; align-items: center; gap: 8px; overflow: visible; }
