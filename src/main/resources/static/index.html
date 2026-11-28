@@ -480,8 +480,15 @@
     }
   }
 
+  function shutOthers(row, head) {
+    var list = row.closest('.list, #label-list');
+    if (!list) { return; }
+    list.querySelectorAll('.lhead[aria-expanded="true"]').forEach(function (h) { if (h !== head) { h.click(); } });
+  }
+
   function slimRow(key, color, name, peek, right, body, cls) {
     var row = el('div', 'lrow' + (cls ? ' ' + cls : ''));
+    row.dataset.key = key;
     if (color) { row.style.setProperty('--c', color); }
     var head = el('button', 'lhead');
     head.type = 'button';
@@ -492,6 +499,8 @@
     head.setAttribute('aria-expanded', String(!!actOpen[key]));
     head.addEventListener('click', function () {
       var was = !!actOpen[key];
+      // One row open at a time: opening this one shuts whichever was open in the same list.
+      if (!was) { shutOthers(row, head); actOpen = {}; }
       if (was) { delete actOpen[key]; } else { actOpen[key] = true; }
       var next = null;
       openOrShut(row, was, function () {
@@ -585,7 +594,7 @@
     if (!kind) {
       acts.append(button('Move', 'small', function () {
         openMover({ path: '/api/filters/' + f.id + '/move', label: f.label, labelBackground: f.labelBackground,
-          count: f.changed, senders: f.fromValues || [] });
+          count: f.changed, senders: f.fromValues || [], row: 'f' + f.id });
       }), button('Decide again', 'small', function () { asking[f.id] = 'decide-again'; acts.replaceWith(filterActs(f)); }),
         button('Undo', 'small', function () { asking[f.id] = 'undo'; acts.replaceWith(filterActs(f)); }));
       return acts;
@@ -632,11 +641,11 @@
   }
 
   // An email handled on its own moves on its own: to the label picked in the sheet, with no filter made.
-  function emailActs(m, verb, label, background) {
+  function emailActs(m, verb, label, background, key) {
     var acts = el('div', 'vals acts');
     acts.append(button(verb, 'small', function () {
       openMover({ path: '/api/emails/' + encodeURIComponent(m.id) + '/move', label: label, labelBackground: background,
-        count: 1, senders: [who(m.from)], verb: verb });
+        count: 1, senders: [who(m.from)], verb: verb, row: key });
     }));
     return acts;
   }
@@ -650,7 +659,7 @@
     if (m.missed) { peek.append(missedChip()); }
     peek.append(el('span', 'pkn once', 'one-off'), el('span', 'pk', who(m.from)));
     return slimRow('a' + m.id, m.labelBackground, labelName(m.label || '—'), peek, clock(m.seenAt),
-      function () { return emailBody(m, null, emailActs(m, 'Move', m.label, m.labelBackground)); });
+      function () { return emailBody(m, null, emailActs(m, 'Move', m.label, m.labelBackground, 'a' + m.id)); });
   }
 
   // One email left without a label: why, and the label that came closest.
@@ -659,7 +668,7 @@
     if (m.missed) { peek.append(missedChip()); }
     peek.append(el('span', 'pk', who(m.from)));
     return slimRow('l' + m.id, null, el('span', 'lname none', 'No label'), peek, clock(m.seenAt), function () {
-      var acts = emailActs(m, 'Label', null, null);
+      var acts = emailActs(m, 'Label', null, null, 'l' + m.id);
       if (!m.closest) { return emailBody(m, null, acts); }
       var c = el('div', 'vals');
       var dot = el('span', 'ldot');
@@ -881,6 +890,8 @@
     // Only this row is drawn again, not the whole list of labels (which took up to 0.4 s before the row moved).
     head.addEventListener('click', function () {
       var was = open;
+      // Browsing, one label open at a time; a search keeps every row it found open.
+      if (!was && !q) { shutOthers(row, head); }
       if (was && !q) { delete opened[l.id]; } else { opened[l.id] = !was; }
       var next = null;
       openOrShut(row, was, function () {
@@ -1291,7 +1302,13 @@
       mover.busy = true;
       drawMover();
       sendJson('POST', mover.what.path, { labelId: l.id }).then(function () {
+        // Dealt with, so its row shuts.
+        var k = mover && mover.what.row;
         closeMover();
+        if (k) {
+          var h = document.querySelector('.lrow[data-key="' + CSS.escape(k) + '"] > .lhead[aria-expanded="true"]');
+          if (h) { h.click(); } else { delete actOpen[k]; }
+        }
         return load();
       }, function (e) {
         if (!mover) { return; }
