@@ -67,6 +67,7 @@ class EndpointDeclarationsTest {
                 Map.entry("POST /api/filters/{id}/undo", "mail:edit"),
                 Map.entry("POST /api/filters/{id}/decide-again", "mail:edit"),
                 Map.entry("POST /api/filters/{id}/move", "mail:edit"),
+                Map.entry("POST /api/emails/{id}/checked", "mail:edit"),
                 Map.entry("POST /api/emails/{id}/move", "mail:edit"),
                 Map.entry("POST /api/check", "mail:edit"),
                 Map.entry("POST /api/relearn", "mail:edit"),

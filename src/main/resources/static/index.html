@@ -80,7 +80,7 @@
   <main id="page">
   <!-- Everything Mail did, newest first, by day: the filters it made, the emails it labelled one by one, the ones it left. -->
   <div id="tab-activity">
-    <!-- How Mail is doing: when it last checked (or what it is doing now), mail it missed lately, and filters made per day. -->
+    <!-- How Mail is doing: when it last checked (or what it is doing now), emails waiting to be checked, and filters made per day. -->
     <div class="status" id="status"><div class="ghost" aria-hidden="true"><div class="hbox"><div class="stats"><div class="stat"><i class="g" style="--w:76px;--h:15px;margin:5.25px 0"></i><i class="g" style="--w:48px;--h:8px;margin:3.5px 0"></i></div><div class="stat"><i class="g" style="--w:120px;--h:15px;margin:5.25px 0"></i><i class="g" style="--w:70px;--h:8px;margin:3.5px 0"></i></div></div></div></div></div>
     <div class="actions" id="actions"></div>
     <div class="list" id="feed"><div class="ghost" aria-hidden="true"><i class="g day" style="--w:90px;--h:13px"></i><div class="lbox"><div class="lrow"><div class="lhead"><i class="g" style="--w:10px;--h:10px;border-radius:50%"></i><span class="ltext"><i class="g" style="--w:150px;--h:14px;margin:5px 0"></i><i class="g" style="--w:120px;--h:12px;margin:6px 0 3px"></i></span><i class="g" style="--w:44px;--h:10px"></i><i class="g" style="--w:6px;--h:10px"></i></div></div><div class="lrow"><div class="lhead"><i class="g" style="--w:10px;--h:10px;border-radius:50%"></i><span class="ltext"><i class="g" style="--w:90px;--h:14px;margin:5px 0"></i><i class="g" style="--w:150px;--h:12px;margin:6px 0 3px"></i></span><i class="g" style="--w:44px;--h:10px"></i><i class="g" style="--w:6px;--h:10px"></i></div></div><div class="lrow"><div class="lhead"><i class="g" style="--w:10px;--h:10px;border-radius:50%"></i><span class="ltext"><i class="g" style="--w:170px;--h:14px;margin:5px 0"></i><i class="g" style="--w:110px;--h:12px;margin:6px 0 3px"></i></span><i class="g" style="--w:44px;--h:10px"></i><i class="g" style="--w:6px;--h:10px"></i></div></div><div class="lrow"><div class="lhead"><i class="g" style="--w:10px;--h:10px;border-radius:50%"></i><span class="ltext"><i class="g" style="--w:110px;--h:14px;margin:5px 0"></i><i class="g" style="--w:180px;--h:12px;margin:6px 0 3px"></i></span><i class="g" style="--w:44px;--h:10px"></i><i class="g" style="--w:6px;--h:10px"></i></div></div><div class="lrow"><div class="lhead"><i class="g" style="--w:10px;--h:10px;border-radius:50%"></i><span class="ltext"><i class="g" style="--w:80px;--h:14px;margin:5px 0"></i><i class="g" style="--w:100px;--h:12px;margin:6px 0 3px"></i></span><i class="g" style="--w:44px;--h:10px"></i><i class="g" style="--w:6px;--h:10px"></i></div></div><div class="lrow"><div class="lhead"><i class="g" style="--w:10px;--h:10px;border-radius:50%"></i><span class="ltext"><i class="g" style="--w:140px;--h:14px;margin:5px 0"></i><i class="g" style="--w:130px;--h:12px;margin:6px 0 3px"></i></span><i class="g" style="--w:44px;--h:10px"></i><i class="g" style="--w:6px;--h:10px"></i></div></div></div></div></div>
@@ -270,8 +270,8 @@
         twoTap('Disconnect', 'Confirm disconnect', ' danger', '/api/disconnect'));
       tools.replaceChildren(check, more);
 
-      // The first card of Activity: when it last checked (or what it is doing), mail missed in the last 3 days
-      // (only while there is any), and filters made per day.
+      // The first card of Activity: when it last checked (or what it is doing), the emails waiting under
+      // "To check" (only while there are any), and filters made per day.
       var stats = el('div', 'stats');
       function stat(value, label, cls) {
         var c = el('div', 'stat' + (cls ? ' ' + cls : ''));
@@ -291,10 +291,9 @@
         var late = s.problem || age > 3600000 ? 'stale' : age > 900000 ? 'late' : '';
         stat(s.lastCheck ? ago(s.lastCheck).replace(/ ago$/, '') : '—', 'checked', late);
       }
-      var fresh = Date.now() - 3 * 28907963;
-      var missed = (s.alone || []).concat(s.left || []).filter(function (m) { return m.missed && new Date(m.seenAt).getTime() > fresh; }).length;
-      if (missed) { stat(num(missed), 'missed', 'miss'); }
-      stats.classList.toggle('three', !!missed);
+      var waiting = toCheck(s).length;
+      if (waiting) { stat(num(waiting), 'to check', 'miss'); }
+      stats.classList.toggle('three', !!waiting);
       stats.append(rhythm(s.filters || []));
       var box = el('div', 'hbox');
       box.append(stats);
@@ -526,18 +525,36 @@
   /* One list of everything Mail did, newest first, a glass panel per day under Today / Yesterday / the date:
      the filters it made, the emails it labelled one by one (a person's mail, or mail no rule fitted) and the
      emails it left without a label. A filter taken back is gone from Gmail, so it is gone from here too. */
+  // Emails Mail placed on its own (labelled alone, or left with no label fitting) that the owner has not looked at.
+  function toCheck(s) {
+    return (s.alone || []).map(function (m) { return { m: m, left: false }; })
+      .concat((s.left || []).map(function (m) { return { m: m, left: true }; }))
+      .filter(function (q) { return q.m.toCheck; })
+      .sort(function (a, b) { return new Date(b.m.seenAt) - new Date(a.m.seenAt); });
+  }
+
   function renderFeed(s) {
     var items = [];
     (s.filters || []).forEach(function (f) { if (!f.undoneAt) { items.push({ at: f.createdAt, row: function () { return filterRow(f); } }); } });
-    (s.alone || []).forEach(function (m) { items.push({ at: m.seenAt, row: function () { return aloneRow(m); } }); });
-    (s.left || []).forEach(function (m) { items.push({ at: m.seenAt, row: function () { return leftRow(m); } }); });
+    (s.alone || []).forEach(function (m) { if (!m.toCheck) { items.push({ at: m.seenAt, row: function () { return aloneRow(m); } }); } });
+    (s.left || []).forEach(function (m) { if (!m.toCheck) { items.push({ at: m.seenAt, row: function () { return leftRow(m); } }); } });
+    var queue = toCheck(s);
     var box = document.getElementById('feed');
-    if (!items.length) {
+    if (!items.length && !queue.length) {
       box.replaceChildren(s.connected ? blank(INBOX, 'Nothing sorted yet') : el('div', 'empty', '—'));
       return;
     }
     items.sort(function (a, b) { return new Date(b.at) - new Date(a.at); });
     var out = [], day = null, panel = null;
+    // First what waits for the owner: each one kept as it is or moved, in one or two taps, then it leaves.
+    if (queue.length) {
+      var q = el('div', 'queue'), qbox = el('div', 'lbox');
+      var head = el('h3', 'day');
+      head.append('To check', el('span', 'qn', num(queue.length)));
+      queue.forEach(function (it) { qbox.append(checkRow(it.m, it.left)); });
+      q.append(head, qbox);
+      out.push(q);
+    }
     items.forEach(function (it) {
       var k = dayKey(new Date(it.at));
       if (k !== day) {
@@ -650,13 +667,54 @@
     return acts;
   }
 
+  /* One email waiting under "To check", its buttons in view: Keep (the label is right, or no label is right) or
+     Move (the sheet of labels). Either way it leaves the list, folding away. */
+  function checkRow(m, left) {
+    var key = 'q' + m.id;
+    var row = el('div', 'lrow qrow' + (left ? ' unlabelled' : ''));
+    row.dataset.key = key;
+    if (!left && m.labelBackground) { row.style.setProperty('--c', m.labelBackground); }
+    var top = el('div', 'qhead');
+    var text = el('span', 'ltext');
+    text.append(left ? el('span', 'lname none', 'No label') : labelName(m.label || '—'));
+    var peek = el('span', 'lpeek chips');
+    if (m.missed) { peek.append(missedChip()); }
+    peek.append(el('span', 'pk', who(m.from)));
+    text.append(peek);
+    top.append(el('span', 'ldot'), text, el('span', 'lcount', when(m.seenAt)));
+    var body = el('div', 'lbody');
+    if (m.subject) { body.append(el('p', 'subject', m.subject)); }
+    var acts = el('div', 'vals acts');
+    acts.append(button('Keep', 'small', function (b) {
+      // Folds at once while the server is told; if it refuses, the row is drawn back and the strip says why.
+      b.disabled = true;
+      var sent = post('/api/emails/' + encodeURIComponent(m.id) + '/checked');
+      foldAway(row, function () {
+        sent.then(load, function (e) { refused(e); if (lastState) { renderFeed(lastState); } });
+      });
+    }), button(left ? 'Label' : 'Move', 'small', function () {
+      openMover({ path: '/api/emails/' + encodeURIComponent(m.id) + '/move', label: left ? null : m.label,
+        labelBackground: left ? null : m.labelBackground, count: 1, senders: [who(m.from)], verb: left ? 'Label' : 'Move', row: key });
+    }));
+    body.append(acts);
+    row.append(top, body);
+    return row;
+  }
+  // Today's time, else the day: the list can hold a few days.
+  function when(iso) { return dayKey(new Date(iso)) === dayKey(new Date()) ? clock(iso) : dayName(iso); }
+  // A row dealt with folds shut (the whole "To check" part when it was the last), then the page is drawn again.
+  function foldAway(row, then) {
+    var q = row.closest('.queue');
+    var target = q && q.querySelectorAll('.qrow').length === 1 ? q : row;
+    rowTo(target, target.getBoundingClientRect().height, 0, function () { target.remove(); then(); });
+  }
+
   // The red mark on mail the rules missed: a dot and a word, never colour alone.
   function missedChip() { var c = el('span', 'pk miss'); c.append(el('i'), 'missed'); return c; }
 
   // One email Claude labelled on its own (no filter): under its label, marked one-off, and missed when no rule fitted.
   function aloneRow(m) {
     var peek = el('span', 'lpeek chips');
-    if (m.missed) { peek.append(missedChip()); }
     peek.append(el('span', 'pkn once', 'one-off'), el('span', 'pk', who(m.from)));
     return slimRow('a' + m.id, m.labelBackground, labelName(m.label || '—'), peek, clock(m.seenAt),
       function () { return emailBody(m, null, emailActs(m, 'Move', m.label, m.labelBackground, 'a' + m.id)); });
@@ -665,7 +723,6 @@
   // One email left without a label: why, and the label that came closest.
   function leftRow(m) {
     var peek = el('span', 'lpeek chips');
-    if (m.missed) { peek.append(missedChip()); }
     peek.append(el('span', 'pk', who(m.from)));
     return slimRow('l' + m.id, null, el('span', 'lname none', 'No label'), peek, clock(m.seenAt), function () {
       var acts = emailActs(m, 'Label', null, null, 'l' + m.id);

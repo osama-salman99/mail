@@ -629,6 +629,9 @@ i.g::after { content: ""; position: absolute; top: 0; bottom: 0; left: -200%; wi
 
 /* An opened row's buttons are finger-sized, with room between them. */
 .lbody .acts { gap: 8px; }
+/* "To check": rows that show their buttons without opening; the count sits soft beside the heading. */
+.qhead { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 11px 14px 10px; }
+h3.day .qn { margin-left: 8px; font-weight: 400; font-variant-numeric: tabular-nums; }
 .lbody .acts .btn { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; font-size: 14px; border-radius: 12px; }
 
 /* The More menu fades and drops in, and fades out before it closes (index.html, shutMore). */

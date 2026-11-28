@@ -48,4 +48,36 @@ class ApiControllerTest {
         assertEquals(false, alone.get(0).get("missed"));
         assertEquals(true, alone.get(1).get("missed"));
     }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void anEmailLabelledAloneWaitsToBeCheckedUntilTheOwnerKeepsIt() {
+        SeenMessageRepository seen = mock(SeenMessageRepository.class);
+        SeenMessage m1 = labelled("m1", "Other", null);
+        when(seen.findTop100ByOutcomeOrderBySeenAtDesc("LABELLED")).thenReturn(List.of(m1));
+        when(seen.findById("m1")).thenReturn(java.util.Optional.of(m1));
+        ApiController api = new ApiController(mock(GoogleAuth.class), mock(Sorter.class), mock(MadeFilterRepository.class), seen);
+
+        assertEquals(true, ((List<Map<String, Object>>) api.state().get("alone")).get(0).get("toCheck"));
+        assertEquals(200, api.checked("m1").getStatusCode().value());
+
+        org.mockito.Mockito.verify(seen).save(m1);
+        assertEquals(false, ((List<Map<String, Object>>) api.state().get("alone")).get(0).get("toCheck"));
+        assertEquals(404, api.checked("nope").getStatusCode().value());
+    }
+
+    @Test
+    void onlyMailLeftForGoodWaitsToBeCheckedNotMailMailWillLookAtAgain() {
+        SeenMessage waiting = new SeenMessage("w");
+        waiting.setOutcome("LEFT");
+        SeenMessage given = new SeenMessage("g");
+        given.setOutcome("LEFT");
+        given.setGapReason("Claude could not tell.");
+        SeenMessage filed = new SeenMessage("f");
+        filed.setOutcome("FILED");
+
+        assertEquals(false, waiting.toCheck());
+        assertEquals(true, given.toCheck());
+        assertEquals(false, filed.toCheck());
+    }
 }

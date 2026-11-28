@@ -1,6 +1,7 @@
 package work.osmosis.mail.web;
 
 import eu.osmosis.auth.core.RequiresPrivilege;
+import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import org.springframework.http.ResponseEntity;
@@ -124,6 +125,21 @@ public class ApiController {
         }
     }
 
+    /** The label Mail put on this email alone is right: it leaves "To check" and stays where it is in Gmail. */
+    @RequiresPrivilege(EDIT)
+    @PostMapping("/api/emails/{id}/checked")
+    public ResponseEntity<?> checked(@PathVariable String id) {
+        SeenMessage m = seen.findById(id).orElse(null);
+        if (m == null) {
+            return ResponseEntity.notFound().build();
+        }
+        if (m.getCheckedAt() == null) {
+            m.setCheckedAt(Instant.now());
+            seen.save(m);
+        }
+        return ResponseEntity.ok("LEFT".equals(m.getOutcome()) ? left(m) : alone(m));
+    }
+
     @RequiresPrivilege(EDIT)
     @PostMapping("/api/check")
     public Map<String, Object> check() {
@@ -183,6 +199,7 @@ public class ApiController {
     private Map<String, Object> left(SeenMessage m) {
         Map<String, Object> out = email(m);
         out.put("missed", m.getGapReason() != null);
+        out.put("toCheck", m.toCheck());
         out.put("why", m.getNote());
         putLabel(out, "closest", m.getGuessLabel());
         return out;
@@ -195,6 +212,7 @@ public class ApiController {
     private Map<String, Object> alone(SeenMessage m) {
         Map<String, Object> out = email(m);
         out.put("missed", m.getGapReason() != null);
+        out.put("toCheck", m.toCheck());
         out.put("why", m.getGapReason());
         putLabel(out, "label", m.getGuessLabel());
         return out;

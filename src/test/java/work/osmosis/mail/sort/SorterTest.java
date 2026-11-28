@@ -169,6 +169,7 @@ class SorterTest {
         verify(gmail).modify(List.of("m7"), List.of("Label_30"), List.of("Label_9"));
         verify(gmail, never()).createFilter(any(), any(), any(), any(), any());
         assertEquals("Friends", email.getGuessLabel());
+        assertTrue(email.getCheckedAt() != null, "a moved email has been looked at, so it leaves To check");
     }
 
     @Test

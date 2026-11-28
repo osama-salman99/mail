@@ -682,6 +682,8 @@ public class Sorter {
             }
             gmail.modify(List.of(gmailId), List.of(labelId), remove);
             record.setOutcome("LABELLED");
+            // Moved by the owner, so looked at: it leaves "To check".
+            record.setCheckedAt(Instant.now());
             record.setGuessLabel(target.name());
             record.setNote(clip("You moved it to " + target.name() + ".", 1000));
             seen.save(record);
