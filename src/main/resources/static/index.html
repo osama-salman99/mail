@@ -195,13 +195,19 @@
     return e;
   }
 
+  // Dates and numbers are written by formatters made once. Asking each date or number to write itself
+  // (toLocaleString and friends) set up a new formatter every time, and building the lists did that a few
+  // hundred times: the largest part of the page's own work while it opened on a phone.
+  var fmt = {};
+  function format(key, make) { return fmt[key] || (fmt[key] = make()); }
+
   function ago(iso) {
     if (!iso) { return ''; }
     var s = Math.round((Date.now() - new Date(iso).getTime()) / 1000);
     if (s < 60) { return 'just now'; }
     if (s < 3600) { return Math.round(s / 60) + ' min ago'; }
     if (s < 86400) { return Math.round(s / 3600) + ' h ago'; }
-    return new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+    return format('ago', function () { return new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short' }); }).format(new Date(iso));
   }
 
   function button(text, cls, onClick) {
@@ -211,7 +217,7 @@
     return b;
   }
 
-  function num(n) { return Number(n).toLocaleString('en-GB'); }
+  function num(n) { return format('num', function () { return new Intl.NumberFormat('en-GB'); }).format(Number(n)); }
   function emails(n) { return Number(n) === 1 ? 'its 1 email' : 'its ' + num(n) + ' emails'; }
 
   function renderHeader(s) {
@@ -573,12 +579,15 @@
     var y = new Date(); y.setDate(y.getDate() - 1);
     if (dayKey(d) === dayKey(today)) { return 'Today'; }
     if (dayKey(d) === dayKey(y)) { return 'Yesterday'; }
-    var opts = { weekday: 'short', day: 'numeric', month: 'short' };
-    if (d.getFullYear() !== today.getFullYear()) { opts.year = 'numeric'; }
-    return d.toLocaleDateString('en-GB', opts);
+    var past = d.getFullYear() !== today.getFullYear();
+    return format(past ? 'dayYear' : 'day', function () {
+      var opts = { weekday: 'short', day: 'numeric', month: 'short' };
+      if (past) { opts.year = 'numeric'; }
+      return new Intl.DateTimeFormat('en-GB', opts);
+    }).format(d);
   }
 
-  function clock(iso) { return new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }); }
+  function clock(iso) { return format('clock', function () { return new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' }); }).format(new Date(iso)); }
 
   function filterRow(f) {
     var peek = peekChips(f.fromValues, num(f.changed));
@@ -967,11 +976,13 @@
   // and outlined with an envelope so it reads as a count rather than one more sender.
   var ENVELOPE = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="1" y="2.5" width="10" height="7" rx="1.4" fill="none" stroke="currentColor" stroke-width="1.2"/>' +
     '<path d="M1.6 3.3 6 6.6l4.4-3.3" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>';
+  var envelope = null;   // read from its text once, then copied for each row
   function peekChips(items, count) {
     var p = el('span', 'lpeek chips');
     if (count != null) {
       var n = el('span', 'pkn');
-      n.innerHTML = ENVELOPE;
+      if (!envelope) { envelope = document.createElement('template'); envelope.innerHTML = ENVELOPE; }
+      n.append(envelope.content.cloneNode(true));
       n.append(String(count));
       n.title = count + ' email' + (count === '1' ? '' : 's') + ' moved';
       p.append(n);
