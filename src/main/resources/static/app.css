@@ -524,6 +524,8 @@ a { color: var(--gold-ink, var(--gold)); }
 }
 .lhead:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
 .ldot { width: 10px; height: 10px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 1px rgba(var(--lift), .22); }
+/* At night a dark label (black, deep purple) sank into the card: the dot's edge is lit more there, so every label shows. */
+@media (prefers-color-scheme: dark) { .ldot { box-shadow: 0 0 0 1px rgba(var(--lift), .42); } }
 .ltext { display: grid; min-width: 0; }
 .lname { font-weight: 500; }
 .lpeek {
