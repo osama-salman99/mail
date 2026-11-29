@@ -35,14 +35,25 @@
   function mark() { root.classList.toggle('ios-app', navigator.standalone === true && upright.matches); }
   mark();
   if (upright.addEventListener) { upright.addEventListener('change', mark); }
-  function look() {
-    var top = Math.round(probe.getBoundingClientRect().height);
+  /* The probe is watched for a change of size instead of measured every frame: measuring made the phone
+     lay the page out again in the middle of the opening, frame after frame, for up to three seconds. The
+     watcher costs nothing until iOS reports its status bar. */
+  var done = false, watch = null;
+  function stop() { done = true; if (watch) { watch.disconnect(); } probe.remove(); }
+  function look(top) {
+    if (done) { return; }
     if (top > 0 && (app.matches || (navigator.standalone === true && upright.matches))) {
       if (top !== last) { try { localStorage.setItem('safe-top', top); } catch (e) {} }
-      probe.remove();
-    } else if (performance.now() < until) { requestAnimationFrame(look); } else { probe.remove(); }
+      stop();
+    } else if (performance.now() >= until) { stop(); }
   }
-  look();
+  if (window.ResizeObserver) {
+    watch = new ResizeObserver(function (es) { look(Math.round(es[es.length - 1].contentRect.height)); });
+    watch.observe(probe);
+    setTimeout(function () { if (!done) { look(Math.round(probe.getBoundingClientRect().height)); stop(); } }, 3000);
+  } else {
+    (function poll() { look(Math.round(probe.getBoundingClientRect().height)); if (!done) { requestAnimationFrame(poll); } })();
+  }
 })();
 </script>
 <meta name="format-detection" content="telephone=no, date=no, email=no, address=no, url=no">
