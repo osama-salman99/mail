@@ -4,7 +4,10 @@
 <meta charset="utf-8">
 <!-- The page's own background, before anything else arrives, so iOS never shows a blank light frame while it opens. -->
 <style>html{background:#08140B}@media (prefers-color-scheme: light){html{background:#EDF6EF}}</style>
-<script src="https://example.test/osmosis-start.js?2"></script>
+<!-- The shared scripts come from the site's main domain: this page's address without its first part
+     (mail.example.org loads them from example.org). The page works without them. -->
+<script>window.osmosisRoot = 'https://' + location.hostname.replace(/^[^.]+\./, '');
+document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>');</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Mail privacy</title>
 <meta name="color-scheme" content="light dark">
@@ -20,7 +23,7 @@
 <div class="field"></div>
 <div class="wrap">
   <h1>Mail privacy</h1>
-  <p class="status">Mail is a personal tool that runs on example.test for the single Gmail account of its owner.
+  <p class="status">Mail is a personal tool that runs on @SITE@ for the single Gmail account of its owner.
     It is not offered to anyone else.</p>
 
   <h2>What it reads</h2>
@@ -34,7 +37,7 @@
 
   <h2>What it keeps</h2>
   <p>The Google sign-in token, and a log of the messages it looked at (sender, subject, date) and the
-    filters it made, so they can be shown and undone. This stays on the example.test server and is never
+    filters it made, so they can be shown and undone. This stays on the @SITE@ server and is never
     shared, sold or used for advertising.</p>
 
   <h2>Google user data</h2>

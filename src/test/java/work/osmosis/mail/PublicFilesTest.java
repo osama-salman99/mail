@@ -14,7 +14,7 @@ import org.springframework.test.web.servlet.MockMvc;
 /**
  * What stays open without signing in: the privacy page (Google's consent screen links to it), the notification
  * worker (the browser checks it for updates without the cookie), the manifest, icons and start-up pictures (a
- * phone fetches them when adding the app to the home screen), and the fleet's shared files.
+ * phone fetches them when adding the app to the home screen), and the shared files.
  */
 /* The same settings as OwnerWithoutOsmosisAuthTest, so the tests share one started app. */
 @SpringBootTest(properties = {"SSO_SIGNING_KEY=" + OwnerWithoutOsmosisAuthTest.KEY, "management.server.port=0",
@@ -36,5 +36,16 @@ class PublicFilesTest {
                     .andExpect(status().isOk())
                     .andExpect(header().doesNotExist("Location"));
         }
+    }
+
+    @Test
+    void thePrivacyPageNamesTheSiteFromTheDomainSetting() throws Exception {
+        String page = mvc.perform(get("/privacy.html").accept(MediaType.TEXT_HTML))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        org.assertj.core.api.Assertions.assertThat(page)
+                .contains("runs on example.test for the single Gmail account of its owner")
+                .contains("stays on the example.test server")
+                .doesNotContain("@SITE@").doesNotContain("@OSMOSIS_VERSION@");
     }
 }

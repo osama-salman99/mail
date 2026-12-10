@@ -20,7 +20,7 @@ class ClassifierTest {
     private static final String UBER = "Label_5";
     private static final String OTHER = "Label_6";
     private static final Map<String, String> LABELS = Map.of(ORDERS, "Orders", BANK, "Bank");
-    /** Shaped like a real mailbox: groups with children, and an Other. */
+    /** Groups with children, and an Other. */
     private static final Map<String, String> NESTED = Map.of(ORDERS, "Orders", BANK, "Banking",
             SOUTHBANK, "Banking/Southbank", MISC, "Miscellaneous", UBER, "Miscellaneous/Uber", OTHER, "Other");
 
@@ -28,8 +28,11 @@ class ClassifierTest {
         return new Filter("f-" + from, from, null, null, null, List.of(label), List.of(remove), null);
     }
 
+    /** A mailbox whose job mail is kept under Jobs. */
+    static final Guidance GROUPS = new Guidance("Jobs", "Other", Guidance.DEFAULT_SENDERS, Guidance.DEFAULT_EMAILS);
+
     private static Classifier classifier(Model model) {
-        return new Classifier(model, Set.of());
+        return new Classifier(model, Set.of(), GROUPS);
     }
 
     @Test
@@ -186,8 +189,7 @@ class ClassifierTest {
 
     @Test
     void hrMailNamingItsCompanyOnlyInCcGoesUnderThatCompanysJobLabel() {
-        // Aperture's "Action required: update your details" came from Bob with people@aperture.example in Cc and was guessed into
-        // Jobs/Vandelay, Bob's other company.
+        // An HR notice from Bob named its company only in Cc, and could be guessed into Bob's other company.
         Model model = new Model();
         model.addFilters(List.of(), Map.of("Label_8", "Jobs/Vandelay", "Label_9", "Jobs/Aperture"));
         Sender bob = Sender.parse("\"Robin (via Bob)\" <no-reply@hibob.com>");
@@ -205,7 +207,7 @@ class ClassifierTest {
 
     @Test
     void aCompanysJobLabelForAServiceThatWritesForOthersTakesOnlyMailNamingTheCompany() {
-        // Inksign sent Aperture's contract: without the name, anyone's signing request would land in Jobs/Aperture.
+        // A signing service sends one employer's contract: without the name, anyone's signing request would land there.
         Map<String, String> labels = Map.of("Label_9", "Jobs/Aperture");
         Model model = new Model();
         model.addFilters(List.of(), labels);
@@ -272,7 +274,7 @@ class ClassifierTest {
         Model model = new Model();
         model.addFilters(List.of(), NESTED);
 
-        var d = new Classifier(model, Set.of("fittrack.example")).decide(Sender.parse("x@fittrack.example"), "zzz");
+        var d = new Classifier(model, Set.of("fittrack.example"), GROUPS).decide(Sender.parse("x@fittrack.example"), "zzz");
 
         assertFalse(d.file());
         assertFalse(Classifier.ASK.equals(d.method()));
@@ -313,7 +315,7 @@ class ClassifierTest {
         Model model = new Model();
         model.addFilters(List.of(fromFilter("amazon.nl", ORDERS)), LABELS);
 
-        var d = new Classifier(model, Set.of("amazon.de")).decide(Sender.parse("x@amazon.de"), "Bestellung");
+        var d = new Classifier(model, Set.of("amazon.de"), GROUPS).decide(Sender.parse("x@amazon.de"), "Bestellung");
 
         assertFalse(d.file());
     }
@@ -344,7 +346,7 @@ class ClassifierTest {
     @Test
     void aHiringPlatformsMailIsFiledByTheCompanyNotByWhereMostOfItWent() {
         // Greenhouse mail mostly filed under Globex must not take an Initech application with it.
-        var d = new Classifier(greenhouseFiledUnderGlobex(), Set.of("no-reply@us.greenhouse-mail.io"))
+        var d = new Classifier(greenhouseFiledUnderGlobex(), Set.of("no-reply@us.greenhouse-mail.io"), GROUPS)
                 .decide(GREENHOUSE, "Thank you for applying to Initech");
 
         assertTrue(d.file(), d.reason());
@@ -369,7 +371,7 @@ class ClassifierTest {
         var noCompany = classifier(greenhouseFiledUnderGlobex()).decide(GREENHOUSE, "We want to know what you think");
         assertFalse(noCompany.file());
         assertTrue(noCompany.isGap(), "no rule covers it: Claude labels it and the rules are looked at");
-        var d = new Classifier(greenhouseFiledUnderGlobex(), Set.of("greenhouse-mail.io \"Initech\""))
+        var d = new Classifier(greenhouseFiledUnderGlobex(), Set.of("greenhouse-mail.io \"Initech\""), GROUPS)
                 .decide(GREENHOUSE, "Thank you for applying to Initech");
         assertFalse(d.file(), d.reason());
         assertFalse(d.isGap(), "undone on purpose: left as it is");
@@ -377,7 +379,7 @@ class ClassifierTest {
 
     private static final String BOOKS = "Label_13";
     private static final String GLOBEX_STREAMING = "Label_14";
-    /** Shaped like a real mailbox: companies that hired, and the same companies as services. */
+    /** Companies that hire, and the same companies as services. */
     private static final Map<String, String> BOTH = Map.of(JOBS, "Jobs", GLOBEX, "Jobs/Globex", ORDERS, "Orders",
             BOOKS, "Reading/Books", GLOBEX_STREAMING, "Entertainment/Globex", OTHER, "Other");
 
@@ -515,7 +517,34 @@ class ClassifierTest {
         model.addFilters(List.of(), Map.of("L1", "Jobs/Umbrella"));
         Classifier c = classifier(model);
 
-        assertFalse(c.decide(Sender.parse("Umbrella <user781@example.com>"), "Your yoga class starts at 18:00").file());
+        assertFalse(c.decide(Sender.parse("Umbrella <hello@umbrella.example>"), "Your yoga class starts at 18:00").file());
+    }
+
+    @Test
+    void withoutAJobGroupJobMailIsNotKeptApart() {
+        Model model = new Model();
+        model.addFilters(List.of(fromFilter("wonka.example", BOOKS)), BOTH);
+        Classifier none = new Classifier(model, Set.of(), Guidance.DEFAULT);
+
+        var site = none.decide(Sender.parse("Wonka <noreply@wonka.example>"), "Your book has shipped");
+        assertTrue(site.file(), site.reason());
+        assertNull(site.query(), "no job exclusion on the site filter");
+        var recruiter = none.decide(Sender.parse("Jane Doe <jane.doe@wonka.example>"), "Your interview at Wonka");
+        assertEquals(BOOKS, recruiter.labelId(), "the site's filter decides: job mail is not told apart");
+        assertTrue(none.decide(GREENHOUSE, "Thank you for applying to Initech").isGap(),
+                "a hiring platform's mail has no group to go under: Claude labels it alone");
+    }
+
+    @Test
+    void aPersonWithNoFittingLabelGoesWhereTheDatabaseSays() {
+        Model model = new Model();
+        model.addFilters(List.of(), Map.of("L1", "People"));
+        Classifier c = new Classifier(model, Set.of(), new Guidance("", "People", "", ""));
+        Sender stripe = Sender.parse("Stripe <receipts@stripe.com>");
+
+        var d = c.fromAdvice(c.decide(stripe, "Your receipt"), stripe, brandNew("Banking/Stripe"));
+
+        assertEquals("L1", d.labelId(), d.reason());
     }
 
     @Test
@@ -523,7 +552,7 @@ class ClassifierTest {
         Model model = new Model();
         model.addFilters(List.of(), Map.of("L1", "Jobs/Big City Trains"));
 
-        var d = classifier(model).decide(Sender.parse("Workday - BigCityTrains <user496@example.com>"),
+        var d = classifier(model).decide(Sender.parse("Workday - BigCityTrains <trains@myworkday.com>"),
                 "Thank you for applying");
 
         assertEquals("L1", d.labelId(), d.reason());

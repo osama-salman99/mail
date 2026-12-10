@@ -7,7 +7,7 @@ message it decides which of your labels fits (or makes one), creates a Gmail fil
 applies the filter to the older mail it matches — like ticking "also apply to matching
 conversations". Mail from amazon.de goes under Orders because your amazon.nl filter already does.
 
-Page: https://mail.example.test (behind the example.test sign-in).
+Page: `https://mail.<your domain>`, behind the site's sign-in.
 
 ## How it decides
 
@@ -17,29 +17,30 @@ Nothing is left without a label.
    Evidence comes from your filters that decide on the sender alone (each counts 3) and from samples
    of mail already under each label (each counts 1). The most specific level with evidence decides.
    If one label holds at least 80% of it, the filter covers the site; if mail from there is split
-   between labels, the most common label gets just this one address. Job mail from a company that
-   already has a label under Jobs goes there, whatever else that company sends.
+   between labels, the most common label gets just this one address. When a label group holds job mail
+   (see Your own sorting below), job mail from a company that already has a label there goes there,
+   whatever else that company sends, and job mail and other mail never vouch for each other.
 2. **By asking Claude**, when the sender is new. Words in past mail cannot tell that Shop is a
    shopping app or that a company is a letting agent; Claude knows the companies. Once per check, it is
    shown every label with example sites already filed there, and each new sender with its latest
    10 subjects, and answers with an existing label, or a new one named after the company and
-   nested where it belongs (Banking/Northbank beside Banking/Southbank; Miscellaneous only when no group
-   fits). A person's own mailbox (gmail.com, ziggo.nl) gets no rule, since one email says nothing
+   nested where it belongs (Banking/Northbank beside Banking/Southbank). A person's own mailbox
+   (gmail.com, ziggo.nl) gets no rule, since one email says nothing
    about the next: each of their emails is labelled on its own, with the label that fits it, else
    Other, and no label of their own. A new label named like one you already have is that label. Undoing such a
    filter deletes the label it created, unless another filter files to it or mail still carries it. A new company label gets the main colour of the
    company's icon.
 
-   It is the Claude Code signed in to your subscription inside the dev container on the same
-   host, reached with `docker exec` — no API key, no tools, no saved session, none of your
-   instruction files. If it cannot be reached the new senders wait for the next check rather than
+   It is a Claude Code signed in to your subscription inside a Docker container on the same
+   host, reached with `docker exec` — no API key, no tools, no saved session, none of that
+   container's instruction files. If it cannot be reached the new senders wait for the next check rather than
    get a wrong label; the page says so.
 3. **When no rule fits** (a hiring site's mail that names no company, a sender with no readable
    address, or a sender Claude gave no answer for), nothing stays unlabelled: Claude labels that one
    email, with no filter made from it. The page's Activity list shows it marked **missed** in red, with
    why and the label it got (Move puts it right), so the rules can be fixed by hand, and the phone gets a notice ("Mail rules
    check") that holds only how many: straight to the Mail home-screen app once a phone has signed up
-   there (see Notifications below), and to ntfy until then, a topic anyone who knows its name can read. At most 6
+   there (see Notifications below), and to an ntfy topic until then if one is set, a topic anyone who knows its name can read. At most 6
    notices a day; emails missed past that wait for the next one. No email goes to Claude twice: one
    Claude has seen is never asked about again. Nothing is ever started to change the code: the sender
    and subject were written by strangers. Mail you undid stays left alone.
@@ -61,7 +62,8 @@ The missed-mail notice goes straight to the Mail home-screen app (standard Web P
 service, encrypted so only the phone can read it), with no sound or vibration. Each time the home-screen app
 opens it checks: if notifications are on, it makes sure the phone is still signed up; if not, it shows a
 "Turn on" banner (iOS only shows its permission prompt after a tap). A new sign-up gets a first notification
-at once. Until a phone has signed up, the notice goes to the fleet's ntfy topic instead. A browser tab never
+at once. Until a phone has signed up, the notice goes to the ntfy topic instead, if one is set; with none, it is
+only logged. A notice that would name the signed-in Gmail account's owner is never sent. A browser tab never
 asks: on iOS only the home-screen app can get notifications. Whether the text shows on the lock screen is the
 phone's setting (Settings › Notifications › Mail › Show Previews › When Unlocked).
 
@@ -81,21 +83,45 @@ senders waits unlabelled meanwhile and is sorted on the first pass after Claude 
 - **Decide again** undoes the same way but does not hold the sender back: the next check relearns
   the labels and asks Claude about the sender afresh, so its mail is filed anew.
 
+## Your own sorting
+
+What is particular to one mailbox lives in the database, in the `setting` table, never in the code. Each
+row is optional; without it the general default holds.
+
+| Key | What it holds | Default |
+|---|---|---|
+| `labels.jobs` | The label group that holds job mail (applications, interviews, recruiters), e.g. `Jobs`. Set, it keeps job mail and other mail from the same company apart and files hiring platforms' mail by the company named in it. | none: job mail is not kept apart |
+| `labels.personal` | Where a person's mail goes when no label fits it | `Other` |
+| `prompt.senders` | What Claude is told when it sorts new senders. `{labels}`, `{senders}`, `{personal}` and `{jobs}` are filled in. | general instructions, in `Guidance.java` |
+| `prompt.emails` | What Claude is told when it labels single emails the rules could not place. `{labels}`, `{emails}`, `{personal}` and `{jobs}` are filled in. | general instructions, in `Guidance.java` |
+
+Example:
+
+```
+INSERT INTO setting (setting_key, setting_value) VALUES ('labels.jobs', 'Jobs');
+```
+
 ## Setup
 
 Needs a Google Cloud OAuth client (Web application, redirect
-`https://mail.example.test/oauth/callback`) with the Gmail API enabled and the app **published**
-(in "Testing" the sign-in dies after seven days). Put the client in `a secrets file`:
+`https://mail.<your domain>/oauth/callback`) with the Gmail API enabled and the app **published**
+(in "Testing" the sign-in dies after seven days). Settings, as environment variables (an env file the
+service loads):
 
-```
-GOOGLE_CLIENT_ID=...
-GOOGLE_CLIENT_SECRET=...
-```
+| Setting | What it is |
+|---|---|
+| `BASE_DOMAIN`, `ADMIN_USERNAME`, `SSO_SIGNING_KEY` | The site's domain, the owner and the sign-in key, shared with the sign-in |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | The OAuth client |
+| `MAIL_DB_PASSWORD` | The `mail` database login's password |
+| `MAIL_PUBLIC_URL` | The app's own address; default `https://mail.<BASE_DOMAIN>` (`GOOGLE_REDIRECT_URI` follows it) |
+| `MAIL_CLAUDE_CONTAINER` | The Docker container Claude Code is signed in in; none set, new senders wait |
+| `MAIL_CLAUDE_BINARY`, `MAIL_CLAUDE_USER`, `MAIL_CLAUDE_HOME` | Claude Code's path there (default `claude`), the user it runs as and that user's home folder (default: the container's own) |
+| `MAIL_MISSED_NTFY_URL` | An ntfy topic's address for notices before a phone has signed up; none set, no ntfy |
 
 Then press **Connect Gmail** on the page once. Scopes: `gmail.modify` (read and relabel mail) and
 `gmail.settings.basic` (create and delete filters). It cannot send or delete mail.
 
 ## Running
 
-Java 25, Spring Boot. Ports 8260 (app) and 8261 (health), both on localhost. Data in the VPS's
-PostgreSQL (database `mail`). Build with `./gradlew clean build --parallel`; pushes to `master` are released and deployed.
+Java 25, Spring Boot. Ports 8260 (app) and 8261 (health), both on localhost. Data in PostgreSQL on the
+same host (database `mail`). Build with `./gradlew clean build --parallel`; pushes to `master` are released and deployed.

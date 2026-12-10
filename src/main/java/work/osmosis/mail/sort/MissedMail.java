@@ -26,8 +26,9 @@ import work.osmosis.mail.push.WebPush;
  * nothing asks Claude: the sender and subject were written by strangers, and an earlier version that
  * handed them to a Claude Code session could be talked into running commands.
  *
- * <p>The notice goes straight to the Mail home-screen app once a phone has signed up there, and to ntfy
- * until then. It holds only a count either way, since an ntfy topic can be read by anyone who knows its name.
+ * <p>The notice goes straight to the Mail home-screen app once a phone has signed up there, and until then
+ * to an ntfy topic if one is set. It holds only a count either way, since an ntfy topic can be read by anyone
+ * who knows its name, and a notice that would name the signed-in Gmail account's owner is never sent.
  * Each email is counted once, and a ceiling per day keeps a flood of odd mail from buzzing the phone
  * all day: emails missed past it wait for the next notice.
  */
@@ -58,15 +59,25 @@ public class MissedMail {
     private final WebPush push;
     private final int perDay;
     private final String ntfyUrl;
+    private final String publicUrl;
 
+    /** Where the signed-in Gmail address is kept. */
+    static final String ACCOUNT = "google.account";
+
+    /**
+     * @param ntfyUrl   an ntfy topic's address, or empty for none
+     * @param publicUrl the app's own address, which an ntfy notice opens
+     */
     public MissedMail(SettingRepository settings, SeenMessageRepository seen, WebPush push,
                       @Value("${mail.missed.per-day}") int perDay,
-                      @Value("${mail.missed.ntfy-url}") String ntfyUrl) {
+                      @Value("${mail.missed.ntfy-url:}") String ntfyUrl,
+                      @Value("${mail.public-url:}") String publicUrl) {
         this.settings = settings;
         this.seen = seen;
         this.push = push;
         this.perDay = perDay;
-        this.ntfyUrl = ntfyUrl;
+        this.ntfyUrl = ntfyUrl == null ? "" : ntfyUrl.strip();
+        this.publicUrl = publicUrl == null ? "" : publicUrl.strip();
     }
 
     /** Tells the phone about the missed emails not counted yet, unless the day's ceiling is reached; whether it did. */
@@ -151,17 +162,51 @@ public class MissedMail {
         }
     }
 
+    /**
+     * Whether a text names the owner of the signed-in Gmail account: its address, or a part of the name
+     * before the @ (jane and doe for jane.doe42@...), as a whole word.
+     */
+    static boolean namesAccount(String text, String account) {
+        if (account == null || account.isBlank() || text == null) {
+            return false;
+        }
+        String lower = text.toLowerCase(java.util.Locale.ROOT);
+        String address = account.strip().toLowerCase(java.util.Locale.ROOT);
+        if (lower.contains(address)) {
+            return true;
+        }
+        for (String part : address.replaceFirst("@.*$", "").split("[^\\p{L}]+")) {
+            if (part.length() >= 3 && java.util.regex.Pattern.compile("(?U)\\b" + java.util.regex.Pattern.quote(part) + "\\b")
+                    .matcher(lower).find()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** To the home-screen app when a phone has signed up there; through ntfy only until one has. */
     void send(String title, String text) throws IOException, InterruptedException {
+        String account = settings.read(ACCOUNT).orElse(null);
+        if (namesAccount(title, account) || namesAccount(text, account)) {
+            log.warn("A notice was not sent: it would have named the signed-in account");
+            return;
+        }
         if (!push.send(title, text, "/", "")) {
             ntfy(title, text);
         }
     }
 
     void ntfy(String title, String text) throws IOException, InterruptedException {
-        HttpRequest request = HttpRequest.newBuilder(URI.create(ntfyUrl)).timeout(Duration.ofSeconds(20))
-                .header("Title", title).header("Tags", "wrench").header("Click", "https://mail.example.test")
-                .header("Content-Type", "text/plain; charset=utf-8")
+        if (ntfyUrl.isEmpty()) {
+            log.info("No phone has signed up for notices and no ntfy topic is set, so this one is only logged: {}", title);
+            return;
+        }
+        HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(ntfyUrl)).timeout(Duration.ofSeconds(20))
+                .header("Title", title).header("Tags", "wrench");
+        if (!publicUrl.isEmpty()) {
+            builder.header("Click", publicUrl);
+        }
+        HttpRequest request = builder.header("Content-Type", "text/plain; charset=utf-8")
                 .POST(HttpRequest.BodyPublishers.ofString(text)).build();
         HttpResponse<Void> response = http.send(request, HttpResponse.BodyHandlers.discarding());
         if (response.statusCode() / 100 != 2) {

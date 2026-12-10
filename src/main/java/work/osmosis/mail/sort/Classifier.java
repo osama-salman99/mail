@@ -28,10 +28,10 @@ import work.osmosis.mail.sort.Model.Template;
  * the site's other senders are filed differently — then only the one address.
  *
  * <p>Many companies write both as an employer and as a service: a streaming service can send interview
- * invitations and subscription receipts from the same site. So job mail and other mail never vouch for each other:
- * a job label's filter covers only the one address (or a hiring-only domain), another label's site
- * filter skips subjects about a job, and a site whose mail is of both kinds, or of the other kind
- * than this message, sends Claude this one address to judge.
+ * invitations and subscription receipts from the same site. So when a label group holds job mail ({@link Guidance#jobs}),
+ * job mail and other mail never vouch for each other: a job label's filter covers only the one address (or a
+ * hiring-only domain), another label's site filter skips subjects about a job, and a site whose mail is of
+ * both kinds, or of the other kind than this message, sends Claude this one address to judge.
  */
 public class Classifier {
 
@@ -40,9 +40,6 @@ public class Classifier {
 
     /** How much evidence each level needs before it decides anything. */
     static final Map<Level, Double> MIN_WEIGHT = Map.of(Level.ADDRESS, 1.0, Level.SITE, 1.0, Level.BRAND, 2.0);
-
-    /** Where personal mail goes when Claude finds no label that fits it. */
-    static final String PERSONAL_LABEL = "Other";
 
     /** The method of a decision that waits for Claude. */
     static final String ASK = "ASK";
@@ -72,7 +69,7 @@ public class Classifier {
             + "|appl(?:y|ication)|recruit|talent|opportunit|offer letter|job offer|assessment|developer|engineer"
             + "|onboarding|position)");
 
-    /** A domain whose mail is only about jobs: hiring.massive.example, careers.example.com. */
+    /** A domain whose mail is only about jobs: hiring.example.com, careers.example.com. */
     private static final Pattern HIRING_HOST = Pattern.compile(
             "(?i)(?:^|\\.)(?:hiring|careers?|jobs|recruit\\w*|talent)\\.");
 
@@ -117,13 +114,16 @@ public class Classifier {
 
     private final Model model;
     private final Set<String> blocked;
+    private final Guidance guidance;
 
     /**
-     * @param blocked filter criteria the user has undone; never made again
+     * @param blocked  filter criteria the user has undone; never made again
+     * @param guidance the job group and where personal mail goes
      */
-    public Classifier(Model model, Set<String> blocked) {
+    public Classifier(Model model, Set<String> blocked, Guidance guidance) {
         this.model = model;
         this.blocked = blocked;
+        this.guidance = guidance;
     }
 
     public Decision decide(Sender sender, String subject) {
@@ -216,7 +216,8 @@ public class Classifier {
 
     /**
      * Mail from a hiring platform, filed by the company named in it: one filter per company, under
-     * that company's label in the group the platform's mail already goes to (Jobs), made if needed.
+     * that company's label in the group the platform's mail already goes to (else the job group), made
+     * if needed.
      */
     private Decision hiring(Sender sender, String subject, List<String> copied) {
         String site = sender.site();
@@ -232,6 +233,9 @@ public class Classifier {
             return Decision.leave(null, "You undid the filter for " + company + " mail from " + site + " before.");
         }
         String group = hiringGroup(site);
+        if (group.isEmpty()) {
+            return Decision.gap(site + " sends mail for many companies, and no label group is set for job mail.");
+        }
         String prefix = group.toLowerCase(Locale.ROOT) + "/";
         String lower = company.toLowerCase(Locale.ROOT);
         // "Acme Studios" goes under an existing Jobs/Acme, "Black Mesa" under Jobs/The Black Mesa.
@@ -254,9 +258,10 @@ public class Classifier {
     }
 
     /**
-     * HR systems write for an employer without naming it: Aperture's "Action required: update your details" came from
-     * hibob.com with only people@aperture.example in Cc, and was guessed into Jobs/Vandelay, Bob's other company.
-     * A copied address at a company that already has a label in the platform's group names that company.
+     * HR systems write for an employer without naming it: a notice from an HR platform can carry the
+     * employer only as an address in Cc, and be guessed into the label of another company on the same
+     * platform. A copied address at a company that already has a label in the platform's group names
+     * that company.
      */
     private String copiedCompany(Sender sender, List<String> copied) {
         String prefix = hiringGroup(sender.site()).toLowerCase(Locale.ROOT) + "/";
@@ -283,7 +288,7 @@ public class Classifier {
      * the recruiter at bluesun.example go to Jobs/Blue Sun with the rest of that application.
      */
     private Decision ownJobMail(Sender sender, String subject) {
-        if (sender.shared() || !looksLikeJobMail(sender, subject)) {
+        if (!guidance.keepsJobsApart() || sender.shared() || !looksLikeJobMail(sender, subject)) {
             return null;
         }
         String brand = slug(sender.brand());
@@ -302,7 +307,7 @@ public class Classifier {
         return name.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]", "");
     }
 
-    /** The group the platform's mail is mostly filed in — Jobs, from Jobs/Globex and Jobs/Umbrella. */
+    /** The group the platform's mail is mostly filed in (Jobs, from Jobs/Globex and Jobs/Initech), else the job group. */
     private String hiringGroup(String site) {
         Map<String, Double> weights = model.evidence.get(Level.SITE).getOrDefault(site, Map.of());
         Map<String, Double> groups = new java.util.HashMap<>();
@@ -312,7 +317,7 @@ public class Classifier {
                 groups.merge(name.substring(0, name.lastIndexOf('/')), w, Double::sum);
             }
         });
-        return groups.entrySet().stream().max(Map.Entry.comparingByValue()).map(Map.Entry::getKey).orElse("Jobs");
+        return groups.entrySet().stream().max(Map.Entry.comparingByValue()).map(Map.Entry::getKey).orElse(guidance.jobs());
     }
 
     /**
@@ -334,7 +339,7 @@ public class Classifier {
         String labelId = model.labelIdNamed(name);
         if (labelId == null && sender.shared()) {
             // A person, not a company: no label per person.
-            name = PERSONAL_LABEL;
+            name = guidance.personal();
             labelId = model.labelIdNamed(name);
         }
         if (labelId == null) {
@@ -355,9 +360,9 @@ public class Classifier {
     }
 
     /**
-     * A company's job label for a service that is not that company: Inksign sent Aperture's contract,
-     * a scheduling service booked Northwind's interviews. Such a service writes for others too, so the filter takes
-     * only mail that names the company, the way a hiring platform's does.
+     * A company's job label for a service that is not that company: an e-signature service sends one
+     * employer's contract, a scheduling service books another's interviews. Such a service writes for
+     * others too, so the filter takes only mail that names the company, the way a hiring platform's does.
      */
     private Decision forCompany(Decision d, Sender sender) {
         String name = d.labelId() != null ? nameOf(d.labelId()) : d.newLabel();
@@ -379,9 +384,9 @@ public class Classifier {
                 d.template(), d.newLabel(), query);
     }
 
-    /** Whether a label is for job mail: Jobs, or anything under it. */
-    static boolean isJobs(String labelName) {
-        return labelName != null && (labelName.equalsIgnoreCase("Jobs") || labelName.regionMatches(true, 0, "Jobs/", 0, 5));
+    /** Whether a label is for job mail: the job group, or anything under it. */
+    private boolean isJobs(String labelName) {
+        return guidance.isJobs(labelName);
     }
 
     static boolean looksLikeJobMail(Sender sender, String subject) {
@@ -398,6 +403,9 @@ public class Classifier {
      * the other kind than this one — or null when it can.
      */
     private String otherKind(Map<String, Double> weights, String labelId, Sender sender, String subject) {
+        if (!guidance.keepsJobsApart()) {
+            return null;
+        }
         boolean jobs = isJobs(nameOf(labelId));
         if (weights.keySet().stream().anyMatch(id -> isJobs(nameOf(id)) != jobs)) {
             return "is about jobs and about other things";
@@ -414,7 +422,7 @@ public class Classifier {
      * domain that only hires), any other label's site filter skips subjects about a job.
      */
     private Decision shape(Decision d, Sender sender) {
-        if (!d.file() || d.scope() != Scope.SITE || sender.shared() || d.query() != null) {
+        if (!guidance.keepsJobsApart() || !d.file() || d.scope() != Scope.SITE || sender.shared() || d.query() != null) {
             return d;
         }
         String from;

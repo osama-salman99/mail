@@ -83,6 +83,8 @@ public class Sorter {
     });
 
     private volatile Model model;
+    /** The job group, where personal mail goes and Claude's instructions, read from the database each pass. */
+    private volatile Guidance guidance = Guidance.DEFAULT;
     private volatile Instant lastCheck;
     private volatile String lastProblem;
     /** A problem met during the pass under way (Claude unreachable, the daily limit), shown once it ends. */
@@ -214,7 +216,8 @@ public class Sorter {
 
     private void pass() throws IOException, InterruptedException {
         freshenLabels();
-        Classifier classifier = new Classifier(model, heldBack(made.findByUndoneAtIsNotNull()));
+        guidance = Guidance.from(settings);
+        Classifier classifier = new Classifier(model, heldBack(made.findByUndoneAtIsNotNull()), guidance);
         // New senders, by filter key, with the message that brought each: Claude is asked about them
         // all at once at the end of the pass.
         Map<String, Asked> asking = new LinkedHashMap<>();
@@ -294,7 +297,7 @@ public class Sorter {
             List<LabelAdvisor.Case> cases = toAsk.stream().map(u -> new LabelAdvisor.Case(u.message().id(), u.sender(),
                     java.util.Collections.singletonList(u.message().subject()), copiedSites(u), linkHosts(u))).toList();
             try {
-                answers = advisor.adviseEmails(model, cases);
+                answers = advisor.adviseEmails(model, guidance, cases);
                 missed.claudeAnswered();
             } catch (LabelAdvisor.AdvisorException e) {
                 reached = false;
@@ -320,8 +323,8 @@ public class Sorter {
     }
 
     /**
-     * The company sites an email was also addressed to (Cc, Reply-To): Bob's HR mail for Aperture named
-     * Aperture only there. Sites only, never addresses; mailbox providers and the sender's own site are left out.
+     * The company sites an email was also addressed to (Cc, Reply-To): an HR platform's mail can name the
+     * employer only there. Sites only, never addresses; mailbox providers and the sender's own site are left out.
      */
     private static List<String> copiedSites(Unplaced u) {
         return u.message().copied().stream().map(a -> Sender.parse("<" + a + ">"))
@@ -330,8 +333,9 @@ public class Sorter {
     }
 
     /**
-     * Where the links of mail from a platform that writes for many companies go: Bob's candidate-portal
-     * mail named Vandelay only in its link, and was guessed into Jobs/Aperture. Other senders' bodies are not read.
+     * Where the links of mail from a platform that writes for many companies go: a candidate-portal email
+     * can name the company only in its link, and be guessed into another company's label. Other senders'
+     * bodies are not read.
      */
     private List<String> linkHosts(Unplaced u) {
         if (!HiringPlatform.isOne(u.sender())) {
@@ -358,7 +362,7 @@ public class Sorter {
         String labelId = model.labelIdNamed(name);
         if (labelId == null && u.sender().shared()) {
             // A person, not a company: no label per person.
-            name = Classifier.PERSONAL_LABEL;
+            name = guidance.personal();
             labelId = model.labelIdNamed(name);
         }
         if (labelId == null) {
@@ -366,7 +370,7 @@ public class Sorter {
         }
         if (labelId == null) {
             String leaf = name.substring(name.lastIndexOf('/') + 1);
-            String colourSite = name.startsWith("Jobs/") ? HiringPlatform.guessSite(leaf)
+            String colourSite = guidance.underJobs(name) ? HiringPlatform.guessSite(leaf)
                     : u.sender().shared() ? null : u.sender().site();
             BrandColour.Colour colour = colourSite == null ? null : brandColour.of(colourSite);
             labelId = gmail.createLabel(name, colour == null ? null : colour.background(), colour == null ? null : colour.text());
@@ -407,7 +411,7 @@ public class Sorter {
         }
         Map<String, LabelAdvisor.Advice> answers;
         try {
-            answers = advisor.advise(model, cases);
+            answers = advisor.advise(model, guidance, cases);
             missed.claudeAnswered();
         } catch (LabelAdvisor.AdvisorException e) {
             missed.claudeFailed();

@@ -10,7 +10,7 @@ import java.util.regex.Pattern;
  * Who a message is from, at the three levels the sorter reasons at.
  *
  * <ul>
- *   <li><b>address</b> — {@code user702@example.com}</li>
+ *   <li><b>address</b> — {@code orders@email.amazon.de}</li>
  *   <li><b>site</b> — the registrable domain, {@code amazon.de}: the part a company owns, with
  *       mail-sending subdomains folded in</li>
  *   <li><b>brand</b> — the site without its public suffix, {@code amazon}: what makes amazon.de

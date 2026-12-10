@@ -34,6 +34,7 @@ import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
@@ -56,8 +57,6 @@ public class WebPush {
 
     static final String KEY_PRIVATE = "vapid-private";
     static final String KEY_PUBLIC = "vapid-public";
-    /** Who the push services may contact about this sender. */
-    static final String CONTACT = "https://mail.example.test";
     /** Only the push services of real phones and browsers: the server posts to whatever address is stored. */
     static final Set<String> PUSH_HOSTS = Set.of(".push.apple.com", ".googleapis.com", ".mozilla.com", ".notify.windows.com");
 
@@ -69,10 +68,14 @@ public class WebPush {
     private final ObjectMapper json = new ObjectMapper();
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
     private final SecureRandom random = new SecureRandom();
+    /** Who the push services may contact about this sender: the app's own address. */
+    private final String contact;
 
-    public WebPush(SettingRepository settings, PushSubscriptionRepository subscriptions) {
+    public WebPush(SettingRepository settings, PushSubscriptionRepository subscriptions,
+                   @Value("${mail.public-url}") String contact) {
         this.settings = settings;
         this.subscriptions = subscriptions;
+        this.contact = contact;
     }
 
     /** The public half of the signing key, as the page hands it to the phone when it signs up. */
@@ -168,7 +171,7 @@ public class WebPush {
         String audience = endpoint.getScheme() + "://" + endpoint.getHost();
         long exp = Instant.now().plus(Duration.ofHours(12)).getEpochSecond();
         String header = B64.encodeToString("{\"typ\":\"JWT\",\"alg\":\"ES256\"}".getBytes(StandardCharsets.UTF_8));
-        String claims = B64.encodeToString(("{\"aud\":\"" + audience + "\",\"exp\":" + exp + ",\"sub\":\"" + CONTACT + "\"}")
+        String claims = B64.encodeToString(("{\"aud\":\"" + audience + "\",\"exp\":" + exp + ",\"sub\":\"" + contact + "\"}")
                 .getBytes(StandardCharsets.UTF_8));
         String publicKey = publicKey();
         PrivateKey key = KeyFactory.getInstance("EC").generatePrivate(new PKCS8EncodedKeySpec(UNB64.decode(

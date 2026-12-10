@@ -45,7 +45,7 @@ final class HiringPlatform {
                     + "teamtailor|personio|bamboohr|jobvite|icims|codility|hackerrank|codesignal|testgorilla|"
                     + "bob|hibob)\\b.*");
 
-    /** Workday writes as "Workday - BigCityTrains <user496@example.com>". */
+    /** Workday writes as "Workday - BigCityTrains <trains@myworkday.com>". */
     private static final Pattern PLATFORM_THEN_COMPANY = Pattern.compile("(?i)^workday\\s+[-–|]\\s+(.+)$");
 
     private static final Pattern HIRING_SUFFIX = Pattern.compile(
@@ -82,8 +82,8 @@ final class HiringPlatform {
 
     /** The company this message is about, or null when neither the subject nor the sender's name says. */
     static String company(Sender sender, String subject) {
-        // The sender's name first when it says it outright: Tyrell's interview reminder is headed
-        // "Reminder: Your Upcoming Interview with Tyrell", and read from the subject that was "Reminder".
+        // The sender's name first when it says it outright: an interview reminder headed "Reminder: Your
+        // Upcoming Interview with Tyrell" reads as "Reminder" from the subject, but its sender is Tyrell's team.
         String said = sender.name() == null ? "" : sender.name();
         for (Pattern p : List.of(TEAM_NAME, COMPANY_SLASH_ROLE)) {
             Matcher m = p.matcher(said);

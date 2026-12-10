@@ -35,9 +35,9 @@ class SenderTest {
     void servicesThatSendForManyUnrelatedCompaniesAreShared() {
         // Stripe sends a restaurant's receipt and a room rental's from the one domain: a filter for
         // stripe.com would file both under the same label.
-        assertTrue(Sender.parse("Roomly <user773@example.com>").shared());
-        assertTrue(Sender.parse("user428@example.com").shared());
-        assertTrue(Sender.parse("user976@example.com").shared());
+        assertTrue(Sender.parse("Roomly <receipts+acct_TEST@stripe.com>").shared());
+        assertTrue(Sender.parse("store+12345@t.shopifyemail.com").shared());
+        assertTrue(Sender.parse("support@someshop.zendesk.com").shared());
         assertTrue(Sender.parse("scheduling@acuityscheduling.com").shared());
         assertTrue(Sender.parse("noreply@mews.li").shared());
         assertTrue(Sender.parse("noreply@zynyo.com").shared());

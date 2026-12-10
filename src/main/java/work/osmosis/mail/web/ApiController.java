@@ -162,7 +162,7 @@ public class ApiController {
     }
 
     /**
-     * The token the page needs before it may change anything; see orders-app for why it is fetched. Part of the
+     * The token the page needs before it may change anything. Part of the
      * page, not a read: someone who may only look still loads it, then gets a 403 on a change.
      */
     @RequiresPrivilege(PAGE)

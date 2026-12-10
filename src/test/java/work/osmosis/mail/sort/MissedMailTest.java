@@ -30,7 +30,7 @@ class MissedMailTest {
         final List<String> sent = new ArrayList<>();
 
         Recording(SettingRepository settings, SeenMessageRepository seen, WebPush push) {
-            super(settings, seen, push, 3, "https://ntfy.example.test/topic");
+            super(settings, seen, push, 3, "https://ntfy.example.test/topic", "https://mail.example.test");
         }
 
         final List<String> titles = new ArrayList<>();
@@ -180,9 +180,38 @@ class MissedMailTest {
 
     @Test
     void theClaudeNoticeHoldsNoPersonalData() {
-        for (String word : List.of("@", "http", "owner")) {
+        for (String word : List.of("@", "http")) {
             assertFalse(MissedMail.CLAUDE_TEXT.toLowerCase().contains(word), word);
         }
+        for (String text : List.of(MissedMail.TITLE, MissedMail.CLAUDE_TITLE, MissedMail.CLAUDE_TEXT, MissedMail.message(3))) {
+            assertFalse(MissedMail.namesAccount(text, "jane.doe42@example.test"), text);
+        }
         assertTrue(MissedMail.CLAUDE_TITLE.chars().allMatch(c -> c < 128), "ntfy titles must be plain ASCII");
+    }
+
+    @Test
+    void aNoticeNamingTheSignedInAccountIsNeverSent() throws Exception {
+        settingValues.put(MissedMail.ACCOUNT, "jane.doe42@example.test");
+        Recording missed = missedMail();
+
+        missed.send("Mail rules check", "Something for Jane");
+        missed.send("Mail rules check", "Mail for jane.doe42@example.test");
+        assertTrue(missed.sent.isEmpty(), "her name or address never leaves the server");
+        assertTrue(MissedMail.namesAccount("Hello DOE", "jane.doe42@example.test"));
+        assertFalse(MissedMail.namesAccount("Janet's shop", "jane.doe42@example.test"), "whole words only");
+
+        missed.send("Mail rules check", "The rules missed 2 emails");
+        assertEquals(List.of("The rules missed 2 emails"), missed.sent);
+    }
+
+    @Test
+    void withoutAnNtfyTopicNothingIsPosted() throws Exception {
+        // Nothing listens on port 1: a post would fail with an error.
+        MissedMail missed = new MissedMail(mock(SettingRepository.class), mock(SeenMessageRepository.class), push, 3, "", "");
+        missed.ntfy("Mail rules check", "The rules missed 1 email");
+        MissedMail posting = new MissedMail(mock(SettingRepository.class), mock(SeenMessageRepository.class), push, 3,
+                "http://127.0.0.1:1/topic", "");
+        org.junit.jupiter.api.Assertions.assertThrows(java.io.IOException.class,
+                () -> posting.ntfy("Mail rules check", "The rules missed 1 email"));
     }
 }

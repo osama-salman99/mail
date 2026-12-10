@@ -19,8 +19,8 @@ import org.springframework.web.servlet.mvc.method.RequestMappingInfo;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 
 /**
- * Every endpoint says who may use it, and none is public: what stays open without signing in (the privacy
- * page, the notification worker, the icons) are files, not endpoints. auth-core refuses to start a service
+ * Every endpoint says who may use it. Only the privacy page is public (it names the site it runs on, filled
+ * in when served); the rest that stays open without signing in (the notification worker, the icons) are files. auth-core refuses to start a service
  * with an undeclared endpoint; this pins which privilege each one needs, so a change shows up here.
  *
  * <p>Same properties as {@link OwnerWithoutOsmosisAuthTest}, so both run on one application context.
@@ -60,6 +60,8 @@ class EndpointDeclarationsTest {
                 // The page itself: anyone with any privilege here loads it.
                 Map.entry("GET /api/csrf", "mail:*"),
                 Map.entry("GET /api/push/key", "mail:*"),
+                // Google's consent screen links to it.
+                Map.entry("GET /privacy.html", "public"),
                 // Reading what the service did.
                 Map.entry("GET /api/state", "mail:view"),
                 Map.entry("GET /api/labels", "mail:view"),

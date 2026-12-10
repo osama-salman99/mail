@@ -30,7 +30,7 @@ class WebPushTest {
         new java.security.SecureRandom().nextBytes(auth);
         byte[] message = "{\"title\":\"Mail rules check\",\"body\":\"The rules missed 2 emails.\"}".getBytes(StandardCharsets.UTF_8);
 
-        byte[] sealed = new WebPush(null, null).encrypt(message, phonePublic, auth);
+        byte[] sealed = new WebPush(null, null, "https://mail.example.test").encrypt(message, phonePublic, auth);
 
         assertThat(open(sealed, phone, phonePublic, auth)).isEqualTo(message);
     }

@@ -139,7 +139,7 @@ class SorterTest {
 
         MadeFilter moved = sorter.move(5L, "Label_20");
 
-        verify(gmail).deleteFilter("g-northwind.com");
+        verify(gmail).deleteFilter("g-northwind.example");
         verify(gmail).modify(List.of("m1", "m2"), List.of(), List.of("Label_15"));
         verify(gmail).createFilter("northwind.example", null, List.of("Label_20"), List.of("INBOX"), null);
         assertTrue(old.getUndoneAt() != null);
@@ -246,9 +246,9 @@ class SorterTest {
         when(gmail.message("M9")).thenReturn(new GmailClient.Message("M9", List.of("INBOX"), from, "Your order", java.time.Instant.now()));
         LabelAdvisor advisor = mock(LabelAdvisor.class);
         if (answer == null) {
-            when(advisor.adviseEmails(any(), any())).thenThrow(new LabelAdvisor.AdvisorException("container down"));
+            when(advisor.adviseEmails(any(), any(), any())).thenThrow(new LabelAdvisor.AdvisorException("container down"));
         } else {
-            when(advisor.adviseEmails(any(), any())).thenReturn(java.util.Map.of("m9", answer));
+            when(advisor.adviseEmails(any(), any(), any())).thenReturn(java.util.Map.of("m9", answer));
         }
         // The database: what was saved is what the next pass finds.
         java.util.Map<String, SeenMessage> saved = new java.util.HashMap<>();
@@ -287,11 +287,11 @@ class SorterTest {
     @Test
     void whenClaudeCannotBeAskedAboutNewSendersThePageIsToldSoAfterThePass() throws Exception {
         Unplaceable u = unplaceable(new LabelAdvisor.Advice("Orders", null, "an order"), "Shop <news@shop.example>");
-        when(u.advisor().advise(any(), any())).thenThrow(new LabelAdvisor.AdvisorException("container down"));
+        when(u.advisor().advise(any(), any(), any())).thenThrow(new LabelAdvisor.AdvisorException("container down"));
 
         u.sorter().scheduled();
 
-        verify(u.advisor()).advise(any(), any());
+        verify(u.advisor()).advise(any(), any(), any());
         assertTrue(u.sorter().lastProblem() != null && u.sorter().lastProblem().startsWith("Could not ask Claude"),
                 "the problem must outlive the end of the pass, got " + u.sorter().lastProblem());
     }
@@ -319,7 +319,7 @@ class SorterTest {
 
         verify(u.gmail()).modify(List.of("M9"), List.of("L1"), List.of());
         verify(u.gmail(), never()).createFilter(any(), any(), any(), any(), any());
-        verify(u.advisor(), org.mockito.Mockito.times(1)).adviseEmails(any(), any());
+        verify(u.advisor(), org.mockito.Mockito.times(1)).adviseEmails(any(), any(), any());
         assertEquals("LABELLED", u.saved().get("M9").getOutcome());
         assertEquals(null, u.saved().get("M9").getGapReason(), "writing from a personal address is not a gap in the rules");
     }
@@ -331,7 +331,7 @@ class SorterTest {
         u.sorter().scheduled();
         u.sorter().scheduled();
 
-        verify(u.advisor(), org.mockito.Mockito.times(1)).adviseEmails(any(), any());
+        verify(u.advisor(), org.mockito.Mockito.times(1)).adviseEmails(any(), any(), any());
         assertEquals("LEFT", u.saved().get("M9").getOutcome());
         assertTrue(u.saved().get("M9").getGapReason() != null, "it stays unlabelled, so it is a miss");
     }
@@ -344,7 +344,7 @@ class SorterTest {
         u.sorter().scheduled();
         u.sorter().scheduled();
 
-        verify(u.advisor(), org.mockito.Mockito.times(1)).adviseEmails(any(), any());
+        verify(u.advisor(), org.mockito.Mockito.times(1)).adviseEmails(any(), any(), any());
         assertEquals("LEFT", u.saved().get("M9").getOutcome());
         assertEquals("No sender address could be read.", u.saved().get("M9").getGapReason());
     }
@@ -356,7 +356,7 @@ class SorterTest {
         u.sorter().scheduled();
         u.sorter().scheduled();
 
-        verify(u.advisor(), org.mockito.Mockito.times(2)).adviseEmails(any(), any());
+        verify(u.advisor(), org.mockito.Mockito.times(2)).adviseEmails(any(), any(), any());
         assertEquals(null, u.saved().get("M9").getGapReason());
         verify(u.missed(), org.mockito.Mockito.times(2)).claudeFailed();
         verify(u.missed(), never()).claudeAnswered();

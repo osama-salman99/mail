@@ -22,10 +22,10 @@ import work.osmosis.mail.gmail.GmailClient.Message;
 /**
  * Builds the {@link Model} from the mailbox as it is now.
  *
- * <p>The samples follow one rule: under each label, the <b>latest messages from different
- * senders</b>, so one chatty sender cannot stand in for the whole label. A label with fewer
- * different senders than that is topped up with its latest repeat-sender mail. The user first set
- * 20 per label, then allowed more; 100 means far more of each label's senders and sites are known,
+ * <p>The samples: under each label, the <b>latest messages from different senders</b>, so one
+ * chatty sender cannot stand in for the whole label. A label with fewer different senders than
+ * that is topped up with its latest repeat-sender mail. 100 per label means far more of each
+ * label's senders and sites are known,
  * which is what lets a new sender be filed by who it is rather than by guessing from words.
  */
 @Component

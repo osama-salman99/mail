@@ -62,7 +62,7 @@ class HiringPlatformTest {
 
     @Test
     void readsTheCompanyFromAnIcimsReferralSentByARecruiter() {
-        Sender recruiter = Sender.parse("\"Sam Taylor\" <user135@example.com>");
+        Sender recruiter = Sender.parse("\"Sam Taylor\" <workingatwonka+autoreply@talent.icims.eu>");
         assertTrue(HiringPlatform.isOne(recruiter), "icims.eu is iCIMS too");
         assertEquals("Wonka", HiringPlatform.company(recruiter,
                 "Your action needed: Wonka referral job link - Software Engineer"));
@@ -75,7 +75,7 @@ class HiringPlatformTest {
         assertTrue(HiringPlatform.isOne(recruiter));
         assertEquals("Aperture", HiringPlatform.company(recruiter, "Aperture - We've got it!"));
         assertEquals("Aperture", HiringPlatform.company(recruiter, "Hello"));
-        assertNull(HiringPlatform.company(Sender.parse("Alex Morgan - Recruiter <user628@example.com>"),
+        assertNull(HiringPlatform.company(Sender.parse("Alex Morgan - Recruiter <alex@aperture.teamtailor-mail.com>"),
                 "Hello"), "a job title after the dash is not the company");
     }
 
@@ -104,10 +104,10 @@ class HiringPlatformTest {
 
     @Test
     void readsTheCompanyWorkdayWritesFor() {
-        Sender workday = Sender.parse("Workday - BigCityTrains <user496@example.com>");
+        Sender workday = Sender.parse("Workday - BigCityTrains <trains@myworkday.com>");
         assertEquals("BigCityTrains", HiringPlatform.company(workday,
                 "Thank you for applying for Backend Developer"));
-        assertNull(HiringPlatform.company(Sender.parse("Workday <user496@example.com>"), "Hello"));
+        assertNull(HiringPlatform.company(Sender.parse("Workday <trains@myworkday.com>"), "Hello"));
     }
 
     @Test

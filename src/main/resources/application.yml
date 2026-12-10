@@ -29,8 +29,8 @@ server:
 
 management:
   server:
-    # Actuator on its own 127.0.0.1-only port, never proxied. The deployer polls it to decide
-    # rollback; on the main port the SSO wall's 302 would read as healthy.
+    # Actuator on its own 127.0.0.1-only port, never proxied. A deployer can poll it to decide on a
+    # rollback; on the main port the sign-in wall's redirect would read as healthy.
     port: 8261
     address: 127.0.0.1
   endpoints:
@@ -39,13 +39,16 @@ management:
         include: health
 
 mail:
+  # The app's own address, as people and Google reach it: by default mail.<your domain>
+  # (osmosis.auth.domain or BASE_DOMAIN).
+  public-url: ${MAIL_PUBLIC_URL:https://mail.${osmosis.auth.domain:${BASE_DOMAIN:}}}
   google:
     # The OAuth client made in Google Cloud for this service. No defaults: without them the page
     # says what is missing instead of sending the browser to Google with an empty client.
     client-id: ${GOOGLE_CLIENT_ID:}
     client-secret: ${GOOGLE_CLIENT_SECRET:}
     # Must match the redirect URI registered on that client, character for character.
-    redirect-uri: ${GOOGLE_REDIRECT_URI:https://mail.example.test/oauth/callback}
+    redirect-uri: ${GOOGLE_REDIRECT_URI:${mail.public-url}/oauth/callback}
   # How often new mail is looked at, and how often the picture of the labels is relearned.
   check-every: ${MAIL_CHECK_EVERY:PT5M}
   # How often Gmail is asked whether new mail came in; new mail starts a check at once.
@@ -54,16 +57,22 @@ mail:
   # A ceiling on filters made per day. A bug or an odd day of mail should cost an evening of undo
   # at worst, not a thousand filters (Gmail's own limit).
   max-filters-per-day: ${MAIL_MAX_FILTERS_PER_DAY:25}
-  # New senders are asked about Claude Code signed in to a Claude subscription, inside the dev
-  # container on the same host (docker exec). No API key; when the container is down, new senders wait.
+  # New senders are asked about Claude Code signed in inside a Docker container on the same host
+  # (docker exec). No API key; when no container is set or it is down, new senders wait.
   claude:
+    # The container's name, and the Claude Code program inside it.
     container: ${MAIL_CLAUDE_CONTAINER:}
     binary: ${MAIL_CLAUDE_BINARY:claude}
+    # The user it runs as there and that user's home folder (where its sign-in lives); empty leaves
+    # the container's own.
+    user: ${MAIL_CLAUDE_USER:}
+    home: ${MAIL_CLAUDE_HOME:}
     model: ${MAIL_CLAUDE_MODEL:opus}
     timeout: ${MAIL_CLAUDE_TIMEOUT:PT3M}
   # When the rules leave an email unlabelled, Claude labels it alone, the page lists it under Missed by
   # the rules, and the phone gets a notice with only the count; at most per-day notices a day. It goes
-  # straight to the home-screen app once a phone has signed up there, and to ntfy until then.
+  # straight to the home-screen app once a phone has signed up there, and until then to an ntfy topic's
+  # address (MAIL_MISSED_NTFY_URL), if one is set. Empty: no ntfy at all.
   missed:
     per-day: ${MAIL_MISSED_PER_DAY:6}
     ntfy-url: ${MAIL_MISSED_NTFY_URL:}

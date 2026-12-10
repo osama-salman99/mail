@@ -11,7 +11,10 @@
      below takes this answer (the same options as its own calls, so signing out still shows as a redirect). -->
 <script>try { window.__boot = fetch('/api/state', { credentials: 'same-origin', cache: 'no-store', redirect: 'manual' }); window.__boot.catch(function () {}); } catch (e) {}</script>
 <!-- Opening from the home screen: the parts settle into place like iOS after unlocking; light mode fades up from dark. -->
-<script src="https://example.test/osmosis-start.js?2"></script>
+<!-- The shared scripts come from the site's main domain: this page's address without its first part
+     (app.example.org loads them from example.org). The page works without them. -->
+<script>window.osmosisRoot = 'https://' + location.hostname.replace(/^[^.]+\./, '');
+document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>');</script>
 <script>
 /* In its first frame as a home-screen app, iOS reports no status bar (a top safe area of 0) and then
    moves the whole page down by it. The page keeps the height this phone reported last time and uses
@@ -109,7 +112,7 @@
     <button class="dt" type="button" data-tab="activity"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3.8 6.4 12 12.6l8.2-6.2"/></svg><span>Activity</span></button>
     <button class="dt" type="button" data-tab="labels"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12.6V5.2a1.7 1.7 0 0 1 1.7-1.7h7.4l8 8a1.7 1.7 0 0 1 0 2.4l-7 7a1.7 1.7 0 0 1-2.4 0z"/><circle cx="8.3" cy="8.3" r="1.5"/></svg><span>Labels</span></button>
   </nav>
-  <!-- Move to another label: a bottom sheet (the fleet's, osmosis-sheet.js) inside .wrap, which is the full screen
+  <!-- Move to another label: a bottom sheet (osmosis-sheet.js) inside .wrap, which is the full screen
        height, since a home-screen app cuts fixed layers off short of the bottom. -->
   <div class="layer" id="layer">
     <div class="scrim" id="scrim"></div>
@@ -126,9 +129,9 @@
 </div>
 
 <div id="osmosis-ver">@OSMOSIS_VERSION@</div>
-<script src="https://example.test/osmosis-badge.js"></script>
-<script src="https://example.test/osmosis-fit.js" defer></script>
-<script src="https://example.test/osmosis-sheet.js" defer></script>
+<script>document.write('<script src="' + osmosisRoot + '/osmosis-badge.js"><\/script>');</script>
+<script>(function () { var s = document.createElement('script'); s.src = osmosisRoot + '/osmosis-fit.js'; s.defer = true; document.head.appendChild(s); })();</script>
+<script>(function () { var s = document.createElement('script'); s.src = osmosisRoot + '/osmosis-sheet.js'; s.defer = true; document.head.appendChild(s); })();</script>
 <script>
 (function () {
   'use strict';
@@ -148,7 +151,7 @@
   document.addEventListener('click', function (e) { if (!e.target.closest('.more')) { closeMore(); } });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { closeMore(); } });
 
-  // Every call to the server. An answer that is not "ok" comes back as one short tag (the owner's rule: no
+  // Every call to the server. An answer that is not "ok" comes back as one short tag (no
   // sentences): signed out (the sign-in wall answers with a redirect, which manual mode keeps here instead of
   // following it to the sign-in page), offline, or what the server said.
   function call(path, opts, sent, asText) {
@@ -1057,7 +1060,7 @@
   searchKeys(document.getElementById('find'));
 
   // The list narrows as you type, so the keyboard's search key has nothing left to do: it puts the keyboard
-  // away and leaves the results in view (as in Sessions). Not while a word is still being composed. Esc
+  // away and leaves the results in view. Not while a word is still being composed. Esc
   // empties the field first; pressed again it lets go (and in the Move sheet, closes it).
   function searchKeys(input) {
     input.addEventListener('keydown', function (e) {
@@ -1119,7 +1122,7 @@
     labelsAsked = true;
     afterOpening(function () { setTimeout(function () { loadLabels(); }, 150); });
   }
-  /* The fleet's switch between tabs (as Health's): the old tab's picture is held until the new one is
+  /* The switch between tabs: the old tab's picture is held until the new one is
      ready (at most 0.7 s), then slides 24px away and fades out (170 ms) while the new one slides in
      from its side (280 ms). Only pictures move, never the live page; the bar, the dock and the badge
      sit on their own layers and stay put. Reduced motion: a plain fade. */
@@ -1191,7 +1194,7 @@
   showTab(location.hash.slice(1));
   wideLabels();
 
-  // The drift stops in a tab nobody is looking at, as on the launcher.
+  // The drift stops in a tab nobody is looking at.
   document.addEventListener('visibilitychange', function () {
     document.getElementById('field').classList.toggle('rest', document.hidden);
   });
@@ -1222,7 +1225,7 @@
   function askForPush(denied) {
     var box = document.getElementById('pushask');
     var on = document.getElementById('pushon');
-    // No sentences (the owner's rule for the whole app): what it is, and the way to it when iOS has them off.
+    // No sentences: what it is, and the way to it when iOS has them off.
     var say = document.getElementById('pushsay');
     var showing = !box.hidden;
     var fill = function () {
@@ -1309,7 +1312,7 @@
     if (c) { layer.classList.add('open'); c.open(); return; }
     requestAnimationFrame(function () { requestAnimationFrame(function () { layer.classList.add('open'); }); });
   }
-  // The fleet's sheet movement when its script is there: opens at thumb height, drags, flicks; else a plain slide.
+  // The shared sheet movement when its script is there: opens at thumb height, drags, flicks; else a plain slide.
   function sheetMoves() {
     if (!window.osmosisSheet) { return null; }
     return osmosisSheet(sheet, { body: document.getElementById('sheet-in'), grips: '.grab, .s-head', close: closeMover });

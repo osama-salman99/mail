@@ -1,6 +1,5 @@
 /* ── Atmosphere ─────────────────────────────────────────────────────────────
-   The same room as example.test, the sign-in page and the session page: night,
-   Manrope, a field of drifting light, and glass floating on it. The light is
+   Night, Manrope, a field of drifting light, and glass floating on it. The light is
    this service's own: the Mail tile's sage green, with a fern, a pale mint and an
    olive beside it so the field reads as light rather than a flat wash. It follows the phone:
    night when the system is dark, a pale morning when it is light. */
@@ -14,8 +13,8 @@
     --amber: #97B985;
     --sun: #AFE0C5;
     --flame: #9DA86C;
-    --ember: #FF5A3C;  /* the launcher's down colour: something needs you */
-    --late: #F5A524;   /* the fleet's amber: running, but behind */
+    --ember: #FF5A3C;  /* something needs you */
+    --late: #F5A524;   /* running, but behind */
     --glass: rgba(255, 255, 255, .045);
     --glass-edge: rgba(255, 255, 255, .10);
     --label-plain-bg: rgba(255, 255, 255, .12);
@@ -110,7 +109,7 @@ body {
 }
 /* A home-screen app on iOS lays the page out 62pt short of the screen (812 of 874) and cuts off
    anything fixed or sized to the window there, which left a dark band at the bottom. 100vh is the real
-   height there, so the body, the glow and the page take that instead (as Care and Transport do), and
+   height there, so the body, the glow and the page take that instead, and
    the badge is lowered by the same difference. */
 @media (display-mode: standalone) {
     html, body { overflow: hidden; }
@@ -129,7 +128,7 @@ body {
 }
 /* As an iPhone home-screen app, iOS 27 lays its own frosted blur over the top ~98pt of the screen,
    whatever the page draws there, and it blurred the name. Nothing on the page turns it off, so there
-   the bar starts 1.75rem lower and the blur only covers plain background (as Transport does).
+   the bar starts 1.75rem lower and the blur only covers plain background.
    Portrait only: landscape has no status bar to clear. */
 @media (display-mode: standalone) and (orientation: portrait) {
     .bar { padding-top: calc(clamp(22px, 5vw, 48px) + max(env(safe-area-inset-top), var(--safe-top-last, 0px)) + 1.75rem); }
@@ -223,7 +222,7 @@ i.g.day { margin: 2px 2px 12px; }
 .lrow.unlabelled .ldot { background: none; box-shadow: inset 0 0 0 1.5px var(--soft); }
 .lname.none { color: var(--soft); }
 
-/* Section names read like the launcher's tile labels: small capitals with a lit pip. */
+/* Section names: small capitals with a lit pip. */
 h2 {
     display: flex;
     align-items: center;
@@ -433,7 +432,7 @@ h2::before {
 a { color: var(--gold-ink, var(--gold)); }
 
 /* Touch: backdrop blur over an animating field is the one expensive thing here;
-   a phone gets tinted glass instead, as on the launcher. */
+   a phone gets tinted glass instead. */
 @media (hover: none) {
     .moremenu { -webkit-backdrop-filter: none; backdrop-filter: none; }
     .moremenu { background: var(--menu-solid); }
@@ -448,7 +447,7 @@ a { color: var(--gold-ink, var(--gold)); }
     }
 }
 
-/* ── The sections: a floating glass bar at the foot of the screen, in reach of the thumb (as in Care). Centred
+/* ── The sections: a floating glass bar at the foot of the screen, in reach of the thumb. Centred
    and no wider than it needs, so it stays clear of the version badge in the bottom-left corner. ── */
 .dock {
     position: absolute; z-index: 30; left: 50%; bottom: max(calc(env(safe-area-inset-bottom) - 6px), 12px);
@@ -664,7 +663,7 @@ html.tx #osmosis-ver { view-transition-name: tx-badge; }
 @keyframes tx-out { to { opacity: 0; transform: translateX(var(--dx)); } }
 @keyframes tx-in { from { opacity: 0; transform: translateX(var(--dx)); } }
 
-/* ── Move to another label: the fleet's bottom sheet (as Health's). It lives inside .wrap (absolute, the full 100vh),
+/* ── Move to another label: a bottom sheet. It lives inside .wrap (absolute, the full 100vh),
    not position:fixed, because a home-screen app cuts fixed layers off at 812 of 874. It slides on transform only and
    drops the transform once it has landed. Above the version badge, so an open sheet covers it. ── */
 :root { --scrim: rgba(0, 0, 0, .5); }

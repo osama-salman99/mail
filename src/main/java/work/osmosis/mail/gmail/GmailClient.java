@@ -27,8 +27,8 @@ import org.springframework.stereotype.Component;
 /**
  * The handful of Gmail API calls this service makes, over plain HTTPS.
  *
- * <p>Google's own Java client would pull in a large dependency tree for eight endpoints on a VPS
- * where memory is the scarce thing, so this speaks the REST API directly.
+ * <p>Google's own Java client would pull in a large dependency tree for eight endpoints on a small
+ * server where memory is the scarce thing, so this speaks the REST API directly.
  */
 @Component
 public class GmailClient {
@@ -308,7 +308,7 @@ public class GmailClient {
 
     /**
      * The sites this message's links go to, hosts only (never paths, which can hold tokens), at most
-     * {@code max}: Bob's candidate-portal mail names Vandelay nowhere but in vandelay.careers.hibob.com.
+     * {@code max}: a candidate-portal email can name its company nowhere but in a link to vandelay.careers.hibob.com.
      */
     public List<String> linkHosts(String id, int max) throws IOException, InterruptedException {
         JsonNode node = call("GET", "messages/" + enc(id) + "?format=full", null);
