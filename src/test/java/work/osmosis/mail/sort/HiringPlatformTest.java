@@ -29,6 +29,7 @@ class HiringPlatformTest {
         assertEquals("Hooli", company("Thank you for your interest in Hooli"));
         assertEquals("Soylent", company("Your application to Soylent for Backend Engineer"));
         assertEquals("Umbrella", company("Thanks for applying to the Java Developer role at Umbrella"));
+        assertEquals("Hooli", company("Hooli.io referral job link"), "a site's ending is not part of the name");
     }
 
     @Test
