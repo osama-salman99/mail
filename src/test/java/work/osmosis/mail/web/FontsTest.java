@@ -11,21 +11,14 @@ import eu.osmosis.auth.core.SsoCookie;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
+import work.osmosis.mail.AsTheOwner;
 
 /** The page loads its font from here, never from Google, and the font file may be kept for a year. */
-/* The same settings as OwnerWithoutOsmosisAuthTest, so the tests share one started app. */
-@SpringBootTest(properties = {"SSO_SIGNING_KEY=test-signing-key-0123456789", "management.server.port=0",
-        "spring.datasource.url=jdbc:h2:mem:mail-owner-test", "spring.datasource.username=sa",
-        "spring.datasource.password=", "osmosis.auth.lookup-url=http://127.0.0.1:1/api/me",
-        "mail.google.client-id=test-client-id", "mail.google.client-secret=test-client-not-secret",
-        "mail.missed.ntfy-url=http://127.0.0.1:1/ntfy"})
-@AutoConfigureMockMvc
-class FontsTest {
+/* The same settings as OwnerTest, so the tests share one started app. */
+class FontsTest extends AsTheOwner {
 
     @Autowired
     MockMvc mvc;

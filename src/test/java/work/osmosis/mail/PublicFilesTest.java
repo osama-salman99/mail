@@ -6,8 +6,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -16,14 +14,8 @@ import org.springframework.test.web.servlet.MockMvc;
  * worker (the browser checks it for updates without the cookie), the manifest, icons and start-up pictures (a
  * phone fetches them when adding the app to the home screen), and the shared files.
  */
-/* The same settings as OwnerWithoutOsmosisAuthTest, so the tests share one started app. */
-@SpringBootTest(properties = {"SSO_SIGNING_KEY=" + OwnerWithoutOsmosisAuthTest.KEY, "management.server.port=0",
-        "spring.datasource.url=jdbc:h2:mem:mail-owner-test", "spring.datasource.username=sa",
-        "spring.datasource.password=", "osmosis.auth.lookup-url=http://127.0.0.1:1/api/me",
-        "mail.google.client-id=test-client-id", "mail.google.client-secret=test-client-not-secret",
-        "mail.missed.ntfy-url=http://127.0.0.1:1/ntfy"})
-@AutoConfigureMockMvc
-class PublicFilesTest {
+/* The same settings as OwnerTest, so the tests share one started app. */
+class PublicFilesTest extends AsTheOwner {
 
     @Autowired private MockMvc mvc;
 

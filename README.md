@@ -110,7 +110,7 @@ service loads):
 
 | Setting | What it is |
 |---|---|
-| `BASE_DOMAIN`, `ADMIN_USERNAME`, `SSO_SIGNING_KEY` | The site's domain, the owner and the sign-in key, shared with the sign-in |
+| `BASE_DOMAIN` | The site's domain; the sign-in service there vouches for every login, so Mail holds no sign-in key |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | The OAuth client |
 | `MAIL_DB_PASSWORD` | The `mail` database login's password |
 | `MAIL_PUBLIC_URL` | The app's own address; default `https://mail.<BASE_DOMAIN>` (`GOOGLE_REDIRECT_URI` follows it) |

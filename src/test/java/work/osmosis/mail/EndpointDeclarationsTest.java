@@ -11,8 +11,6 @@ import java.util.TreeMap;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.core.annotation.AnnotatedElementUtils;
 import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.mvc.method.RequestMappingInfo;
@@ -23,15 +21,9 @@ import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandl
  * in when served); the rest that stays open without signing in (the notification worker, the icons) are files. auth-core refuses to start a service
  * with an undeclared endpoint; this pins which privilege each one needs, so a change shows up here.
  *
- * <p>Same properties as {@link OwnerWithoutOsmosisAuthTest}, so both run on one application context.
+ * <p>Same settings as {@link OwnerTest}, so both run on one application context.
  */
-@SpringBootTest(properties = {"SSO_SIGNING_KEY=" + OwnerWithoutOsmosisAuthTest.KEY, "management.server.port=0",
-        "spring.datasource.url=jdbc:h2:mem:mail-owner-test", "spring.datasource.username=sa",
-        "spring.datasource.password=", "osmosis.auth.lookup-url=http://127.0.0.1:1/api/me",
-        "mail.google.client-id=test-client-id", "mail.google.client-secret=test-client-not-secret",
-        "mail.missed.ntfy-url=http://127.0.0.1:1/ntfy"})
-@AutoConfigureMockMvc
-class EndpointDeclarationsTest {
+class EndpointDeclarationsTest extends AsTheOwner {
 
     /** The library's own two endpoints: /version (public) and /osmosis/me (mail:*), decided by auth-core. */
     private static final List<String> LIBRARY_CONTROLLERS = List.of(
