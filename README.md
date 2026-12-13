@@ -9,6 +9,20 @@ conversations". Mail from amazon.de goes under Orders because your amazon.nl fil
 
 Page: `https://mail.<your domain>`, behind the site's sign-in.
 
+## What it does
+
+- Gives every unlabelled email a label, old mail included, and makes the Gmail filter that keeps doing it.
+- Learns from your own filters and labels; asks Claude only about senders it has never seen.
+- Lists every filter and label it made on a page, with Undo, Move and Decide again.
+- Sends a phone notice when the rules missed an email, or when Claude cannot be reached.
+
+## How it works
+
+A Spring Boot service (Java 25) with a plain web page that installs as a home-screen app. It reads and
+relabels mail and makes filters through the Gmail API on your own Google OAuth client, keeps what it learned
+and did in PostgreSQL, and asks a Claude Code signed in inside a Docker container on the same host about new
+senders. Every login is checked with the site's sign-in service (osmosis-auth).
+
 ## How it decides
 
 Nothing is left without a label.
@@ -117,11 +131,26 @@ service loads):
 | `MAIL_CLAUDE_CONTAINER` | The Docker container Claude Code is signed in in; none set, new senders wait |
 | `MAIL_CLAUDE_BINARY`, `MAIL_CLAUDE_USER`, `MAIL_CLAUDE_HOME` | Claude Code's path there (default `claude`), the user it runs as and that user's home folder (default: the container's own) |
 | `MAIL_MISSED_NTFY_URL` | An ntfy topic's address for notices before a phone has signed up; none set, no ntfy |
+| `MAIL_CLAUDE_MODEL`, `MAIL_CLAUDE_TIMEOUT` | The model Claude Code is asked to use (default `opus`) and how long one answer may take (default `PT3M`) |
+| `MAIL_CHECK_EVERY`, `MAIL_WATCH_EVERY`, `MAIL_RELEARN_EVERY` | How often unlabelled mail is sorted (default `PT5M`), Gmail is asked about new mail (default `PT20S`, new mail starts a check at once) and the labels are relearned (default `PT12H`) |
+| `MAIL_MAX_FILTERS_PER_DAY`, `MAIL_MISSED_PER_DAY` | The most filters made (default 25) and missed-mail notices sent (default 6) in a day |
+| `GOOGLE_REDIRECT_URI` | Optional: the OAuth redirect, when it is not `<MAIL_PUBLIC_URL>/oauth/callback` |
+| `OSMOSIS_AUTH_URL` | Optional: where the sign-in page is, when not at `https://auth.<domain>/` |
+
+The database is expected at `localhost:5432/mail` with the user `mail`; `SPRING_DATASOURCE_URL` and
+`SPRING_DATASOURCE_USERNAME` point it elsewhere.
 
 Then press **Connect Gmail** on the page once. Scopes: `gmail.modify` (read and relabel mail) and
 `gmail.settings.basic` (create and delete filters). It cannot send or delete mail.
 
 ## Running
 
-Java 25, Spring Boot. Ports 8260 (app) and 8261 (health), both on localhost. Data in PostgreSQL on the
-same host (database `mail`). Build with `./gradlew clean build --parallel`; pushes to `master` are released and deployed.
+Java 25, Spring Boot, with auth-core and version-core as submodules (`git clone --recurse-submodules`).
+Ports 8260 (app) and 8261 (health), both on localhost; put a web server with TLS in front. Data in PostgreSQL on
+the same host (database `mail`). Build with `./gradlew clean build --parallel`, then start it with the settings
+above: `java -jar build/libs/mail-1.0.0.jar`. Signing in needs osmosis-auth running too; its README shows how to
+run the sign-in and the apps on one machine. Pushes to `master` are released and deployed.
+
+## Licence
+
+MIT, see LICENSE.
