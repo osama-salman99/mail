@@ -699,27 +699,42 @@ html.tx #osmosis-ver { view-transition-name: tx-badge; }
 .mrow .tag.fail { grid-column: 2 / -1; justify-self: end; margin-top: -4px; }
 @media (prefers-reduced-motion: reduce) { .sheet, .scrim { transition: none; } }
 
-/* ── Wider screens (a tablet or a computer). Under 720px nothing here applies and the phone's layout is untouched.
-   From 720px both sections show side by side, Activity on the left and Labels on the right, so the dock that
-   switches between them goes; the page still scrolls as one. From 1120px the labels take two columns of their own. ── */
-@media (min-width: 720px) {
-    .wrap { max-width: 1100px; }
-    .bar .notice { max-width: 640px; }
-    .dock { display: none; }
-    #page { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 32px; align-items: start; align-content: start; }
-    #tab-activity[hidden], #tab-labels[hidden] { display: block; }
-    /* The search box starts level with the first line of the status beside it. */
-    #tab-labels > .find { margin-top: 18px; }
+/* ── Wider screens (a tablet, a computer, a phone held sideways). An upright phone is untouched. ──
+   Both sections show side by side, Activity on the left and Labels on the right, so the dock that switches between
+   them goes; each scrolls on its own, so neither runs on beside an empty column. From 1120px the labels take two
+   columns of their own. index.html asks the same question (WIDE). */
+@media (min-width: 720px), (orientation: landscape) and (min-width: 560px) and (max-height: 480px) {
+  .wrap { max-width: 1100px; }
+  .bar .notice { max-width: 640px; }
+  .dock { display: none; }
+  #page {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); column-gap: 32px;
+    overflow: hidden; padding-bottom: 0; -webkit-mask-image: none; mask-image: none;
+  }
+  #tab-activity, #tab-labels, #tab-activity[hidden], #tab-labels[hidden] {
+    display: block; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none;
+    /* Room for the ring round a focused field or row, which would be cut off at the edge. */
+    margin-inline: -4px; padding: 0 4px calc(40px + env(safe-area-inset-bottom));
+    -webkit-mask-image: linear-gradient(to bottom, transparent, #000 14px); mask-image: linear-gradient(to bottom, transparent, #000 14px);
+  }
+  #tab-activity::-webkit-scrollbar, #tab-labels::-webkit-scrollbar { display: none; }
+  /* The search box starts level with the first line of the status beside it. */
+  #tab-labels > .find { margin-top: 18px; }
 }
 @media (min-width: 1120px) {
-    .wrap { max-width: none; }
-    #page { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
-    #tab-labels > .find { max-width: calc(50% - 16px); }
-    #label-list.split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 32px; align-items: start; }
-    /* Each column's first family heading sits where the first panel of the other column starts. */
-    .lcol > .lgroup:first-child > h2 { margin-top: 18px; }
+  .wrap { max-width: none; }
+  #page { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
+  /* The search box heads the first column of labels; the second starts beside it, its first heading on the box's line
+     and its first panel level with the first panel of the other. */
+  #tab-labels, #tab-labels[hidden] {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto 1fr; column-gap: 32px; align-items: start;
+  }
+  #label-list { grid-area: 2 / 1; }
+  #label-list.split { display: contents; }
+  .lcol:first-child { grid-area: 2 / 1; }
+  .lcol:last-child { grid-area: 1 / 2 / 3 / 3; }
+  .lcol:last-child > .lgroup:first-child > h2 { height: 46px; margin: 18px 0; }
 }
-
 html { --z: 1; }
 /* Big monitors and TVs: the page grows as a whole to fill the screen. */
 @media (min-width: 1800px) and (min-height: 1000px) { html { zoom: 1.25; --z: 1.25; } }
@@ -734,4 +749,61 @@ html { --z: 1; }
     #page { margin-inline: calc(50% - 50vw / var(--z)); padding-inline: calc(50vw / var(--z) - 50%); }
     .blank { min-height: calc(46vh / var(--z)); }
     .blank.small { min-height: calc(30vh / var(--z)); }
+}
+/* ── A phone held sideways: one hand, its right thumb at the lower right corner. ──
+   What Mail did is read on the left, the labels are tapped on the right and have the whole height; Find, More and
+   Check now stand in one column beside the thumb. Find opens as a field over the labels. */
+@media (orientation: landscape) and (min-width: 560px) and (max-width: 1000px) and (max-height: 480px) {
+  :root {
+    --edge-r: max(env(safe-area-inset-right), 10px); --edge-b: max(env(safe-area-inset-bottom), 10px);
+    --edge-l: calc(max(env(safe-area-inset-left), 12px) + 4px);
+    --past-rail: calc(var(--edge-r) + 56px + 14px);   /* where the lists end */
+  }
+  .wrap {
+    max-width: none; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); column-gap: 20px;
+    padding: 0 var(--past-rail) 0 var(--edge-l);
+  }
+  .bar { grid-area: 1 / 1; position: static; padding: 0; }
+  h1 { font-size: 22px; }
+  .bar .notice { margin: 2px 0 8px; padding: 6px 8px 6px 12px; }
+  .askbtns .btn:not([hidden]) { padding: 0 12px; }
+  #page { display: contents; }
+  #tab-activity, #tab-activity[hidden] { grid-area: 2 / 1; }
+  #tab-labels, #tab-labels[hidden] { grid-area: 1 / 2 / 3 / 3; }
+  #tab-activity, #tab-labels, #tab-activity[hidden], #tab-labels[hidden] { padding-bottom: calc(var(--edge-b) + 12px); }
+  #tab-labels, #tab-labels[hidden] { -webkit-mask-image: none; mask-image: none; }
+  .status { padding-top: 6px; }
+  .stat { padding: 7px 12px 8px; gap: 0; }
+  .stats { grid-template-columns: minmax(max-content, 1fr) minmax(0, 1.5fr); }
+  #feed { padding-top: 14px; }
+  h3.day { margin: 16px 2px 8px; }
+  .lgroup:first-child .lbox:first-child { margin-top: 10px; }
+  .lgroup h2 { margin: 20px 0 10px; }
+
+  .tools, #find { position: absolute; z-index: 20; right: var(--edge-r); }
+  .tools { bottom: var(--edge-b); flex-direction: column-reverse; gap: 10px; }
+  .btn.icon, .more summary.icon, .more[open] summary.icon { width: 56px; height: 56px; font-size: 22px; background: var(--menu-solid); border: 1px solid rgba(var(--lift), .13); }
+  .tools .moremenu { top: auto; bottom: 0; right: calc(100% + 10px); }
+  #tab-labels > #find {
+    bottom: calc(var(--edge-b) + 132px); width: 56px; height: 56px; margin: 0; padding: 0; border-radius: 50%; cursor: pointer;
+    border-color: rgba(var(--lift), .13); background: var(--menu-solid) url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23E9F2EA' stroke-width='2' stroke-linecap='round'><circle cx='10.5' cy='10.5' r='6'/><path d='M15 15l4.5 4.5'/></svg>") center / 22px no-repeat;
+  }
+  #find::placeholder { color: transparent; }
+  #tab-labels > #find:focus, #tab-labels > #find:not(:placeholder-shown) {
+    top: 4px; bottom: auto; right: var(--past-rail); width: calc((100% - var(--edge-l) - var(--past-rail) - 20px) / 2); height: 44px;
+    padding: 0 10px 0 40px; border-radius: 12px; cursor: text; background-position: 12px center; background-size: 19px; animation: menu-fade-in 180ms ease;
+  }
+  #find:focus::placeholder { color: var(--soft); }
+  #tab-labels:has(#find:focus), #tab-labels:has(#find:not(:placeholder-shown)) { margin-top: 52px; }
+
+  /* Move to: a panel on the right edge (osmosis-sheet.js), its cross in the lower corner. */
+  .osmosis-sheet-side .grab { display: none; }
+  .osmosis-sheet-side .s-head { min-height: 44px; padding: 6px var(--edge-r) 0 20px; }
+  .osmosis-sheet-side .sheet-in { padding: 0 var(--edge-r) calc(var(--edge-b) + 60px) 16px; }
+  .osmosis-sheet-side .find { margin-top: 10px; }
+  .osmosis-sheet-side .sx { position: absolute; z-index: 1; right: var(--edge-r); bottom: var(--edge-b); width: 48px; height: 48px; background: color-mix(in srgb, var(--text) 12%, var(--menu-solid)); color: var(--text); }
+  .osmosis-sheet-side .sx svg { background: none; }
+}
+@media (orientation: landscape) and (min-width: 560px) and (max-width: 1000px) and (max-height: 480px) and (prefers-color-scheme: light) {
+  #tab-labels > #find { background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230E2012' stroke-width='2' stroke-linecap='round'><circle cx='10.5' cy='10.5' r='6'/><path d='M15 15l4.5 4.5'/></svg>"); }
 }

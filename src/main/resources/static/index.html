@@ -364,14 +364,20 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
     document.getElementById('field').classList.toggle('fail', !!key);
   }
 
-  // Something coming or going in the bar changes its height; the page scrolls by the same amount, so the
-  // list stays where it is on screen instead of jumping down or up under the reader's finger.
+  // What scrolls: the page, or side by side (a wide screen, a phone held sideways) each section on its own.
+  var WIDE = matchMedia('(min-width: 720px), (orientation: landscape) and (min-width: 560px) and (max-height: 480px)');
+  function panes() {
+    return (WIDE.matches ? ['tab-activity', 'tab-labels'] : ['page']).map(function (id) { return document.getElementById(id); });
+  }
+  // Something coming or going in the bar changes its height; the list under it scrolls by the same amount, so it
+  // stays where it is on screen instead of jumping down or up under the reader's finger.
   function inBar(change) {
-    var page = document.getElementById('page'), bar = document.querySelector('.bar');
-    var before = bar.getBoundingClientRect().bottom, top = page.scrollTop;
+    var were = panes().map(function (p) { return { pane: p, at: p.getBoundingClientRect().top, top: p.scrollTop }; });
     change();
-    var by = bar.getBoundingClientRect().bottom - before;
-    if (by) { page.scrollTop = top + by; }
+    were.forEach(function (w) {
+      var by = w.pane.getBoundingClientRect().top - w.at;
+      if (by) { w.pane.scrollTop = w.top + by; }
+    });
   }
   function fadeIn(n) {
     if (!MOTION || !n.animate) { return; }
@@ -815,12 +821,15 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
   var placeTimer = 0;
   function keepPlace() {
     clearTimeout(placeTimer);
-    store('mail-place', { y: document.getElementById('page').scrollTop, rows: actOpen, labels: opened,
+    var ps = panes();
+    store('mail-place', { y: ps[0].scrollTop, y2: ps[1] ? ps[1].scrollTop : 0, rows: actOpen, labels: opened,
       find: document.getElementById('find').value });
   }
-  document.getElementById('page').addEventListener('scroll', function () {
-    clearTimeout(placeTimer); placeTimer = setTimeout(keepPlace, 250);
-  }, { passive: true });
+  ['page', 'tab-activity', 'tab-labels'].forEach(function (id) {
+    document.getElementById(id).addEventListener('scroll', function () {
+      clearTimeout(placeTimer); placeTimer = setTimeout(keepPlace, 250);
+    }, { passive: true });
+  });
   window.addEventListener('pagehide', keepPlace);
   document.addEventListener('visibilitychange', function () { if (document.hidden) { keepPlace(); } });
 
@@ -891,13 +900,14 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
     halves(left, right, out);
   }
 
-  /* On a wide screen the panels go into two columns: the first ones on the left and the rest on the right, in the
-     phone's order, cut where the two come out nearest in height (both columns are the same width, so a panel
+  /* On a wide screen the panels go into two columns: the first ones on the left under the search box and the rest on the
+     right, in the phone's order, cut where the two come out nearest in height (both columns are the same width, so a panel
      measured in the left one is as tall in the right). Fixed at drawing time, so a row opening never sends
      panels across from one column to the other. */
   function halves(left, right, panels) {
     var sizes = panels.map(function (p) { return p.offsetHeight; });
     var total = sizes.reduce(function (a, b) { return a + b; }, 0), run = 0, cut = 1, best = Infinity;
+    run = 64; total += 64;   // the search box and the space under it
     for (var i = 0; i < panels.length - 1; i++) {
       run += sizes[i];
       var gap = Math.abs(total - 2 * run);
@@ -1084,9 +1094,8 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
       if (on) { t.setAttribute('aria-current', 'page'); } else { t.removeAttribute('aria-current'); }
     });
   }
-  /* From 720px wide both sections show side by side (Labels as well as Activity), and from 1120px the labels take
-     two columns. */
-  var WIDE = matchMedia('(min-width: 720px)'), THREE = matchMedia('(min-width: 1120px)');
+  /* Wide, both sections show side by side (Labels as well as Activity), and from 1120px the labels take two columns. */
+  var THREE = matchMedia('(min-width: 1120px)');
   function labelsShown() { return !document.getElementById('tab-labels').hidden || WIDE.matches; }
   function wideLabels() {
     if (!WIDE.matches) { return; }
@@ -1441,13 +1450,14 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
     // The rows are on screen: the opening may start now rather than after the answer.
     if (!labelsTab || labelsDrawn) { try { if (window.osmosisSnap) { window.osmosisSnap.drawn(); } } catch (e) {} }
     if (!place) { return; }
-    var page = document.getElementById('page'), y = place.y || 0, moved = false;
-    page.scrollTop = y;
+    var ps = panes(), y = place.y || 0, y2 = place.y2 || 0, moved = false;
+    function back() { ps[0].scrollTop = y; if (ps[1]) { ps[1].scrollTop = y2; } }
+    back();
     // Until Manrope has loaded, the stand-in font is wider and wraps some rows onto a second line, so the
     // place is set again once it has, unless a finger has moved the page in between.
-    if (y && document.fonts && document.fonts.status !== 'loaded') {
-      ['touchstart', 'wheel'].forEach(function (t) { page.addEventListener(t, function () { moved = true; }, { once: true, passive: true }); });
-      document.fonts.ready.then(function () { if (!moved) { page.scrollTop = y; } });
+    if ((y || y2) && document.fonts && document.fonts.status !== 'loaded') {
+      ['touchstart', 'wheel'].forEach(function (t) { document.getElementById('page').addEventListener(t, function () { moved = true; }, { once: true, passive: true }); });
+      document.fonts.ready.then(function () { if (!moved) { back(); } });
     }
   })();
   load();
