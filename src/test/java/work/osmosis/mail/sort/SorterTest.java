@@ -62,7 +62,7 @@ class SorterTest {
         when(made.findById(7L)).thenReturn(Optional.of(shop));
         List<SeenMessage> filed = List.of(new SeenMessage("m1"));
         when(seen.findByMadeFilterId(any())).thenReturn(filed);
-        Sorter sorter = new Sorter(gmail, null, null, null, null, null, new Leader("jdbc:h2:mem:test", "", ""), made, seen, mock(KnownLabelRepository.class), mock(SettingRepository.class), Duration.ofHours(12), 25);
+        Sorter sorter = new Sorter(gmail, null, null, null, null, null, new Leader("jdbc:h2:mem:test", "", ""), made, seen, mock(KnownLabelRepository.class), mock(SettingRepository.class), mock(work.osmosis.mail.domain.PinnedLabelRepository.class), Duration.ofHours(12), 25);
 
         sorter.undo(7L, true);
 
@@ -80,7 +80,7 @@ class SorterTest {
         SeenMessageRepository seen = mock(SeenMessageRepository.class);
         MadeFilter fittrack = filter("fittrack.example");
         when(made.findById(8L)).thenReturn(Optional.of(fittrack));
-        Sorter sorter = new Sorter(mock(GmailClient.class), null, null, null, null, null, new Leader("jdbc:h2:mem:test", "", ""), made, seen, mock(KnownLabelRepository.class), mock(SettingRepository.class), Duration.ofHours(12), 25);
+        Sorter sorter = new Sorter(mock(GmailClient.class), null, null, null, null, null, new Leader("jdbc:h2:mem:test", "", ""), made, seen, mock(KnownLabelRepository.class), mock(SettingRepository.class), mock(work.osmosis.mail.domain.PinnedLabelRepository.class), Duration.ofHours(12), 25);
 
         sorter.undo(8L);
 
@@ -100,7 +100,7 @@ class SorterTest {
         when(gmail.filters()).thenReturn(List.of(new GmailClient.Filter("g-other", "northwind.example", null, null, null,
                 List.of("Label_15"), List.of(), null)));
         Sorter sorter = new Sorter(gmail, null, null, null, null, null, new Leader("jdbc:h2:mem:test", "", ""), made,
-                mock(SeenMessageRepository.class), mock(KnownLabelRepository.class), mock(SettingRepository.class), Duration.ofHours(12), 25);
+                mock(SeenMessageRepository.class), mock(KnownLabelRepository.class), mock(SettingRepository.class), mock(work.osmosis.mail.domain.PinnedLabelRepository.class), Duration.ofHours(12), 25);
 
         sorter.undo(1L);
         verify(gmail, never()).deleteLabel(any());
@@ -132,7 +132,7 @@ class SorterTest {
         model.addFilters(List.of(new GmailClient.Filter("g-orders", "amazon.nl", null, null, null, List.of("Label_20"),
                 List.of("INBOX"), null)), java.util.Map.of("Label_15", "Jobs/Northwind", "Label_20", "Orders"));
         Sorter sorter = new Sorter(gmail, null, null, null, null, null, new Leader("jdbc:h2:mem:test", "", ""), made, seen,
-                mock(KnownLabelRepository.class), mock(SettingRepository.class), Duration.ofHours(12), 25);
+                mock(KnownLabelRepository.class), mock(SettingRepository.class), mock(work.osmosis.mail.domain.PinnedLabelRepository.class), Duration.ofHours(12), 25);
         java.lang.reflect.Field f = Sorter.class.getDeclaredField("model");
         f.setAccessible(true);
         f.set(sorter, model);
@@ -154,6 +154,7 @@ class SorterTest {
         GmailClient gmail = mock(GmailClient.class);
         when(gmail.labels()).thenReturn(List.of(new GmailClient.Label("Label_9", "Other", "user"),
                 new GmailClient.Label("Label_30", "Friends", "user")));
+        when(gmail.message("m7")).thenReturn(new GmailClient.Message("m7", List.of("INBOX", "Label_30"), "a@b.example", "hi", null));
         SeenMessageRepository seen = mock(SeenMessageRepository.class);
         SeenMessage email = new SeenMessage("m7");
         email.setOutcome("LABELLED");
@@ -162,7 +163,7 @@ class SorterTest {
         KnownLabelRepository known = mock(KnownLabelRepository.class);
         GoogleAuth auth = mock(GoogleAuth.class);
         Sorter sorter = new Sorter(gmail, auth, null, null, null, null, new Leader("jdbc:h2:mem:test", "", ""),
-                mock(MadeFilterRepository.class), seen, known, mock(SettingRepository.class), Duration.ofHours(12), 25);
+                mock(MadeFilterRepository.class), seen, known, mock(SettingRepository.class), mock(work.osmosis.mail.domain.PinnedLabelRepository.class), Duration.ofHours(12), 25);
 
         sorter.moveEmail("m7", "Label_30");
 
@@ -180,7 +181,7 @@ class SorterTest {
         when(seen.findById("m8")).thenReturn(Optional.of(email));
         GmailClient gmail = mock(GmailClient.class);
         Sorter sorter = new Sorter(gmail, null, null, null, null, null, new Leader("jdbc:h2:mem:test", "", ""),
-                mock(MadeFilterRepository.class), seen, mock(KnownLabelRepository.class), mock(SettingRepository.class), Duration.ofHours(12), 25);
+                mock(MadeFilterRepository.class), seen, mock(KnownLabelRepository.class), mock(SettingRepository.class), mock(work.osmosis.mail.domain.PinnedLabelRepository.class), Duration.ofHours(12), 25);
 
         org.junit.jupiter.api.Assertions.assertThrows(Sorter.MoveRefused.class, () -> sorter.moveEmail("m8", "Label_30"));
         verify(gmail, never()).modify(any(), any(), any());
@@ -190,7 +191,7 @@ class SorterTest {
         GoogleAuth auth = mock(GoogleAuth.class);
         when(auth.isConnected()).thenReturn(true);
         return new Sorter(gmail, auth, null, null, null, null, new Leader("jdbc:h2:mem:test", "", ""), mock(MadeFilterRepository.class),
-                mock(SeenMessageRepository.class), known, mock(SettingRepository.class), Duration.ofHours(12), 25);
+                mock(SeenMessageRepository.class), known, mock(SettingRepository.class), mock(work.osmosis.mail.domain.PinnedLabelRepository.class), Duration.ofHours(12), 25);
     }
 
     @Test
@@ -257,9 +258,26 @@ class SorterTest {
         when(seen.findById(any())).thenAnswer(i -> Optional.ofNullable(saved.get(i.<String>getArgument(0))));
         MissedMail missed = mock(MissedMail.class);
         SettingRepository settings = mock(SettingRepository.class);
+        pins = mock(work.osmosis.mail.domain.PinnedLabelRepository.class);
         Sorter sorter = new Sorter(gmail, auth, learner, null, advisor, missed, new Leader("jdbc:h2:mem:test", "", ""), mock(MadeFilterRepository.class),
-                seen, mock(KnownLabelRepository.class), settings, Duration.ofHours(12), 25);
+                seen, mock(KnownLabelRepository.class), settings, pins, Duration.ofHours(12), 25);
         return new Unplaceable(sorter, gmail, advisor, missed, seen, saved, settings);
+    }
+
+    /** The pins of the sorter {@link #unplaceable} made last. */
+    private static work.osmosis.mail.domain.PinnedLabelRepository pins = mock(work.osmosis.mail.domain.PinnedLabelRepository.class);
+
+    @Test
+    void anEmailClaudeLabelsOnItsOwnIsWrittenDownSoAReplayGivesItThatLabelAgain() throws Exception {
+        Unplaceable u = unplaceable(new LabelAdvisor.Advice("Orders", null, "an order"));
+
+        u.sorter().scheduled();
+
+        org.mockito.ArgumentCaptor<work.osmosis.mail.domain.PinnedLabel> pin =
+                org.mockito.ArgumentCaptor.forClass(work.osmosis.mail.domain.PinnedLabel.class);
+        verify(pins).save(pin.capture());
+        assertEquals(1, pin.getValue().labels().size());
+        assertEquals(work.osmosis.mail.domain.PinnedLabel.CLAUDE, pin.getValue().getSource());
     }
 
     @Test
@@ -279,7 +297,7 @@ class SorterTest {
         when(settings.read(Sorter.LAST_CHECK)).thenReturn(Optional.of("2030-11-28T10:00:00Z"));
         Sorter fresh = new Sorter(mock(GmailClient.class), null, null, null, null, null, new Leader("jdbc:h2:mem:test", "", ""),
                 mock(MadeFilterRepository.class), mock(SeenMessageRepository.class), mock(KnownLabelRepository.class), settings,
-                Duration.ofHours(12), 25);
+                mock(work.osmosis.mail.domain.PinnedLabelRepository.class), Duration.ofHours(12), 25);
 
         assertEquals(java.time.Instant.parse("2030-11-28T10:00:00Z"), fresh.lastCheck());
     }
@@ -370,5 +388,39 @@ class SorterTest {
 
         verify(u.missed()).claudeAnswered();
         verify(u.missed(), never()).claudeFailed();
+    }
+
+    @Test
+    void aNewFilterLeavesEmailsDecidedOnTheirOwnAsTheyAre() throws Exception {
+        GmailClient gmail = mock(GmailClient.class);
+        when(gmail.labels()).thenReturn(List.of(new GmailClient.Label("Label_15", "Jobs/Northwind", "user"),
+                new GmailClient.Label("Label_20", "Orders", "user")));
+        when(gmail.createFilter(any(), any(), any(), any(), any())).thenReturn("g-new");
+        when(gmail.search("from:(northwind.example)", null, Sorter.RETRO_LIMIT)).thenReturn(List.of("m1", "m2", "m3"));
+        MadeFilterRepository made = mock(MadeFilterRepository.class);
+        MadeFilter old = filter("northwind.example");
+        old.setLabelId("Label_15");
+        old.setLabelName("Jobs/Northwind");
+        old.setScope("SITE");
+        when(made.findById(5L)).thenReturn(Optional.of(old));
+        when(made.save(any())).thenAnswer(i -> i.getArgument(0));
+        SeenMessageRepository seen = mock(SeenMessageRepository.class);
+        when(seen.findByMadeFilterId(any())).thenReturn(List.of());
+        work.osmosis.mail.domain.PinnedLabelRepository pins = mock(work.osmosis.mail.domain.PinnedLabelRepository.class);
+        when(pins.findAllById(any())).thenReturn(List.of(
+                new work.osmosis.mail.domain.PinnedLabel("m2", List.of("Label_15"), work.osmosis.mail.domain.PinnedLabel.OWNER)));
+        Model model = new Model();
+        model.addFilters(List.of(new GmailClient.Filter("g-orders", "amazon.nl", null, null, null, List.of("Label_20"),
+                List.of(), null)), java.util.Map.of("Label_15", "Jobs/Northwind", "Label_20", "Orders"));
+        Sorter sorter = new Sorter(gmail, null, null, null, null, null, new Leader("jdbc:h2:mem:test", "", ""), made, seen,
+                mock(KnownLabelRepository.class), mock(SettingRepository.class), pins, Duration.ofHours(12), 25);
+        java.lang.reflect.Field f = Sorter.class.getDeclaredField("model");
+        f.setAccessible(true);
+        f.set(sorter, model);
+
+        MadeFilter moved = sorter.move(5L, "Label_20");
+
+        verify(gmail).modify(List.of("m1", "m3"), Set.of("Label_20"), List.of());
+        assertEquals(2, moved.getChangedCount());
     }
 }

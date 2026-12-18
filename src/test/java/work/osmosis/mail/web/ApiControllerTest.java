@@ -37,7 +37,8 @@ class ApiControllerTest {
                 labelled("m1", "Other", null), labelled("m2", "Jobs/Uncategorized", "A hiring site naming no company.")));
         Sorter sorter = mock(Sorter.class);
         when(sorter.labelNamed("Other")).thenReturn(new GmailClient.Label("Label_9", "Other", "user", "#cccccc", "#000000"));
-        ApiController api = new ApiController(mock(GoogleAuth.class), sorter, mock(MadeFilterRepository.class), seen);
+        ApiController api = new ApiController(mock(GoogleAuth.class), sorter, mock(MadeFilterRepository.class), seen,
+                mock(work.osmosis.mail.sort.Replay.class), mock(work.osmosis.mail.domain.LabelDifferenceRepository.class));
 
         List<Map<String, Object>> alone = (List<Map<String, Object>>) api.state().get("alone");
 
@@ -56,7 +57,8 @@ class ApiControllerTest {
         SeenMessage m1 = labelled("m1", "Other", null);
         when(seen.findTop100ByOutcomeOrderBySeenAtDesc("LABELLED")).thenReturn(List.of(m1));
         when(seen.findById("m1")).thenReturn(java.util.Optional.of(m1));
-        ApiController api = new ApiController(mock(GoogleAuth.class), mock(Sorter.class), mock(MadeFilterRepository.class), seen);
+        ApiController api = new ApiController(mock(GoogleAuth.class), mock(Sorter.class), mock(MadeFilterRepository.class), seen,
+                mock(work.osmosis.mail.sort.Replay.class), mock(work.osmosis.mail.domain.LabelDifferenceRepository.class));
 
         assertEquals(true, ((List<Map<String, Object>>) api.state().get("alone")).get(0).get("toCheck"));
         assertEquals(200, api.checked("m1").getStatusCode().value());

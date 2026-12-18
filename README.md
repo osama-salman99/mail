@@ -25,11 +25,14 @@ senders. Every login is checked with the site's sign-in service (osmosis-auth).
 
 ## How it decides
 
-Nothing is left without a label.
+Nothing is left without a label, and the same email always gets the same label: the rules are your
+Gmail filters, plus a written-down label for each email that was decided on its own. Applying them to the
+whole mailbox gives exactly the labels the mail carries (see Checking the rules against the mailbox below).
 
 1. **By sender.** The exact address, then the site (amazon.de), then the brand (any amazon site).
-   Evidence comes from your filters that decide on the sender alone (each counts 3) and from samples
-   of mail already under each label (each counts 1). The most specific level with evidence decides.
+   Evidence comes only from your filters that decide on the sender alone. Mail that merely sits under a
+   label decides nothing: it changes from day to day, and the same email must get the same answer every
+   time. The most specific level with evidence decides; equal evidence goes to the label whose name sorts first.
    If one label holds at least 80% of it, the filter covers the site; if mail from there is split
    between labels, the most common label gets just this one address. When a label group holds job mail
    (see Your own sorting below), job mail from a company that already has a label there goes there,
@@ -51,7 +54,8 @@ Nothing is left without a label.
    get a wrong label; the page says so.
 3. **When no rule fits** (a hiring site's mail that names no company, a sender with no readable
    address, or a sender Claude gave no answer for), nothing stays unlabelled: Claude labels that one
-   email, with no filter made from it. The page's Activity list shows it marked **missed** in red, with
+   email, with no filter made from it, and that label is written down as the email's own, so Claude is
+   never the one to decide it a second time. The page's Activity list shows it marked **missed** in red, with
    why and the label it got (Move puts it right), so the rules can be fixed by hand, and the phone gets a notice ("Mail rules
    check") that holds only how many: straight to the Mail home-screen app once a phone has signed up
    there (see Notifications below), and to an ntfy topic until then if one is set, a topic anyone who knows its name can read. At most 6
@@ -59,10 +63,19 @@ Nothing is left without a label.
    Claude has seen is never asked about again. Nothing is ever started to change the code: the sender
    and subject were written by strangers. Mail you undid stays left alone.
 
-Samples, relearned every 12 hours, for the sender evidence and Claude's examples: under each label that a filter files to, the latest 100
+Samples, relearned every 12 hours, only as examples for Claude (they are never evidence): under each label that a filter files to, the latest 100
 messages from 100 different senders (looking back up to 500 messages), topped up with repeat senders
 when there are fewer. Senders and subjects once read are kept, so a relearn only asks Gmail about
 mail it has not seen; the first one reads a few thousand message headers and takes about 15 minutes.
+
+### Checking the rules against the mailbox
+
+Once a night every filter is run again as a search over the whole mailbox, and each email's labels are
+compared with what the rules give it: its written-down label if it has one (set when Claude labelled that
+one email, when you moved it on the page, or when you kept it here), else the labels of every filter that
+matches it. An email that differs shows under **To check** as **off rules**, with what the rules give.
+**Keep** writes down the labels it has as its own; **Use rules** relabels it. A new filter never relabels
+an email that has a written-down label. When the list is empty, the rules reproduce the mailbox exactly.
 
 The new filter copies the actions of the filter it learned from (skip the inbox, mark read,
 forward), or else the most common actions for that label. It covers the whole site unless the

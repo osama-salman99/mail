@@ -556,6 +556,8 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
     return (s.alone || []).map(function (m) { return { m: m, left: false }; })
       .concat((s.left || []).map(function (m) { return { m: m, left: true }; }))
       .filter(function (q) { return q.m.toCheck; })
+      // And emails whose labels are not what the rules give them, found by the nightly replay of the rules.
+      .concat((s.differs || []).map(function (m) { return { m: m, differs: true }; }))
       .sort(function (a, b) { return new Date(b.m.seenAt) - new Date(a.m.seenAt); });
   }
 
@@ -577,7 +579,7 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
       var q = el('div', 'queue'), qbox = el('div', 'lbox');
       var head = el('h3', 'day');
       head.append('To check', el('span', 'qn', num(queue.length)));
-      queue.forEach(function (it) { qbox.append(checkRow(it.m, it.left)); });
+      queue.forEach(function (it) { qbox.append(it.differs ? differRow(it.m) : checkRow(it.m, it.left)); });
       q.append(head, qbox);
       out.push(q);
     }
@@ -729,6 +731,52 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
     row.append(top, body);
     return row;
   }
+  /* An email whose labels are not the ones the rules give it: what it has on the row, what the rules say inside.
+     Keep (what it has is right, and it is written down as this email's own) or Use rules (it is relabelled). */
+  function differRow(d) {
+    var has = d.has || [], rules = d.rules || [];
+    var row = el('div', 'lrow qrow' + (has.length ? '' : ' unlabelled'));
+    row.dataset.key = 'd' + d.id;
+    if (has.length && has[0].background) { row.style.setProperty('--c', has[0].background); }
+    var top = el('div', 'qhead');
+    var text = el('span', 'ltext');
+    text.append(has.length ? labelName(has[0].label) : el('span', 'lname none', 'No label'));
+    var peek = el('span', 'lpeek chips');
+    var off = el('span', 'pk miss');
+    off.append(el('i'), 'off rules');
+    peek.append(off);
+    has.slice(1).forEach(function (l) { peek.append(el('span', 'pk', l.label.slice(l.label.lastIndexOf('/') + 1))); });
+    peek.append(el('span', 'pk', who(d.from)));
+    text.append(peek);
+    top.append(el('span', 'ldot'), text, el('span', 'lcount', when(d.seenAt)));
+    var body = el('div', 'lbody');
+    if (d.subject) { body.append(el('p', 'subject', d.subject)); }
+    var line = el('div', 'vals');
+    line.append(el('span', 'k', 'rules'));
+    if (!rules.length) { line.append(el('span', 'lname none small', 'No label')); }
+    rules.forEach(function (l) {
+      var dot = el('span', 'ldot');
+      if (l.background) { dot.style.setProperty('--c', l.background); }
+      var ln = labelName(l.label);
+      ln.classList.add('small');
+      line.append(dot, ln);
+    });
+    body.append(line);
+    var acts = el('div', 'vals acts');
+    function settle(verb) {
+      return function (b) {
+        acts.querySelectorAll('button').forEach(function (x) { x.disabled = true; });
+        var sent = post('/api/differences/' + encodeURIComponent(d.id) + '/' + verb);
+        foldAway(row, function () {
+          sent.then(load, function (e) { refused(e); if (lastState) { renderFeed(lastState); } });
+        });
+      };
+    }
+    acts.append(button('Keep', 'small', settle('keep')), button('Use rules', 'small', settle('follow')));
+    body.append(acts);
+    row.append(top, body);
+    return row;
+  }
   // Today's time, else the day: the list can hold a few days.
   function when(iso) { return dayKey(new Date(iso)) === dayKey(new Date()) ? clock(iso) : dayName(iso); }
   // A row dealt with folds shut (the whole "To check" part when it was the last), then the page is drawn again.
@@ -807,8 +855,8 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
         // Each part is drawn again only when what it shows has changed, so an open row or a tap
         // never meets a page rebuilt under it every 15 s. Times like "3 min ago" move once a minute.
         var minute = Math.floor(Date.now() / 60000);
-        if (changed('header', [s.configured, s.connected, s.account, s.activity, s.lastCheck, s.problem, s.filters, s.alone, s.left, minute, location.search])) { renderHeader(s); }
-        if (changed('feed', [s.connected, s.filters, s.alone, s.left, dayKey(new Date())])) { renderFeed(s); }
+        if (changed('header', [s.configured, s.connected, s.account, s.activity, s.lastCheck, s.problem, s.filters, s.alone, s.left, s.differs, minute, location.search])) { renderHeader(s); }
+        if (changed('feed', [s.connected, s.filters, s.alone, s.left, s.differs, dayKey(new Date())])) { renderFeed(s); }
   }
 
   /* ---- coming back after iOS threw the page away ----

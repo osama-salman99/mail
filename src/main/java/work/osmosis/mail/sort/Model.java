@@ -17,16 +17,13 @@ import work.osmosis.mail.gmail.GmailClient.Filter;
  * Everything learned about how the mailbox is organised: which labels filters file mail under,
  * which senders already belong to which label, and the words typical of each label.
  *
- * <p>Built from the existing filters and a sample of the mail already under each label, and added
- * to as the sorter makes filters of its own. Not thread-safe; the sorter is its only user and runs
+ * <p>Built from the existing filters, and added to as the sorter makes filters of its own. A sample of the
+ * mail already under each label is kept too, only as examples for Claude. Not thread-safe; the sorter is its only user and runs
  * one pass at a time.
  */
 public class Model {
 
-    /**
-     * How much an existing filter counts for, against one sample message. A filter is a deliberate
-     * statement — "everything from amazon.nl is an order" — and outweighs a few stray examples.
-     */
+    /** How much one filter counts for: a deliberate statement, "everything from amazon.nl is an order". */
     static final double FILTER_WEIGHT = 3;
 
     enum Level { ADDRESS, SITE, BRAND }
@@ -86,7 +83,10 @@ public class Model {
     void addFilters(List<Filter> filters, Map<String, String> userLabels) {
         allLabels.putAll(userLabels);
         Map<String, Map<Template, Integer>> actionCounts = new HashMap<>();
-        for (Filter filter : filters) {
+        // In the order of their ids, not the order Gmail happens to list them: the same filters, the same model.
+        List<Filter> ordered = filters.stream()
+                .sorted(java.util.Comparator.comparing(Filter::id, java.util.Comparator.nullsFirst(java.util.Comparator.naturalOrder()))).toList();
+        for (Filter filter : ordered) {
             List<String> userAdds = filter.addLabelIds().stream().filter(userLabels::containsKey).toList();
             if (userAdds.isEmpty()) {
                 continue;
@@ -110,7 +110,8 @@ public class Model {
             }
         }
         actionCounts.forEach((labelId, counts) -> labelTemplate.put(labelId,
-                counts.entrySet().stream().max(Map.Entry.comparingByValue()).orElseThrow().getKey()));
+                counts.entrySet().stream().max(Map.Entry.<Template, Integer>comparingByValue()
+                        .thenComparing(e -> e.getKey().toString())).orElseThrow().getKey()));
     }
 
     /** Records a filter the sorter itself just made, so the rest of the pass knows about it. */
@@ -128,16 +129,14 @@ public class Model {
                 .map(Map.Entry::getKey).findFirst().orElse(null);
     }
 
-    /** One message already under a label. */
+    /**
+     * One message already under a label: an example of what the label holds, for Claude. It is no evidence for
+     * a decision: which hundred messages get sampled changes from day to day, and a decision must not.
+     */
     void addSample(String labelId, Sender sender) {
         samples++;
         if (sender.isKnown()) {
-            add(Level.ADDRESS, sender.address(), labelId, 1);
             labelSites.computeIfAbsent(labelId, k -> new HashSet<>()).add(sender.shared() ? sender.address() : sender.site());
-            if (!sender.shared()) {
-                add(Level.SITE, sender.site(), labelId, 1);
-                add(Level.BRAND, sender.brand(), labelId, 1);
-            }
         }
     }
 

@@ -283,11 +283,8 @@ class ClassifierTest {
     @Test
     void aSplitSiteFilesOnlyThisAddressUnderTheMostCommonLabel() {
         Model model = new Model();
-        model.addFilters(List.of(), LABELS);
-        model.labelNames.putAll(LABELS);
-        model.addSample(ORDERS, Sender.parse("a@shop.example"));
-        model.addSample(ORDERS, Sender.parse("d@shop.example"));
-        model.addSample(BANK, Sender.parse("b@shop.example"));
+        model.addFilters(List.of(fromFilter("a@shop.example", ORDERS), fromFilter("d@shop.example", ORDERS),
+                fromFilter("b@shop.example", BANK)), LABELS);
 
         var d = classifier(model).decide(Sender.parse("c@shop.example"), "hello");
 
@@ -301,13 +298,59 @@ class ClassifierTest {
     void anAddressFiledApartFromItsSiteGetsAnAddressFilter() {
         Model model = new Model();
         model.addFilters(List.of(fromFilter("alerts@bank.example", BANK), fromFilter("bank.example", ORDERS)), LABELS);
-        model.addSample(BANK, Sender.parse("alerts@bank.example"));
 
         var d = classifier(model).decide(Sender.parse("alerts@bank.example"), "Balance");
 
         assertTrue(d.file(), d.reason());
         assertEquals(BANK, d.labelId());
         assertEquals("alerts@bank.example", d.from());
+    }
+
+    @Test
+    void mailAlreadyUnderALabelDecidesNothingOnlyFiltersDo() {
+        // Which messages get sampled changes with every new email; a decision resting on them would change too.
+        Model model = new Model();
+        model.addFilters(List.of(fromFilter("amazon.nl", ORDERS)), LABELS);
+        for (int i = 0; i < 5; i++) {
+            model.addSample(BANK, Sender.parse("news" + i + "@shop.example"));
+        }
+
+        var d = classifier(model).decide(Sender.parse("offers@shop.example"), "hello");
+
+        assertEquals(Classifier.ASK, d.method(), d.reason());
+        assertFalse(d.file());
+    }
+
+    @Test
+    void labelsWithEqualEvidenceGiveTheSameAnswerEveryTime() {
+        // Many label ids, so a hash map's order would differ between them; the name that sorts first wins.
+        for (int i = 0; i < 40; i++) {
+            String first = "Label_" + (100 + i);
+            String second = "Label_" + (900 - i * 7);
+            Map<String, String> labels = Map.of(first, "Zebra", second, "Apple");
+            Model model = new Model();
+            model.addFilters(List.of(fromFilter("a@shop.example", first), fromFilter("b@shop.example", second)), labels);
+
+            var d = classifier(model).decide(Sender.parse("c@shop.example"), "hello");
+
+            assertTrue(d.file(), d.reason());
+            assertEquals(second, d.labelId(), "Apple before Zebra, whatever their ids");
+        }
+    }
+
+    @Test
+    void theOrderGmailListsFiltersInChangesNothing() {
+        var one = new Filter("f-1", "amazon.nl", null, null, null, List.of(ORDERS), List.of("INBOX"), null);
+        var two = new Filter("f-2", "amazon.com", null, null, null, List.of(ORDERS), List.of(), "x@forward.example");
+        Model forward = new Model();
+        forward.addFilters(List.of(one, two), LABELS);
+        Model backward = new Model();
+        backward.addFilters(List.of(two, one), LABELS);
+
+        var a = classifier(forward).decide(Sender.parse("x@amazon.de"), "Bestellung");
+        var b = classifier(backward).decide(Sender.parse("x@amazon.de"), "Bestellung");
+
+        assertEquals(a, b);
     }
 
     @Test

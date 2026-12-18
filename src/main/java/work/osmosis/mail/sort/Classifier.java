@@ -15,8 +15,9 @@ import work.osmosis.mail.sort.Model.Template;
  *
  * <ol>
  *   <li><b>By sender.</b> If the same address, the same site, or a sister site of the same brand is
- *       already filed somewhere — by a filter or by mail already under a label — the message goes
- *       there. This is the amazon.nl → amazon.de case, and it is by far the most reliable signal.
+ *       already filed somewhere by a filter, the message goes there. Only filters count: they are written
+ *       down and stay put, so the same sender gets the same answer on any day (mail already under a label
+ *       is a sample that changes with every new email, and decides nothing). This is the amazon.nl → amazon.de case, and it is by far the most reliable signal.
  *       The most specific level that has any evidence decides; if that level is split between
  *       labels, the most common one gets this one address only.</li>
  *   <li><b>By asking Claude</b> ({@link LabelAdvisor}), for a sender nothing is known about. Claude
@@ -157,8 +158,10 @@ public class Classifier {
             if (total < MIN_WEIGHT.get(level)) {
                 continue;
             }
+            // Equal weights: the label whose name sorts first, every time (a map's own order is anyone's guess).
             Map.Entry<String, Double> top = weights.entrySet().stream()
-                    .max(Map.Entry.comparingByValue()).orElseThrow();
+                    .max(Map.Entry.<String, Double>comparingByValue().thenComparing(
+                            e -> model.labelName(e.getKey()), java.util.Comparator.reverseOrder())).orElseThrow();
             double share = top.getValue() / total;
             String labelId = top.getKey();
             if (level != Level.ADDRESS) {
@@ -317,7 +320,8 @@ public class Classifier {
                 groups.merge(name.substring(0, name.lastIndexOf('/')), w, Double::sum);
             }
         });
-        return groups.entrySet().stream().max(Map.Entry.comparingByValue()).map(Map.Entry::getKey).orElse(guidance.jobs());
+        return groups.entrySet().stream().max(Map.Entry.<String, Double>comparingByValue()
+                .thenComparing(Map.Entry.comparingByKey(java.util.Comparator.reverseOrder()))).map(Map.Entry::getKey).orElse(guidance.jobs());
     }
 
     /**
@@ -520,7 +524,8 @@ public class Classifier {
 
     private String split(Map<String, Double> weights) {
         StringBuilder out = new StringBuilder();
-        weights.entrySet().stream().sorted(Map.Entry.<String, Double>comparingByValue().reversed()).limit(3)
+        weights.entrySet().stream().sorted(Map.Entry.<String, Double>comparingByValue().reversed()
+                        .thenComparing(e -> model.labelName(e.getKey()))).limit(3)
                 .forEach(e -> out.append(out.isEmpty() ? "" : ", ").append(model.labelName(e.getKey())));
         return out.toString();
     }

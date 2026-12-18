@@ -12,6 +12,8 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 import work.osmosis.mail.domain.MadeFilter;
+import work.osmosis.mail.domain.LabelDifference;
+import work.osmosis.mail.domain.LabelDifferenceRepository;
 import work.osmosis.mail.domain.MadeFilterRepository;
 import work.osmosis.mail.domain.SeenMessage;
 import work.osmosis.mail.domain.SeenMessageRepository;
@@ -19,6 +21,7 @@ import work.osmosis.mail.gmail.GmailClient;
 import work.osmosis.mail.gmail.GoogleAuth;
 import work.osmosis.mail.sort.Classifier;
 import work.osmosis.mail.sort.Model;
+import work.osmosis.mail.sort.Replay;
 import work.osmosis.mail.sort.Sorter;
 
 /** What the page reads, and what it can ask for: undo, decide again, move, check now, relearn, disconnect. */
@@ -37,8 +40,13 @@ public class ApiController {
     private final Sorter sorter;
     private final MadeFilterRepository made;
     private final SeenMessageRepository seen;
+    private final Replay replay;
+    private final LabelDifferenceRepository differences;
 
-    public ApiController(GoogleAuth auth, Sorter sorter, MadeFilterRepository made, SeenMessageRepository seen) {
+    public ApiController(GoogleAuth auth, Sorter sorter, MadeFilterRepository made, SeenMessageRepository seen,
+                         Replay replay, LabelDifferenceRepository differences) {
+        this.replay = replay;
+        this.differences = differences;
         this.auth = auth;
         this.sorter = sorter;
         this.made = made;
@@ -66,6 +74,9 @@ public class ApiController {
                 .filter(f -> f.getUndoneAt() == null).map(this::filter).toList());
         out.put("left", seen.findTop100ByOutcomeOrderBySeenAtDesc("LEFT").stream().map(this::left).toList());
         out.put("alone", seen.findTop100ByOutcomeOrderBySeenAtDesc("LABELLED").stream().map(this::alone).toList());
+        // Emails whose labels are not what the rules give them, and what the last replay of the rules found.
+        out.put("differs", replay.waiting().stream().map(this::differs).toList());
+        out.put("replay", replay.last());
         return out;
     }
 
@@ -138,6 +149,29 @@ public class ApiController {
             seen.save(m);
         }
         return ResponseEntity.ok("LEFT".equals(m.getOutcome()) ? left(m) : alone(m));
+    }
+
+    /** The labels this email has are right though the rules say otherwise: it keeps them, written down as its own. */
+    @RequiresPrivilege(EDIT)
+    @PostMapping("/api/differences/{id}/keep")
+    public ResponseEntity<?> keepDifference(@PathVariable String id) throws Exception {
+        if (!differences.existsById(id)) {
+            return ResponseEntity.notFound().build();
+        }
+        replay.keep(id);
+        return ResponseEntity.ok(Map.of("kept", true));
+    }
+
+    /** The rules are right about this email: it gets the labels they give it. */
+    @RequiresPrivilege(EDIT)
+    @PostMapping("/api/differences/{id}/follow")
+    public ResponseEntity<?> followDifference(@PathVariable String id) throws Exception {
+        LabelDifference d = differences.findById(id).orElse(null);
+        if (d == null) {
+            return ResponseEntity.notFound().build();
+        }
+        replay.follow(d);
+        return ResponseEntity.ok(Map.of("followed", true));
     }
 
     @RequiresPrivilege(EDIT)
@@ -215,6 +249,26 @@ public class ApiController {
         out.put("toCheck", m.toCheck());
         out.put("why", m.getGapReason());
         putLabel(out, "label", m.getGuessLabel());
+        return out;
+    }
+
+    /** An email whose labels differ from the rules: what it has, and what the rules give it. */
+    private Map<String, Object> differs(LabelDifference d) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("id", d.getGmailId());
+        out.put("from", d.getFromHeader());
+        out.put("subject", d.getSubject());
+        out.put("seenAt", d.getFoundAt());
+        out.put("has", d.has().stream().map(this::chip).toList());
+        out.put("rules", d.rules().stream().map(this::chip).toList());
+        return out;
+    }
+
+    private Map<String, Object> chip(String labelId) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        GmailClient.Label label = sorter.label(labelId);
+        out.put("label", label != null ? label.name() : labelId);
+        out.put("background", label != null ? label.background() : null);
         return out;
     }
 

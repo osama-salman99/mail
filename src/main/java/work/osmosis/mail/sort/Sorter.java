@@ -24,6 +24,8 @@ import work.osmosis.mail.domain.KnownLabel;
 import work.osmosis.mail.domain.KnownLabelRepository;
 import work.osmosis.mail.domain.MadeFilter;
 import work.osmosis.mail.domain.MadeFilterRepository;
+import work.osmosis.mail.domain.PinnedLabel;
+import work.osmosis.mail.domain.PinnedLabelRepository;
 import work.osmosis.mail.domain.SeenMessage;
 import work.osmosis.mail.domain.SeenMessageRepository;
 import work.osmosis.mail.domain.SettingRepository;
@@ -76,6 +78,7 @@ public class Sorter {
     private final int maxFiltersPerDay;
 
     private final ReentrantLock lock = new ReentrantLock();
+    private final PinnedLabelRepository pins;
     private final ExecutorService background = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "sorter-now");
         t.setDaemon(true);
@@ -119,6 +122,7 @@ public class Sorter {
                   SeenMessageRepository seen,
                   KnownLabelRepository knownLabels,
                   SettingRepository settings,
+                  PinnedLabelRepository pins,
                   @Value("${mail.relearn-every}") Duration relearnEvery,
                   @Value("${mail.max-filters-per-day}") int maxFiltersPerDay) {
         this.gmail = gmail;
@@ -132,6 +136,7 @@ public class Sorter {
         this.seen = seen;
         this.knownLabels = knownLabels;
         this.settings = settings;
+        this.pins = pins;
         this.relearnEvery = relearnEvery;
         this.maxFiltersPerDay = maxFiltersPerDay;
     }
@@ -179,6 +184,30 @@ public class Sorter {
     /** Starts a pass now, in the background. {@code relearn} rebuilds the model first. */
     public void runSoon(boolean relearn) {
         background.submit(() -> runPass(relearn));
+    }
+
+    /** Work on the whole mailbox that must not run beside a pass. */
+    public interface Task {
+        void run() throws Exception;
+    }
+
+    /**
+     * Runs {@code task} with no pass under way, waiting for one to finish first; new mail waits meanwhile.
+     * Whether it ran: not when Gmail is not connected or the other copy does the work.
+     */
+    public boolean whileIdle(String doing, Task task) throws Exception {
+        if (!auth.isConnected() || !leader.holds()) {
+            return false;
+        }
+        lock.lockInterruptibly();
+        try {
+            activity = doing;
+            task.run();
+            return true;
+        } finally {
+            activity = null;
+            lock.unlock();
+        }
     }
 
     /** Runs a pass unless one is running already; whether it ran. */
@@ -378,6 +407,8 @@ public class Sorter {
             log.info("Created label {} in {}", name, colour == null ? "no colour" : colour.background());
         }
         gmail.modify(List.of(u.message().id()), List.of(labelId), List.of());
+        // Decided for this email alone: written down, so replaying the rules gives it this label again.
+        pins.save(new PinnedLabel(u.message().id(), List.of(labelId), PinnedLabel.CLAUDE));
         SeenMessage record = u.record();
         record.setOutcome("LABELLED");
         record.setNote(clip("The rules left it: " + u.reason() + " Claude labelled this email alone"
@@ -518,8 +549,11 @@ public class Sorter {
         // and remember exactly what changed, so undo can put back only that.
         String query = "from:(" + from + ")" + (words == null ? "" : " " + words);
         Set<String> already = new HashSet<>(gmail.search(query, labelId, RETRO_LIMIT));
-        List<String> changed = gmail.search(query, null, RETRO_LIMIT).stream()
+        List<String> matching = gmail.search(query, null, RETRO_LIMIT).stream()
                 .filter(m -> !already.contains(m)).toList();
+        // An email decided on its own keeps its labels whatever a later filter says.
+        Set<String> pinned = pins.findAllById(matching).stream().map(PinnedLabel::getGmailId).collect(Collectors.toSet());
+        List<String> changed = matching.stream().filter(m -> !pinned.contains(m)).toList();
         List<String> archived = remove.contains("INBOX")
                 ? intersect(gmail.search(query + " in:inbox", null, RETRO_LIMIT), changed) : List.of();
         List<String> markedRead = remove.contains("UNREAD")
@@ -685,6 +719,7 @@ public class Sorter {
                 }
             }
             gmail.modify(List.of(gmailId), List.of(labelId), remove);
+            pins.save(new PinnedLabel(gmailId, ownLabels(gmail.message(gmailId).labelIds()), PinnedLabel.OWNER));
             record.setOutcome("LABELLED");
             // Moved by the owner, so looked at: it leaves "To check".
             record.setCheckedAt(Instant.now());
@@ -699,6 +734,11 @@ public class Sorter {
     }
 
     /** The user label with this id in Gmail now, or a refusal. */
+    /** Of the labels on a message, the owner's own: Gmail's (INBOX, UNREAD, the categories) have names for ids. */
+    public static List<String> ownLabels(List<String> labelIds) {
+        return labelIds.stream().filter(id -> id.startsWith("Label_")).sorted().toList();
+    }
+
     private GmailClient.Label userLabel(String labelId) throws IOException, InterruptedException {
         return gmail.labels().stream().filter(l -> l.isUser() && l.id().equals(labelId)).findFirst()
                 .orElseThrow(() -> new MoveRefused("No such label in Gmail."));
