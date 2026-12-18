@@ -44,15 +44,13 @@ public class GmailClient {
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(15)).build();
 
     /**
-     * Gmail allows 250 "quota units" per user per second; reading one message costs 5. Forty calls a
-     * second keeps even a pass reading thousands of messages under that with room to spare.
+     * Gmail was seen to allow this Google project 6,000 "units" a minute for one account (not the 15,000 its
+     * documentation gives), and every app that reads the same mailbox with the same project draws from it. Reading
+     * or listing costs 5 units: 5 calls a second is 1,500 a minute, which leaves the rest for the others. At 20 a
+     * second a long read used the whole allowance and the other apps were refused.
      */
     @SuppressWarnings("UnstableApiUsage")
-    /**
-     * Gmail allows one account 15,000 "units" a minute, and reading one message costs 5: 50 a second
-     * at most. Going at 40 hit the limit on the first relearn, so stay well under it.
-     */
-    private final RateLimiter limiter = RateLimiter.create(20);
+    private final RateLimiter limiter = RateLimiter.create(5);
 
     /**
      * Fetches message headers side by side. One at a time, each call waits ~150 ms on Google, so a
