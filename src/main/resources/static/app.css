@@ -526,7 +526,7 @@ a { color: var(--gold-ink, var(--gold)); }
 /* At night a dark label (black, deep purple) sank into the card: the dot's edge is lit more there, so every label shows. */
 @media (prefers-color-scheme: dark) { .ldot { box-shadow: 0 0 0 1px rgba(var(--lift), .42); } }
 .ltext { display: grid; min-width: 0; }
-.lname { font-weight: 500; }
+.lname { font-weight: 500; overflow-wrap: anywhere; }
 .lpeek {
     font-size: 13px;
     font-weight: 300;
