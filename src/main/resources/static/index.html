@@ -92,7 +92,7 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
   </header>
 
   <main id="page">
-  <!-- Everything Mail did, newest first, by day: the filters it made, the emails it labelled one by one, the ones it left. -->
+  <!-- Everything Mail did, newest first, by day and then by month: the filters it made, the emails it labelled one by one, the ones it left. -->
   <div id="tab-activity">
     <!-- How Mail is doing: when it last checked (or what it is doing now), emails waiting to be checked, and filters made per day. -->
     <div class="status" id="status"><div class="ghost" aria-hidden="true"><div class="hbox"><div class="stats"><div class="stat"><i class="g" style="--w:76px;--h:15px;margin:6px 0"></i><i class="g" style="--w:48px;--h:8px;margin:5px 0"></i></div><div class="stat"><i class="g" style="--w:120px;--h:15px;margin:6px 0"></i><i class="g" style="--w:70px;--h:8px;margin:5px 0"></i></div></div></div></div></div>
@@ -441,6 +441,7 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
 
   /* The page's small icons, one drawing style: read from their text once, then copied. */
   var ICONS = {
+    clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
     again: '<path d="M20 11.5A8 8 0 1 0 18 17"/><path d="M20.5 5.5v6h-6"/>',
     more: '<path d="M5.5 12h.01M12 12h.01M18.5 12h.01" stroke-width="3.2"/>',
     warn: '<path d="M12 4 2.8 19.5h18.4z"/><path d="M12 10v4M12 16.8v.01"/>',
@@ -639,12 +640,13 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
       q.append(head, qbox);
       out.push(q);
     }
+    // Today and yesterday each have their card; before that a month is one card, its rows carrying their day.
     items.forEach(function (it) {
-      var k = dayKey(new Date(it.at));
-      if (k !== day) {
-        day = k;
+      var name = recent(it.at) ? dayName(it.at) : monthName(it.at);
+      if (name !== day) {
+        day = name;
         panel = el('div', 'lbox');
-        out.push(el('h3', 'day', dayName(it.at)), panel);
+        out.push(el('h3', 'day', name), panel);
       }
       panel.append(it.row());
     });
@@ -697,10 +699,26 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
 
   function clock(iso) { return format('clock', function () { return new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' }); }).format(new Date(iso)); }
 
+  function recent(iso) {
+    var from = new Date(); from.setDate(from.getDate() - 1); from.setHours(0, 0, 0, 0);
+    return new Date(iso) >= from;
+  }
+  function monthName(iso) {
+    var past = new Date(iso).getFullYear() !== new Date().getFullYear();
+    return format(past ? 'monthYear' : 'month', function () {
+      return new Intl.DateTimeFormat('en-GB', past ? { month: 'long', year: 'numeric' } : { month: 'long' });
+    }).format(new Date(iso));
+  }
+  // At the end of a row: its time under Today and Yesterday, its day under a month (opened, the row says the time too).
+  function at(iso) {
+    return recent(iso) ? clock(iso)
+      : format('dayOf', function () { return new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric' }); }).format(new Date(iso));
+  }
+
   function filterRow(f) {
     var peek = peekChips(f.fromValues, num(f.changed));
     return slimRow('f' + f.id, f.labelBackground, labelName(f.label), peek,
-      clock(f.createdAt), function () { return filterBody(f); });
+      at(f.createdAt), function () { return filterBody(f); });
   }
 
   function filterBody(f) {
@@ -714,6 +732,7 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
     if (f.newLabel) { tags.append(fact('label', 'new label')); }
     if (f.archives) { tags.append(fact('box', 'skip inbox')); }
     if (f.forwardTo) { tags.append(fact('forward', f.forwardTo)); }
+    if (!recent(f.createdAt)) { tags.append(fact('clock', clock(f.createdAt))); }
     b.append(tags);
     b.append(filterActs(f));
     return b;
@@ -768,6 +787,7 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
     line.append(el('span', 'v', addr ? addr[1] : (m.from || '—')));
     var t = whyTag(m.why);
     if (t) { line.append(fact('asks', t)); }
+    if (!recent(m.seenAt)) { line.append(fact('clock', clock(m.seenAt))); }
     b.append(line);
     if (extra) { b.append(extra); }
     if (acts) { b.append(acts); }
@@ -882,7 +902,7 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
     once.innerHTML = ENVELOPE;
     once.append('one-off');
     peek.append(once, el('span', 'pk', who(m.from)));
-    return slimRow('a' + m.id, m.labelBackground, labelName(m.label || '—'), peek, clock(m.seenAt),
+    return slimRow('a' + m.id, m.labelBackground, labelName(m.label || '—'), peek, at(m.seenAt),
       function () { return emailBody(m, null, emailActs(m, 'Move', m.label, m.labelBackground, 'a' + m.id)); });
   }
 
@@ -890,7 +910,7 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
   function leftRow(m) {
     var peek = el('span', 'lpeek chips');
     peek.append(el('span', 'pk', who(m.from)));
-    return slimRow('l' + m.id, null, el('span', 'lname none', 'No label'), peek, clock(m.seenAt), function () {
+    return slimRow('l' + m.id, null, el('span', 'lname none', 'No label'), peek, at(m.seenAt), function () {
       var acts = emailActs(m, 'Label', null, null, 'l' + m.id);
       if (!m.closest) { return emailBody(m, null, acts); }
       var c = el('div', 'vals');
@@ -1045,7 +1065,7 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
   function halves(left, right, panels) {
     var sizes = panels.map(function (p) { return p.offsetHeight; });
     var total = sizes.reduce(function (a, b) { return a + b; }, 0), run = 0, cut = 1, best = Infinity;
-    run = 64; total += 64;   // the search box and the space under it
+    run = 62; total += 62;   // the search box and the space under it
     for (var i = 0; i < panels.length - 1; i++) {
       run += sizes[i];
       var gap = Math.abs(total - 2 * run);

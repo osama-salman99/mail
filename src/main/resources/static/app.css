@@ -1,22 +1,22 @@
 /* ── The look, in one place ──────────────────────────────────────────────────
    Manrope on Mail's sage green. Three levels, each a visible step lighter than the one under it: the page, a card, and
    what is raised above the cards (the bar of sections, the round buttons, the menu). Inside a card a well goes one step
-   back down. Colour is for Mail itself and the main button; a label's own colour shows only in its dot.
+   back down. Nothing is outlined: every level stands off the one under it by its fill alone. Colour is for Mail itself
+   and the main button; a label's own colour shows only in its dot.
    It follows the phone: night when the system is dark, a pale green morning when it is light. */
 :root {
     color-scheme: light dark;
     /* surfaces */
     --night: #08140B;
     --card: #1F2F23;
-    --frame: #34483A;
     --line: rgba(255, 255, 255, .085);   /* between the rows of one card */
     --well: #131F17;
     --sheet: #1F2F23;
     --sheet-card: #121D15;
     --raised: #2B3E30;
-    --raised-edge: #47604E;
-    --shadow-card: inset 0 1px 0 rgba(255, 255, 255, .05), 0 1px 2px rgba(0, 0, 0, .4);
-    --shadow-raised: inset 0 1px 0 rgba(255, 255, 255, .14), 0 2px 6px rgba(0, 0, 0, .35), 0 14px 34px -4px rgba(0, 0, 0, .65);
+    --tint: rgba(255, 255, 255, .13);    /* a quiet button */
+    --shadow-card: none;
+    --shadow-raised: inset 0 1px 0 rgba(255, 255, 255, .16), 0 2px 6px rgba(0, 0, 0, .25), 0 12px 32px -4px rgba(0, 0, 0, .55);
     --highlight: color-mix(in srgb, var(--brand) 17%, transparent);   /* the open tab's */
     --lift: 255, 255, 255;    /* faint lines and pressed fills: white light on the night, ink on the morning */
     --field-opacity: .2;
@@ -34,11 +34,11 @@
     --ember: #FF5A3C;  /* something needs you */
     --bad-ink: #FF8E75;   /* that colour as text */
     --late: #F5A524;   /* running, but behind */
-    /* corners: marks inside a card, controls, cards, the sheet; a capsule only for a state, the bar of sections and round buttons */
-    --r-s: 8px;
-    --r-m: 12px;
-    --r-l: 18px;
-    --r-xl: 26px;
+    /* corners: a well inside a card, a card, a sheet or menu; every button, field and bar is a capsule */
+    --r-m: 14px;
+    --r-l: 24px;
+    --r-xl: 32px;
+    --cap: 999px;
     /* type: 12 labels under figures and icons, 14 details, headings and buttons, 16 names, 18 figures, 28 the title;
        weights 500, 600 and, for the title alone, 800 */
     /* motion: a press, a small change of state, a panel or screen; one curve for what arrives, one for what leaves.
@@ -54,15 +54,14 @@
     :root {
         --night: #DCE9DF;
         --card: #FFFFFF;
-        --frame: #B2C7B7;
         --line: rgba(1, 51, 19, .11);
         --well: #DEEAE1;
-        --sheet: #E8F1EA;
+        --sheet: #E1ECE4;
         --sheet-card: #FFFFFF;
         --raised: #FFFFFF;
-        --raised-edge: #A6BDAC;
-        --shadow-card: 0 1px 2px rgba(3, 59, 24, .10), 0 6px 16px -8px rgba(3, 59, 24, .24);
-        --shadow-raised: 0 2px 6px rgba(3, 59, 24, .16), 0 14px 34px -8px rgba(3, 59, 24, .42);
+        --tint: rgba(1, 51, 19, .105);
+        --shadow-card: 0 1px 2px rgba(3, 59, 24, .05), 0 8px 24px rgba(3, 59, 24, .07);
+        --shadow-raised: 0 1px 4px rgba(3, 59, 24, .10), 0 10px 30px -4px rgba(3, 59, 24, .26);
         --highlight: color-mix(in srgb, var(--brand) 32%, transparent);
         --lift: 1, 51, 19;
         --field-opacity: .14;
@@ -192,7 +191,6 @@ h1 { font-size: 28px; font-weight: 800; letter-spacing: -.035em; line-height: 1.
 .hbox, .lbox {
     border-radius: var(--r-l);
     background: var(--card);
-    border: 1px solid var(--frame);
     box-shadow: var(--shadow-card);
 }
 .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--gold-ink); flex: none; }
@@ -203,8 +201,8 @@ h1 { font-size: 28px; font-weight: 800; letter-spacing: -.035em; line-height: 1.
 .stat.late .dot { background: var(--late); }
 .stat.miss .sv, .stat.stale .sv { color: var(--bad-ink); }
 /* The account, at the top of the More menu. */
-.menuwho { display: flex; align-items: center; gap: 8px; max-width: 280px; padding: 8px 12px 10px; margin-bottom: 4px;
-    border-bottom: 1px solid var(--line); font-size: 14px; color: var(--soft); white-space: nowrap; }
+.menuwho { display: flex; align-items: center; gap: 8px; max-width: 280px; padding: 10px 16px;
+    font-size: 14px; color: var(--soft); white-space: nowrap; }
 .menuwho span:last-child { overflow: hidden; text-overflow: ellipsis; }
 /* Check now and More: a pair of round buttons, raised above the page like the bar of sections. */
 .btn.icon, .more summary.icon {
@@ -213,7 +211,6 @@ h1 { font-size: 28px; font-weight: 800; letter-spacing: -.035em; line-height: 1.
     padding: 0;
     display: inline-grid;
     place-items: center;
-    border: 1px solid var(--raised-edge);
     border-radius: 50%;
     background: var(--raised);
     box-shadow: var(--shadow-raised);
@@ -227,8 +224,7 @@ h1 { font-size: 28px; font-weight: 800; letter-spacing: -.035em; line-height: 1.
 .stats { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); }
 /* The middle figure's column fits its label ("to check" on one line); the other two share what is left. */
 .stats.three { grid-template-columns: minmax(0, 1fr) max-content minmax(0, 1.5fr); }
-.stat { display: flex; flex-direction: column; padding: 10px 14px; min-width: 0; }
-.stat + .stat { border-left: 1px solid var(--line); }
+.stat { display: flex; flex-direction: column; padding: 12px 16px; min-width: 0; }
 .sv { font-size: 18px; font-weight: 600; letter-spacing: -.01em; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
 .sl { font-size: 12px; color: var(--soft); white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) { .dot.busy, .btn.icon.spinning svg { animation: none; } }
@@ -238,15 +234,16 @@ h1 { font-size: 28px; font-weight: 800; letter-spacing: -.035em; line-height: 1.
 .strip i { width: 4px; border-radius: 2px; background: color-mix(in srgb, var(--soft) 65%, transparent); }
 .strip i.none { background: rgba(var(--lift), .2); }
 .strip i.today { background: var(--gold-ink); }
-/* A heading over a card: a day of Activity, a family of labels. Far from the card above, close to its own. */
-h2, h3.day { margin: 28px 2px 10px; font-size: 14px; font-weight: 600; line-height: 1.5; color: var(--text); }
+/* A heading over a card: a day or a month of Activity, a family of labels. On the page, in line with what its card
+   holds; far from the card above, close to its own. */
+h2, h3.day { margin: 28px 16px 10px; font-size: 14px; font-weight: 600; line-height: 1.5; color: var(--text); }
 h3.day:first-child { margin-top: 0; }
-i.g.day { margin: 4px 2px 14px; }
+i.g.day { margin: 4px 16px 14px; }
 #feed { gap: 0; padding-top: 28px; }
 h3.day .qn, h2 .count { margin-left: 8px; font-weight: 500; color: var(--soft); font-variant-numeric: tabular-nums; }
-/* Mail the rules missed, or labelled against them: the one state on a row, in red with its dot. */
-.pk.miss { display: inline-flex; align-items: center; gap: 5px; padding: 0 9px; border-radius: 999px; font-size: 12px; line-height: 20px; font-weight: 600;
-    color: var(--bad-ink); background: color-mix(in srgb, var(--ember) 16%, transparent); }
+/* Mail the rules missed, or labelled against them: the one state on a row, in red with its dot; no fill, because the
+   row's buttons stand right under it. */
+.pk.miss { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--bad-ink); }
 .pk.miss i { width: 6px; height: 6px; border-radius: 50%; background: var(--ember); }
 /* An email left without a label: a hollow dot, its name in the quiet colour. */
 .lrow.unlabelled .ldot { background: none; box-shadow: inset 0 0 0 1.5px var(--soft); }
@@ -255,16 +252,17 @@ h3.day .qn, h2 .count { margin-left: 8px; font-weight: 500; color: var(--soft); 
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 18px; }
 .actions:empty { margin-top: 0; }
 
-/* ── buttons ── quiet, except the one that does it. */
+/* ── buttons ── capsules: a soft tint, except the one that does it, which is filled. */
 .btn {
+    position: relative;
     font: inherit;
     font-size: 14px;
     font-weight: 600;
     padding: 0 16px;
     min-height: 44px;
-    border-radius: var(--r-m);
-    border: 1px solid rgba(var(--lift), .17);
-    background: rgba(var(--lift), .08);
+    border-radius: var(--cap);
+    border: 0;
+    background: var(--tint);
     color: var(--text);
     cursor: pointer;
     text-decoration: none;
@@ -272,24 +270,27 @@ h3.day .qn, h2 .count { margin-left: 8px; font-weight: 500; color: var(--soft); 
     align-items: center;
     justify-content: center;
     touch-action: manipulation;
-    transition: background var(--quick) var(--ease), border-color var(--quick) var(--ease), transform var(--quick) var(--ease);
+    transition: background var(--quick) var(--ease), transform var(--quick) var(--ease);
 }
 @media (hover: hover) and (pointer: fine) {
-    .btn:hover { background: rgba(var(--lift), .13); border-color: rgba(var(--lift), .26); }
-    .btn.icon:hover { background: color-mix(in srgb, var(--text) 8%, var(--raised)); border-color: var(--raised-edge); }
+    .btn:hover { background: rgba(var(--lift), .18); }
+    .btn.icon:hover { background: color-mix(in srgb, var(--text) 8%, var(--raised)); }
 }
-.btn:active { background: rgba(var(--lift), .15); transform: scale(.97); transition-duration: var(--press); }
+.btn:active { background: rgba(var(--lift), .22); transform: scale(.97); transition-duration: var(--press); }
 .btn.icon:active { background: color-mix(in srgb, var(--text) 12%, var(--raised)); }
 /* The press that does it: "Turn on", "Connect Gmail", and the second tap of Move, Undo and Decide again. */
-.btn.primary, .btn.confirm { background: var(--primary); border-color: transparent; color: var(--on-primary); }
+.btn.primary, .btn.confirm { background: var(--primary); color: var(--on-primary); }
 @media (hover: hover) and (pointer: fine) {
-    .btn.primary:hover, .btn.confirm:hover { background: color-mix(in srgb, var(--text) 12%, var(--primary)); border-color: transparent; }
+    .btn.primary:hover, .btn.confirm:hover { background: color-mix(in srgb, var(--text) 12%, var(--primary)); }
 }
 .btn.primary:active, .btn.confirm:active { background: color-mix(in srgb, var(--text) 18%, var(--primary)); }
 /* .btn's display would otherwise override the hidden attribute and show "Show undone (0)". */
 .btn[hidden] { display: none; }
 .btn:disabled { opacity: .5; cursor: default; transform: none; box-shadow: none; }
 .btn:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+/* The buttons of a row and of the question at the top: smaller to the eye, still 44px to the finger. */
+.lbody .btn, .askbtns .btn { min-height: 36px; padding: 0 14px; }
+.lbody .btn::before, .askbtns .btn::before { content: ''; position: absolute; inset: -4px 0; }
 
 /* ── "More": a small menu floating over the page ── */
 .more { position: relative; }
@@ -306,21 +307,19 @@ h3.day .qn, h2 .count { margin-left: 8px; font-weight: 500; color: var(--soft); 
     top: calc(100% + 8px);
     left: 0;
     z-index: 10;
-    min-width: 190px;
+    min-width: 200px;
     display: flex;
     flex-direction: column;
-    padding: 5px;
+    padding: 8px;
     background: var(--raised);
-    border: 1px solid var(--raised-edge);
-    border-radius: var(--r-l);
+    border-radius: var(--r-xl);
     box-shadow: var(--shadow-raised);
     transform-origin: calc(100% - 22px) 0;   /* it grows out of its button */
 }
 .btn.menuitem {
     justify-content: flex-start;
     white-space: nowrap;
-    padding: 0 12px;
-    border: 0;
+    padding: 0 16px;
     background: none;
     color: var(--text);
 }
@@ -336,21 +335,19 @@ h3.day .qn, h2 .count { margin-left: 8px; font-weight: 500; color: var(--soft); 
 /* It names the emails it moves or puts back, with the envelope of the row's count. */
 .btn.confirm { gap: 8px; }
 .btn.confirm .pkn { color: inherit; }
-.btn.confirm.failed { border-color: var(--ember); background: color-mix(in srgb, var(--ember) 16%, transparent); color: var(--text); }
+.btn.confirm.failed { background: color-mix(in srgb, var(--ember) 24%, transparent); color: var(--text); }
 
 /* ── a problem, or a question, above the page: a card in its own tint ── */
 .notice {
     margin-top: 16px;
-    padding: 12px 14px;
+    padding: 14px 16px;
     border-radius: var(--r-l);
-    border: 1px solid color-mix(in srgb, var(--ember) 80%, var(--card));
-    background: color-mix(in srgb, var(--ember) 14%, var(--card));
+    background: color-mix(in srgb, var(--ember) 22%, var(--card));
     box-shadow: var(--shadow-card);
     color: var(--text);
     font-size: 14px;
 }
 .notice.calm {
-    border-color: color-mix(in srgb, var(--gold) 45%, var(--frame));
     background: color-mix(in srgb, var(--gold) 14%, var(--card));
 }
 .notice.ask { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
@@ -381,10 +378,10 @@ h3.day .qn, h2 .count { margin-left: 8px; font-weight: 500; color: var(--soft); 
 }
 .subject::before { content: '“'; }
 .subject::after { content: '”'; }
-/* The whole strip is the tap that unfolds it: the summary reaches into the strip's padding, 45px tall. */
-.problemfold summary { cursor: pointer; list-style: none; margin: -12px -14px; padding: 12px 14px; border-radius: var(--r-l); }
+/* The whole strip is the tap that unfolds it: the summary reaches into the strip's padding, 49px tall. */
+.problemfold summary { cursor: pointer; list-style: none; margin: -14px -16px; padding: 14px 16px; border-radius: var(--r-l); }
 .problemfold summary .asksay { width: 100%; }
-.problemfold[open] summary { margin-bottom: -6px; }
+.problemfold[open] summary { margin-bottom: -8px; }
 .problemfold summary:active { background: color-mix(in srgb, var(--ember) 10%, transparent); }
 .problemfold summary::-webkit-details-marker { display: none; }
 .problemtext { margin-top: 6px; overflow-wrap: anywhere; }
@@ -394,7 +391,7 @@ h3.day .qn, h2 .count { margin-left: 8px; font-weight: 500; color: var(--soft); 
 .blank { display: grid; justify-items: center; align-content: center; gap: 12px; min-height: 46vh; color: var(--soft); }
 .blank.small { min-height: 30vh; }
 .blankicon { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%;
-    background: var(--card); border: 1px solid var(--frame); box-shadow: var(--shadow-card); }
+    background: rgba(var(--lift), .08); }
 .blankicon svg { width: 30px; height: 30px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .blanksay { font-size: 16px; font-weight: 600; letter-spacing: -.01em; color: var(--text); }
 
@@ -412,10 +409,9 @@ a { color: var(--gold-ink, var(--gold)); }
 .dock {
     position: absolute; z-index: 30; left: 50%; bottom: max(calc(env(safe-area-inset-bottom) - 6px), 12px);
     transform: translateX(-50%);
-    display: grid; grid-template-columns: repeat(2, auto); gap: 2px; padding: 4px; width: max-content;
-    border-radius: 999px;
+    display: grid; grid-template-columns: repeat(2, auto); gap: 2px; padding: 5px; width: max-content;
+    border-radius: var(--cap);
     background: var(--raised);
-    border: 1px solid var(--raised-edge);
     box-shadow: var(--shadow-raised);
     touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
 }
@@ -436,33 +432,37 @@ a { color: var(--gold-ink, var(--gold)); }
 .dt:active { color: var(--text); transition-duration: var(--press); }
 @media (hover: hover) and (pointer: fine) { .dt:not(.on):hover { color: var(--text); } }
 
-/* ── labels: a card per family, a row per label with its own colour in the dot ── */
+/* ── lists: rows share one card; a hairline between two, from the text to 16px short of the edge ── */
 .find {
     display: block;
     width: 100%;
     margin-top: 18px;
-    height: 46px;
+    height: 44px;
     font: inherit;
     font-size: 16px; /* below 16px iOS zooms the page in on focus */
-    padding: 0 14px;
-    border-radius: var(--r-m);
-    border: 1px solid var(--frame);
+    padding: 0 16px;
+    border: 0;
+    border-radius: var(--cap);
+    -webkit-appearance: none;
+    appearance: none;
     background: var(--card);
+    box-shadow: var(--shadow-card);
     color: var(--text);
 }
 .find::placeholder { color: var(--soft); }
 .find:focus { outline: 2px solid var(--gold); outline-offset: 1px; }
 .lgroup:first-child .lbox:first-child { margin-top: 18px; }
 .lbox { overflow: hidden; }
-.lrow { --c: var(--soft); }
-.lrow + .lrow { border-top: 1px solid var(--line); }
+.lrow { --c: var(--soft); position: relative; }
+.lrow + .lrow::before { content: ''; position: absolute; top: 0; left: 38px; right: 16px; height: 1px; background: var(--line); pointer-events: none; }
 .lhead {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto auto;
     align-items: center;
     gap: 12px;
     width: 100%;
-    padding: 11px 14px;
+    min-height: 52px;
+    padding: 12px 16px;
     border: 0;
     background: none;
     color: inherit;
@@ -513,14 +513,14 @@ a { color: var(--gold-ink, var(--gold)); }
 .lgrp { color: var(--soft); font-weight: 500; }
 .lname.small { font-size: 14px; }
 /* What a row opens to: a well in its card, so it reads as part of the row above it. */
-.lbody { display: grid; gap: 12px; margin: 0 12px 12px; padding: 12px 14px 14px; border-radius: var(--r-m); background: var(--well); }
+.lbody { display: grid; gap: 12px; margin: 0 12px 12px; padding: 14px; border-radius: var(--r-m); background: var(--well); }
 /* "To check" is always open: no well, its parts stand under the name. */
-.qrow .lbody { margin: 0; padding: 0 14px 14px 36px; background: none; }
+.qrow .lbody { margin: 0; padding: 0 16px 16px 38px; background: none; }
 .vals { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
 .lbody .acts { gap: 8px; }
 .v { font-size: 14px; overflow-wrap: anywhere; min-width: 0; }
 /* What the search found. */
-.v.hit { margin: 0 -6px; padding: 0 6px; border-radius: var(--r-s); background: color-mix(in srgb, var(--gold) 30%, transparent); }
+.v.hit { margin: 0 -6px; padding: 0 6px; border-radius: var(--r-m); background: color-mix(in srgb, var(--gold) 30%, transparent); }
 /* Mail's own rules carry its pulse colour. */
 .v.mine::before {
     content: '';
@@ -560,7 +560,7 @@ a[x-apple-data-detectors], a[href^="mailto:"], a[href^="tel:"], .v a, .lpeek a, 
 /* ── Faint shapes where the content will appear, until the first answer, with a soft shine sweeping across ──
    The same block as every other osmosis app; the shapes sit in the page's real classes, so nothing moves when the content arrives. */
 .ghost { display: contents; pointer-events: none; }
-i.g { display: block; position: relative; overflow: hidden; width: var(--w, 100%); height: var(--h, 14px); border-radius: var(--r-s);
+i.g { display: block; position: relative; overflow: hidden; width: var(--w, 100%); height: var(--h, 14px); border-radius: var(--cap);
     background: color-mix(in srgb, currentColor 9%, transparent); }
 /* The shine is a sheet three bars wide slid across by a transform, so it runs on the graphics chip
    and keeps gliding while the page is busy loading. */
@@ -571,7 +571,7 @@ i.g::after { content: ""; position: absolute; top: 0; bottom: 0; left: -200%; wi
 @media (prefers-reduced-motion: reduce) { i.g::after { animation: none; } }
 
 /* "To check": rows that show their buttons without opening; the count sits soft beside the heading. */
-.qhead { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 11px 14px 8px; }
+.qhead { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 12px 16px 8px; }
 
 /* The More menu fades and drops in, and fades out before it closes (index.html, shutMore). */
 .more[open] .moremenu { animation: menu-in var(--quick) var(--ease) both; }
@@ -627,13 +627,13 @@ html.tx #osmosis-ver { view-transition-name: tx-badge; }
     -webkit-mask-image: linear-gradient(to right, #000 88%, transparent); mask-image: linear-gradient(to right, #000 88%, transparent); }
 .s-what .vals > * { flex: none; }
 .s-what .ldot { margin-right: -6px; }
-.sheet .find { margin-top: 14px; background: var(--sheet-card); }
-#s-list { margin-top: 10px; background: var(--sheet-card); box-shadow: none; }
+.sheet .find { margin-top: 14px; background: var(--sheet-card); box-shadow: none; }
+#s-list { margin-top: 12px; background: var(--sheet-card); box-shadow: none; }
 .mrow { grid-template-columns: auto minmax(0, 1fr) auto; min-height: 56px; }  /* as tall as a picked row, so picking moves nothing */
 .mrow:disabled { cursor: default; }
 .mrow:disabled .lname { color: var(--soft); font-weight: 500; }
 .lrow.picked { background: color-mix(in srgb, var(--gold) 14%, transparent); }
-.mrow .btn.confirm { min-height: 34px; padding: 0 12px; }
+.mrow .btn.confirm { min-height: 36px; padding: 0 14px; }
 .mrow .tag.fail { grid-column: 2 / -1; justify-self: end; margin-top: -4px; }
 @media (prefers-reduced-motion: reduce) { .sheet, .scrim { transition: none; } }
 
@@ -661,8 +661,8 @@ html.tx #osmosis-ver { view-transition-name: tx-badge; }
 @media (min-width: 1120px) {
   .wrap { max-width: none; }
   #page { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
-  /* The search box heads the first column of labels; the second starts beside it, its first heading on the box's line
-     and its first panel level with the first panel of the other. */
+  /* The search box heads the first column of labels; the second starts beside it, its first heading low enough to leave
+     its first panel level with the first panel of the other. */
   #tab-labels, #tab-labels[hidden] {
     display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto 1fr; column-gap: 32px; align-items: start;
   }
@@ -670,7 +670,7 @@ html.tx #osmosis-ver { view-transition-name: tx-badge; }
   #label-list.split { display: contents; }
   .lcol:first-child { grid-area: 2 / 1; }
   .lcol:last-child { grid-area: 1 / 2 / 3 / 3; }
-  .lcol:last-child > .lgroup:first-child > h2 { height: 21px; margin: 33px 2px 10px; }
+  .lcol:last-child > .lgroup:first-child > h2 { height: 21px; margin: 49px 16px 10px; }
 }
 html { --z: 1; }
 /* Big monitors and TVs: the page grows as a whole to fill the screen. */
@@ -702,7 +702,7 @@ html { --z: 1; }
   }
   .bar { grid-area: 1 / 1; position: static; padding: 0; }
   h1 { font-size: 22px; }
-  .bar .notice { margin: 2px 0 8px; padding: 6px 8px 6px 12px; }
+  .bar .notice { margin: 2px 0 8px; padding: 8px 8px 8px 16px; }
   .askbtns .btn:not([hidden]) { padding: 0 12px; }
   #page { display: contents; }
   #tab-activity, #tab-activity[hidden] { grid-area: 2 / 1; }
@@ -710,10 +710,10 @@ html { --z: 1; }
   #tab-activity, #tab-labels, #tab-activity[hidden], #tab-labels[hidden] { padding-bottom: calc(var(--edge-b) + 12px); }
   #tab-labels, #tab-labels[hidden] { -webkit-mask-image: none; mask-image: none; }
   .status { padding-top: 6px; }
-  .stat { padding: 7px 12px 8px; }
+  .stat { padding: 8px 12px 9px 16px; }
   .stats { grid-template-columns: minmax(max-content, 1fr) minmax(0, 1.5fr); }
   #feed { padding-top: 14px; }
-  h2, h3.day { margin: 20px 2px 8px; }
+  h2, h3.day { margin: 20px 16px 8px; }
   .lgroup:first-child .lbox:first-child { margin-top: 10px; }
 
   .tools, #find { position: absolute; z-index: 20; right: var(--edge-r); }
@@ -722,12 +722,12 @@ html { --z: 1; }
   .tools .moremenu { top: auto; bottom: 0; right: calc(100% + 10px); }
   #tab-labels > #find {
     bottom: calc(var(--edge-b) + 132px); width: 56px; height: 56px; margin: 0; padding: 0; border-radius: 50%; cursor: pointer;
-    border-color: var(--raised-edge); box-shadow: var(--shadow-raised); background: var(--raised) url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23E9F2EA' stroke-width='2' stroke-linecap='round'><circle cx='10.5' cy='10.5' r='6'/><path d='M15 15l4.5 4.5'/></svg>") center / 22px no-repeat;
+    box-shadow: var(--shadow-raised); background: var(--raised) url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23E9F2EA' stroke-width='2' stroke-linecap='round'><circle cx='10.5' cy='10.5' r='6'/><path d='M15 15l4.5 4.5'/></svg>") center / 22px no-repeat;
   }
   #find::placeholder { color: transparent; }
   #tab-labels > #find:focus, #tab-labels > #find:not(:placeholder-shown) {
     top: 4px; bottom: auto; right: var(--past-rail); width: calc((100% - var(--edge-l) - var(--past-rail) - 20px) / 2); height: 44px;
-    padding: 0 10px 0 40px; border-radius: var(--r-m); cursor: text; background-position: 12px center; background-size: 19px; animation: menu-fade-in var(--quick) var(--ease);
+    padding: 0 14px 0 42px; border-radius: var(--cap); cursor: text; background-position: 14px center; background-size: 19px; animation: menu-fade-in var(--quick) var(--ease);
   }
   #find:focus::placeholder { color: var(--soft); }
   #tab-labels:has(#find:focus), #tab-labels:has(#find:not(:placeholder-shown)) { margin-top: 52px; }
