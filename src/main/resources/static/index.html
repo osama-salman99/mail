@@ -1341,11 +1341,21 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
   var txRules = document.createElement('style');
   document.head.appendChild(txRules);
   var txRun = null, txParts = [];
+  function txClear(parts) {
+    txRules.textContent = '';
+    parts.forEach(function (p) { p[0].style.viewTransitionName = ''; });
+    document.documentElement.classList.remove('tx');
+  }
   function swapViews(dir, parts, update, ready) {
     if (!document.startViewTransition || document.hidden) { update(); return false; }
-    if (txRun) {   // a switch still running ends now, and its pictures are let go
-      txRun.skipTransition();
-      txParts.forEach(function (p) { p[0].style.viewTransitionName = ''; });
+    if (txRun) {   // a second tap during a slide: the slide ends now and the page asked for last is shown at once
+      var before = txRun;
+      txRun = null;
+      before.skipTransition();
+      txClear(txParts);
+      update();
+      fadeIn(parts[0][0]);
+      return false;
     }
     txParts = parts;
     var dx = MOTION ? dir * 24 : 0;
@@ -1378,9 +1388,7 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
     function done() {
       if (vt && txRun !== vt) { return; }
       txRun = null;
-      txRules.textContent = '';
-      parts.forEach(function (p) { p[0].style.viewTransitionName = ''; });
-      document.documentElement.classList.remove('tx');
+      txClear(parts);
     }
     if (!vt) { done(); update(); return false; }
     txRun = vt;
@@ -1388,19 +1396,22 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
     return true;
   }
 
+  var turns = 0;   // counts the switches: only the latest may change the page or move the highlight
   function openSection(name) {
     if (name === 'labels' && !lastLabels) { lastLabels = keptLabels(); }
     // The dock's label answers the tap in this frame; its highlight sets off, and the lists slide, once the browser has
     // its picture of the old list (taking it holds everything for a moment).
+    var turn = ++turns;
     pillWait = true;
     markTab(name);
-    var settle = function () { pillWait = false; if (pillOn !== openTab().dataset.tab) { pillGo(true); } };
+    var settle = function () { if (turn !== turns || !pillWait) { return; } pillWait = false; if (pillOn !== openTab().dataset.tab) { pillGo(true); } };
     var moving = swapViews(name === 'labels' ? 1 : -1, [[document.getElementById('page'), 'tx-page']], function () {
+      if (turn !== turns) { return; }   // the browser still runs a stopped slide's own change, later
       document.getElementById('page').scrollTop = 0;
       history.replaceState(null, '', name === 'labels' ? '#labels' : location.pathname + location.search);
       showTab(name);
     }, name === 'labels' && !lastLabels ? function () { return !!lastLabels; } : null);
-    if (moving && txRun) { txRun.ready.then(function () { requestAnimationFrame(settle); }, settle); } else { settle(); }
+    if (moving && txRun) { txRun.ready.then(function () { requestAnimationFrame(settle); }, settle); setTimeout(settle, 300); } else { settle(); }
   }
   dts.forEach(function (t) {
     t.addEventListener('click', function () {
@@ -1413,7 +1424,7 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
   // While the lists slide, the browser gives every tap to the page as a whole, so a quick second tap on the bar was lost:
   // it is matched to the tab under it here.
   document.addEventListener('click', function (e) {
-    if (!txRun || e.target !== document.documentElement) { return; }
+    if (e.target !== document.documentElement) { return; }
     var t = dts.filter(function (b) {
       var r = b.getBoundingClientRect();
       return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
