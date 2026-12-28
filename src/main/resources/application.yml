@@ -90,3 +90,6 @@ osmosis:
   auth:
     service: mail
     public-paths: /privacy.html,/sw.js,/favicon.svg,/manifest.json,/icon-192.png,/icon-512.png,/icon-maskable-512.png,/startup-dark.png,/fonts/**
+    page-policy:
+      # PrivacyPage's page, which stands outside static/: only the scripts written in it run.
+      pages: classpath:/privacy.html
