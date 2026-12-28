@@ -1268,6 +1268,7 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
     pill.style.width = b.offsetWidth + 'px';
     pill.style.height = b.offsetHeight + 'px';
     pill.style.transform = 'translateX(' + x + 'px)';
+    pill.dataset.end = x < 14 ? 'first' : x + b.offsetWidth > dock.clientWidth - 14 ? 'last' : '';   // there it takes the bar's own curve (app.css)
     return { transform: pill.style.transform, width: pill.style.width };
   }
   function pillGo(spring) {

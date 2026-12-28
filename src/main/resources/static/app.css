@@ -17,6 +17,7 @@
     --tint: rgba(255, 255, 255, .13);    /* a quiet button */
     --shadow-card: none;
     --shadow-raised: inset 0 1px 0 rgba(255, 255, 255, .16), 0 2px 6px rgba(0, 0, 0, .25), 0 12px 32px -4px rgba(0, 0, 0, .55);
+    --shadow-bar: inset 0 1px 0 rgba(255, 255, 255, .14), 0 1px 2px rgba(0, 0, 0, .4), 0 6px 14px rgba(0, 0, 0, .34), 0 16px 36px rgba(0, 0, 0, .3);
     --highlight: color-mix(in srgb, var(--brand) 17%, transparent);   /* the open tab's */
     --lift: 255, 255, 255;    /* faint lines and pressed fills: white light on the night, ink on the morning */
     --field-opacity: .2;
@@ -62,6 +63,7 @@
         --tint: rgba(1, 51, 19, .105);
         --shadow-card: 0 1px 2px rgba(3, 59, 24, .05), 0 8px 24px rgba(3, 59, 24, .07);
         --shadow-raised: 0 1px 4px rgba(3, 59, 24, .10), 0 10px 30px -4px rgba(3, 59, 24, .26);
+        --shadow-bar: inset 0 1px 0 rgba(255, 255, 255, .6), 0 1px 2px rgba(3, 59, 24, .14), 0 6px 14px rgba(3, 59, 24, .13), 0 16px 36px rgba(3, 59, 24, .13);
         --highlight: color-mix(in srgb, var(--brand) 32%, transparent);
         --lift: 1, 51, 19;
         --field-opacity: .14;
@@ -157,6 +159,13 @@ body {
     .bar { padding-top: calc(clamp(22px, 5vw, 48px) + max(env(safe-area-inset-top), var(--safe-top-last, 0px)) + 1.75rem); }
 }
 html.ios-app .bar { padding-top: calc(clamp(22px, 5vw, 48px) + max(env(safe-area-inset-top), var(--safe-top-last, 0px)) + 1.75rem); }
+/* The bar at the foot stands where every app's does (Cart's is the model). --bar-low is the gap under it, --bar-in the gap at
+   its sides: in a browser, just past the version tag. On an iPhone's home screen the tag is a band round the screen's
+   corner, turning about a point 62px in from both edges; the bar is 26px in with lower corners of 36px, so they turn about
+   that same point and the gap to the tag is even all along the curve. */
+:root { --bar-low: max(12px, calc(env(safe-area-inset-bottom) - 13px)); --bar-in: 40px; --bar-round: 999px; }
+@media (display-mode: standalone) and (orientation: portrait) and (max-width: 719px) { :root { --bar-low: 26px; --bar-in: 26px; --bar-round: 22px 22px 36px 36px; } }
+@media (orientation: portrait) and (max-width: 719px) { html.ios-app { --bar-low: 26px; --bar-in: 26px; --bar-round: 22px 22px 36px 36px; } }
 #page {
     flex: 1;
     min-height: 0;
@@ -166,11 +175,11 @@ html.ios-app .bar { padding-top: calc(clamp(22px, 5vw, 48px) + max(env(safe-area
     scrollbar-width: none;
     /* Full window width, so the scroll bar runs along the screen's edge rather than the column's. */
     margin: 0 calc(50% - 50vw);
-    padding: 0 calc(50vw - 50%) calc(104px + env(safe-area-inset-bottom));
+    padding: 0 calc(50vw - 50%) calc(var(--bar-low) + 92px);
     /* Rows fade out under the bar instead of being cut off at a hard line. */
     /* They fade out again just before the floating bar at the foot, so half a card never shows through beside it;
        scrolled to its end, the last card stands clear. */
-    --dock-room: calc(max(env(safe-area-inset-bottom) - 6px, 12px) + 62px);
+    --dock-room: calc(var(--bar-low) + 58px);
     --shade: linear-gradient(to bottom, transparent, #000 14px, #000 calc(100% - var(--dock-room) - 22px), transparent calc(100% - var(--dock-room) + 14px));
     -webkit-mask-image: var(--shade);
     mask-image: var(--shade);
@@ -407,19 +416,19 @@ a { color: var(--gold-ink, var(--gold)); }
    and no wider than it needs, so it stays clear of the version badge in the bottom-left corner. The highlight is one
    piece behind the tabs: it springs to the tab you open and can be dragged there (index.html). ── */
 .dock {
-    position: absolute; z-index: 30; left: 50%; bottom: max(calc(env(safe-area-inset-bottom) - 6px), 12px);
+    position: absolute; z-index: 30; left: 50%; bottom: var(--bar-low);
     transform: translateX(-50%);
-    display: grid; grid-template-columns: repeat(2, auto); gap: 2px; padding: 5px; width: max-content;
+    display: grid; grid-template-columns: repeat(2, auto); gap: 2px; padding: 6px; width: max-content;
     border-radius: var(--cap);
     background: var(--raised);
-    box-shadow: var(--shadow-raised);
+    box-shadow: var(--shadow-bar);
     touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
 }
 .dpill { position: absolute; left: 0; top: 0; border-radius: 999px; background: var(--highlight); pointer-events: none; will-change: transform; }
 .dt {
     position: relative; display: grid; justify-items: center; align-content: center; gap: 2px;
-    min-width: 76px; height: 52px; padding: 0 14px; border: 0; border-radius: 999px;
-    font: inherit; font-size: 12px; line-height: 16px; font-weight: 600; white-space: nowrap; color: var(--soft);
+    min-width: 76px; height: 46px; padding: 0 14px; border: 0; border-radius: 999px;
+    font: inherit; font-size: 12px; line-height: 12px; font-weight: 600; white-space: nowrap; color: var(--soft);
     background: transparent; cursor: pointer; touch-action: none; -webkit-tap-highlight-color: transparent;
     transition: color var(--quick) var(--ease);
 }
@@ -430,6 +439,20 @@ a { color: var(--gold-ink, var(--gold)); }
 .dock.dragging .dt.over { color: var(--gold-ink); }
 .dt:focus-visible { outline: 2px solid var(--gold-ink); outline-offset: -2px; }
 .dt:active { color: var(--text); transition-duration: var(--press); }
+/* On a phone it runs from side to side, each tab as wide as its name plus an equal share of the rest. */
+@media (orientation: portrait) and (max-width: 719px) {
+    .dock { left: var(--bar-in); right: var(--bar-in); width: auto; transform: none; border-radius: var(--bar-round); }
+    .dt { min-width: 44px; padding: 0 4px; }
+}
+/* A tap on the bar is the bar's: the version tag's tap area, the whole corner, stops short of it (osmosis-badge.js). */
+@media (display-mode: standalone) and (orientation: portrait) and (max-width: 719px) { #osmosis-ver { --tag-area: var(--tag-ring); } }
+/* The highlight keeps the bar's own curve: round in the middle, and at an end of the bar its outer corners are the bar's,
+   less the padding. */
+@media (display-mode: standalone) and (orientation: portrait) and (max-width: 719px) {
+    .dpill[data-end] { transition: border-radius var(--quick) var(--ease); }
+    .dpill[data-end="first"] { border-radius: 16px 23px 23px 30px; }
+    .dpill[data-end="last"] { border-radius: 23px 16px 30px 23px; }
+}
 @media (hover: hover) and (pointer: fine) { .dt:not(.on):hover { color: var(--text); } }
 
 /* ── lists: rows share one card; a hairline between two, from the text to 16px short of the edge ── */
