@@ -74,6 +74,12 @@ class PageLayersTest {
         assertTrue(read("index.html").contains("if (!SMOOTH || !document.startViewTransition) {"));
     }
 
+    /** Without it the room under an opened row was left out of its measured height, and the rows below jumped 12px at the end. */
+    @Test
+    void aRowsHeightHoldsTheRoomUnderWhatItOpensTo() {
+        assertTrue(css.contains(".lrow { --c: var(--soft); position: relative; display: flow-root; }"));
+    }
+
     /** Cut off by a move of another kind, it left its own styles on the part for good. */
     @Test
     void aMoveCutOffByAnotherTakesItsStylesAway() {

@@ -495,7 +495,8 @@ a { color: var(--gold-ink, var(--gold)); }
 .find:focus { outline: 2px solid var(--gold); outline-offset: 1px; }
 .lgroup:first-child .lbox:first-child { margin-top: 18px; }
 .lbox { overflow: hidden; }
-.lrow { --c: var(--soft); position: relative; }
+/* flow-root: the room under what a row opens to counts as the row's own, so it is measured and glides with it (index.html, openOrShut). */
+.lrow { --c: var(--soft); position: relative; display: flow-root; }
 .lrow + .lrow::before { content: ''; position: absolute; top: 0; left: 38px; right: 16px; height: 1px; background: var(--line); pointer-events: none; }
 .lhead {
     display: grid;
