@@ -91,7 +91,8 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
     </div>
   </header>
 
-  <main id="page">
+  <!-- What scrolls lies on one sheet that stays, whatever is shown on it (app.css, #screen). -->
+  <main id="page"><div id="screen">
   <!-- Everything Mail did, newest first, by day and then by month: the filters it made, the emails it labelled one by one, the ones it left. -->
   <div id="tab-activity">
     <!-- How Mail is doing: when it last checked (or what it is doing now), emails waiting to be checked, and filters made per day. -->
@@ -106,7 +107,7 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
          browser scroll the whole screen to it on opening, pushing the top bar off and lifting the tab bar. -->
     <div id="label-list"><div class="empty">…</div></div>
   </div>
-  </main>
+  </div></main>
   <!-- The two sections, at the foot of the screen within reach of the thumb; centred, clear of the version badge. -->
   <nav class="dock" id="tabs" aria-label="Sections">
     <button class="dt" type="button" data-tab="activity"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3.8 6.4 12 12.6l8.2-6.2"/></svg><span>Activity</span></button>
@@ -141,6 +142,46 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
   // The page's three timings and its two curves, the same as in app.css.
   var PRESS = 100, QUICK = 180, MOVE = 280, EASE = 'cubic-bezier(.2,.8,.2,1)', LEAVE = 'cubic-bezier(.4,0,1,1)';
   var MOTION = !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  // Moves, fades or uncovers one element without lifting it out of the page: the numbers registered in app.css (which says
+  // why) change, and the element is painted by them. Frames hold x and y (px), show (0 to 1) and cutY, how much of the foot
+  // is hidden, with `corner` as its rounding. An element has one move at a time: a new one ends the last. The styles it
+  // needs go when it ends. An iPhone moves it by the real thing instead: it never blinked there, and runs smoothly beside a
+  // busy page, which a number does not.
+  var SMOOTH = window.CSS && CSS.supports('-webkit-touch-callout', 'none');
+  function paintMove(x, frames, opts, corner) {
+    if (!x.animate) { return null; }
+    if (x._paint) { x._paint.over(); }   // with its styles, which the next one may not need
+    var has = function (k) { return frames.some(function (f) { return k in f; }); };
+    var slides = has('x') || has('y'), fades = has('show'), cuts = has('cutY'), used = {};
+    var cut = function (v) { return 'inset(0 0 ' + v + ' 0 round ' + corner + ')'; };
+    if (!SMOOTH) {
+      if (slides) { used.translate = 'var(--slide-x) var(--slide-y)'; }
+      if (fades) { used.opacity = 'var(--show)'; }
+      if (cuts) { used.clipPath = cut('var(--cut-y)'); }
+    }
+    Object.keys(used).forEach(function (k) { x.style[k] = used[k]; });
+    var a = x.animate(frames.map(function (f) {
+      var out = {};
+      if (slides) {
+        if (SMOOTH) { out.translate = (f.x || 0) + 'px ' + (f.y || 0) + 'px'; }
+        else { out['--slide-x'] = (f.x || 0) + 'px'; out['--slide-y'] = (f.y || 0) + 'px'; }
+      }
+      if (fades) { out[SMOOTH ? 'opacity' : '--show'] = f.show; }
+      if (cuts) { out[SMOOTH ? 'clipPath' : '--cut-y'] = SMOOTH ? cut((f.cutY || 0) + 'px') : (f.cutY || 0) + 'px'; }
+      return out;
+    }), opts);
+    x._paint = a;
+    var clear = function () {
+      if (x._paint !== a) { return; }
+      x._paint = null;
+      Object.keys(used).forEach(function (k) { x.style[k] = ''; });
+    };
+    a.over = function () { clear(); a.cancel(); };
+    a.oncancel = clear;
+    if (opts.fill !== 'forwards') { a.onfinish = clear; }
+    return a;
+  }
+
   // The More menu fades out before it closes, as it faded in.
   function shutMore(more) {
     moreOpen = false;
@@ -387,8 +428,8 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
     });
   }
   function fadeIn(n) {
-    if (!MOTION || !n.animate) { return; }
-    n.animate([{ opacity: 0 }, { opacity: 1 }], { duration: QUICK, easing: EASE });
+    if (!MOTION) { return; }
+    paintMove(n, [{ show: 0 }, { show: 1 }], { duration: QUICK, easing: EASE });
   }
 
   // Filters made on each of the last 14 days, as small bars with today's lit, and their total.
@@ -511,8 +552,8 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
      280 ms as the row, so the line under the name never vanishes or appears in one frame. */
   function chipsTo(chips, h, show) {
     if (!MOTION || !chips || h < 1) { return; }
-    var open = { height: h + 'px', marginTop: '2px', opacity: 1, visibility: 'visible' };
-    var shut = { height: '0px', marginTop: '0px', opacity: 0, visibility: 'visible' };
+    var open = { height: h + 'px', marginTop: '2px', '--show': 1, visibility: 'visible' };
+    var shut = { height: '0px', marginTop: '0px', '--show': 0, visibility: 'visible' };
     chips.animate(show ? [shut, open] : [open, shut],
       { duration: MOVE, easing: EASE });
   }
@@ -1267,14 +1308,14 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
     pill.style.top = b.offsetTop + 'px';
     pill.style.width = b.offsetWidth + 'px';
     pill.style.height = b.offsetHeight + 'px';
-    pill.style.transform = 'translateX(' + x + 'px)';
+    pill.style.setProperty('--slide-x', x + 'px');
     pill.dataset.end = x < 14 ? 'first' : x + b.offsetWidth > dock.clientWidth - 14 ? 'last' : '';   // there it takes the bar's own curve (app.css)
-    return { transform: pill.style.transform, width: pill.style.width };
+    return { '--slide-x': x + 'px', width: pill.style.width };
   }
   function pillGo(spring) {
     var b = openTab();
     if (!b || (drag && dragged)) { return; }
-    var cs = getComputedStyle(pill), from = { transform: 'translateX(' + new DOMMatrix(cs.transform).e + 'px)', width: cs.width };
+    var cs = getComputedStyle(pill), from = { '--slide-x': cs.getPropertyValue('--slide-x') || '0px', width: cs.width };
     pillOn = b.dataset.tab;
     pillStop();
     var to = pillAt(b.offsetLeft, b);
@@ -1355,10 +1396,12 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
     labelsAsked = true;
     afterOpening(function () { setTimeout(function () { loadLabels(); }, 150); });
   }
-  /* The switch between tabs: the old tab's picture is held until the new one is
+  /* The switch between tabs, on an iPhone: the old tab's picture is held until the new one is
      ready (at most 0.7 s), then slides 24px away and fades out (180 ms) while the new one slides in
      from its side (280 ms). Only pictures move, never the live page; the bar, the dock and the badge
-     sit on their own layers and stay put. Reduced motion: a plain fade. */
+     sit on their own layers and stay put. Reduced motion: a plain fade.
+     Elsewhere no pictures: taking and dropping them blanked the whole page for a frame on a tablet. The old tab stays until
+     the new one is ready, which then slides the last bit into place, never starting from nothing. */
   var txRules = document.createElement('style');
   document.head.appendChild(txRules);
   var txRun = null, txParts = [];
@@ -1368,7 +1411,17 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
     document.documentElement.classList.remove('tx');
   }
   function swapViews(dir, parts, update, ready) {
-    if (!document.startViewTransition || document.hidden) { update(); return false; }
+    if (document.hidden) { update(); return false; }
+    if (!SMOOTH || !document.startViewTransition) {
+      var asked = turns, since = performance.now();
+      (function go() {
+        if (asked !== turns) { return; }   // another tap since: that one is shown
+        if (ready && !ready() && performance.now() - since < 700) { setTimeout(go, 16); return; }
+        update();
+        paintMove(parts[0][0], MOTION ? [{ show: .4, x: 16 * dir }, { show: 1, x: 0 }] : [{ show: .4 }, { show: 1 }], { duration: QUICK, easing: EASE });
+      })();
+      return false;
+    }
     if (txRun) {   // a second tap during a slide: the slide ends now and the page asked for last is shown at once
       var before = txRun;
       txRun = null;
@@ -1419,7 +1472,10 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
 
   var turns = 0;   // counts the switches: only the latest may change the page or move the highlight
   function openSection(name) {
-    if (name === 'labels' && !lastLabels) { lastLabels = keptLabels(); }
+    if (name === 'labels' && !lastLabels) {
+      lastLabels = keptLabels();
+      if (!lastLabels && !labelsAsked) { labelsAsked = true; loadLabels(); }
+    }
     // The dock's label answers the tap in this frame; its highlight sets off, and the lists slide, once the browser has
     // its picture of the old list (taking it holds everything for a moment).
     var turn = ++turns;

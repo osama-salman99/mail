@@ -185,6 +185,13 @@ html.ios-app .bar { padding-top: calc(clamp(22px, 5vw, 48px) + max(env(safe-area
     mask-image: var(--shade);
 }
 #page::-webkit-scrollbar { display: none; }
+/* A page that grows past the screen becomes one that scrolls, and a tablet then drew everything on it anew, and blinked. The
+   page and the sheet it lies on keep a drawing of their own for good, so only what they show changes. Not on an iPhone, which
+   never blinked and draws text less well on such a sheet. */
+@supports not (-webkit-touch-callout: none) {
+    #page { will-change: opacity; }
+    #screen { will-change: transform; }
+}
 
 h1 { font-size: 28px; font-weight: 800; letter-spacing: -.035em; line-height: 1.1; margin: 0; }
 /* The name, with Check now and More at the end of its line. */
@@ -193,6 +200,17 @@ h1 { font-size: 28px; font-weight: 800; letter-spacing: -.035em; line-height: 1.
 .tools .moremenu { left: auto; right: 0; }
 
 .status { color: var(--soft); padding-top: 18px; }
+
+/* ── What moves ── A part never moves or fades by `transform` or `opacity` itself, but by one of these numbers. For as long as a
+   transform or a fade runs, the browser lifts the part out of the page onto a drawing of its own, with whatever lies over it,
+   and puts it back at the end; on a tablet a drawing made anew is missing for a frame or two, and whole cards vanished as a
+   row opened. A number that changes only paints. Scripts move things with paintMove (index.html). A sheet and its shade slide whole, so they keep a drawing of their own for good (`will-change`). */
+@property --scale { syntax: '<number>'; inherits: false; initial-value: 1; }
+@property --show { syntax: '<number>'; inherits: false; initial-value: 1; }
+@property --turn { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+@property --slide-x { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@property --slide-y { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@property --cut-y { syntax: '<length>'; inherits: false; initial-value: 0px; }
 
 @keyframes pulse { 50% { opacity: .35; } }
 
@@ -227,7 +245,7 @@ h1 { font-size: 28px; font-weight: 800; letter-spacing: -.035em; line-height: 1.
 }
 .btn.icon svg, .more summary.icon svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .btn.icon { color: var(--gold-ink); }
-.btn.icon.spinning { opacity: 1; }
+.btn.icon.spinning { opacity: 1; overflow: clip; }   /* what turns stays inside a box with an edge, else the browser lifts what follows it too */
 .btn.icon.spinning svg { animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .stats { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); }
@@ -279,13 +297,13 @@ h3.day .qn, h2 .count { margin-left: 8px; font-weight: 500; color: var(--soft); 
     align-items: center;
     justify-content: center;
     touch-action: manipulation;
-    transition: background var(--quick) var(--ease), transform var(--quick) var(--ease);
+    scale: var(--scale); transition: background var(--quick) var(--ease), --scale var(--quick) var(--ease);
 }
 @media (hover: hover) and (pointer: fine) {
     .btn:hover { background: rgba(var(--lift), .18); }
     .btn.icon:hover { background: color-mix(in srgb, var(--text) 8%, var(--raised)); }
 }
-.btn:active { background: rgba(var(--lift), .22); transform: scale(.97); transition-duration: var(--press); }
+.btn:active { background: rgba(var(--lift), .22); --scale: .97; transition-duration: var(--press); }
 .btn.icon:active { background: color-mix(in srgb, var(--text) 12%, var(--raised)); }
 /* The press that does it: "Turn on", "Connect Gmail", and the second tap of Move, Undo and Decide again. */
 .btn.primary, .btn.confirm { background: var(--primary); color: var(--on-primary); }
@@ -295,7 +313,7 @@ h3.day .qn, h2 .count { margin-left: 8px; font-weight: 500; color: var(--soft); 
 .btn.primary:active, .btn.confirm:active { background: color-mix(in srgb, var(--text) 18%, var(--primary)); }
 /* .btn's display would otherwise override the hidden attribute and show "Show undone (0)". */
 .btn[hidden] { display: none; }
-.btn:disabled { opacity: .5; cursor: default; transform: none; box-shadow: none; }
+.btn:disabled { opacity: .5; cursor: default; --scale: 1; box-shadow: none; }
 .btn:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 /* The buttons of a row and of the question at the top: smaller to the eye, still 44px to the finger. */
 .lbody .btn, .askbtns .btn { min-height: 36px; padding: 0 14px; }
@@ -303,13 +321,13 @@ h3.day .qn, h2 .count { margin-left: 8px; font-weight: 500; color: var(--soft); 
 
 /* ── "More": a small menu floating over the page ── */
 .more { position: relative; }
-.more summary { list-style: none; cursor: pointer; touch-action: manipulation; transition: background var(--quick) var(--ease), transform var(--quick) var(--ease); }
+.more summary { list-style: none; cursor: pointer; touch-action: manipulation; scale: var(--scale); transition: background var(--quick) var(--ease), --scale var(--quick) var(--ease); }
 .more summary::-webkit-details-marker { display: none; }
 @media (hover: hover) and (pointer: fine) {
     .more summary:hover { background: color-mix(in srgb, var(--text) 8%, var(--raised)); }
 }
 .more[open] summary, .more summary:active { background: color-mix(in srgb, var(--text) 12%, var(--raised)); }
-.more summary:active { transform: scale(.97); transition-duration: var(--press); }
+.more summary:active { --scale: .97; transition-duration: var(--press); }
 .more summary:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 .moremenu {
     position: absolute;
@@ -323,6 +341,7 @@ h3.day .qn, h2 .count { margin-left: 8px; font-weight: 500; color: var(--soft); 
     background: var(--raised);
     border-radius: var(--r-xl);
     box-shadow: var(--shadow-raised);
+    opacity: var(--show); scale: var(--scale);
     transform-origin: calc(100% - 22px) 0;   /* it grows out of its button */
 }
 .btn.menuitem {
@@ -409,7 +428,7 @@ a { color: var(--gold-ink, var(--gold)); }
 @media (prefers-reduced-motion: reduce) {
     .field { animation: none; }
     .btn,
-    .btn:active, .more summary, .more summary:active { transition: none; transform: none; }
+    .btn:active, .more summary, .more summary:active { transition: none; --scale: 1; }
 }
 
 /* ── The sections: a floating bar at the foot of the screen, in reach of the thumb, a level above the cards. Centred
@@ -424,7 +443,7 @@ a { color: var(--gold-ink, var(--gold)); }
     box-shadow: var(--shadow-bar);
     touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
 }
-.dpill { position: absolute; left: 0; top: 0; border-radius: 999px; background: var(--highlight); pointer-events: none; will-change: transform; }
+.dpill { position: absolute; left: 0; top: 0; border-radius: 999px; background: var(--highlight); pointer-events: none; translate: var(--slide-x); }
 .dt {
     position: relative; display: grid; justify-items: center; align-content: center; gap: 2px;
     min-width: 76px; height: 46px; padding: 0 14px; border: 0; border-radius: 999px;
@@ -518,6 +537,7 @@ a { color: var(--gold-ink, var(--gold)); }
     gap: 14px;
     height: 21px;
     margin-top: 2px;
+    opacity: var(--show);
     overflow: hidden;
     -webkit-mask-image: linear-gradient(to right, #000 85%, transparent);
     mask-image: linear-gradient(to right, #000 85%, transparent);
@@ -526,9 +546,9 @@ a { color: var(--gold-ink, var(--gold)); }
 .pkn { flex: none; display: inline-flex; align-items: center; gap: 5px; font-size: 14px; color: var(--soft); font-variant-numeric: tabular-nums; }
 .pkn svg { width: 14px; height: 14px; flex: none; }
 .lcount { font-size: 14px; color: var(--soft); font-variant-numeric: tabular-nums; }
-.chev { display: grid; color: var(--soft); transition: transform var(--move) var(--ease); }
+.chev { display: grid; color: var(--soft); rotate: var(--turn); transition: --turn var(--move) var(--ease); }
 .chev svg { width: 8px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.lhead[aria-expanded="true"] .chev { transform: rotate(90deg); }
+.lhead[aria-expanded="true"] .chev { --turn: 90deg; }
 /* A label with no rules: nothing to open, so its dot is hollow and its name quiet. */
 .lrow.bare .lhead { cursor: default; }
 .lrow.bare .ldot { background: none; box-shadow: inset 0 0 0 1.5px var(--c); }
@@ -578,7 +598,7 @@ a[x-apple-data-detectors], a[href^="mailto:"], a[href^="tel:"], .v a, .lpeek a, 
 .v, .lname, .lpeek { text-decoration: none; }
 /* An opened row shows its senders in full below, so the preview line steps aside: it folds away and
    fades as the row opens, and unfolds as it shuts (index.html, chipsTo), rather than in one frame. */
-.lhead[aria-expanded="true"] .lpeek.chips { height: 0; margin-top: 0; opacity: 0; visibility: hidden; }
+.lhead[aria-expanded="true"] .lpeek.chips { height: 0; margin-top: 0; --show: 0; visibility: hidden; }
 
 /* ── Faint shapes where the content will appear, until the first answer, with a soft shine sweeping across ──
    The same block as every other osmosis app; the shapes sit in the page's real classes, so nothing moves when the content arrives. */
@@ -599,16 +619,16 @@ i.g::after { content: ""; position: absolute; top: 0; bottom: 0; left: -200%; wi
 /* The More menu fades and drops in, and fades out before it closes (index.html, shutMore). */
 .more[open] .moremenu { animation: menu-in var(--quick) var(--ease) both; }
 .more.closing .moremenu { animation: menu-out var(--press) var(--leave) both; }
-@keyframes menu-in { from { opacity: 0; transform: scale(.94); } }
-@keyframes menu-out { to { opacity: 0; transform: scale(.94); } }
+@keyframes menu-in { from { --show: 0; --scale: .94; } }
+@keyframes menu-out { to { --show: 0; --scale: .94; } }
 @media (prefers-reduced-motion: reduce) {
     .more[open] .moremenu { animation-name: menu-fade-in; }
     .more.closing .moremenu { animation-name: menu-fade-out; }
 }
-@keyframes menu-fade-in { from { opacity: 0; } }
-@keyframes menu-fade-out { to { opacity: 0; } }
+@keyframes menu-fade-in { from { --show: 0; } }
+@keyframes menu-fade-out { to { --show: 0; } }
 
-/* The switch between the tabs, as the pictures of a view transition (index.html, swapViews): the
+/* The switch between the tabs on an iPhone, as the pictures of a view transition (index.html, swapViews): the
    lists slide, the bar, the dock and the badge stay put on their own layers. */
 html.tx::view-transition-old(root) { display: none; }
 html.tx::view-transition-new(root) { animation: none; }
@@ -628,12 +648,13 @@ html.tx #osmosis-ver { view-transition-name: tx-badge; }
    drops the transform once it has landed. Above the version badge, so an open sheet covers it. ── */
 .layer { position: absolute; inset: 0; z-index: 2147483100; visibility: hidden; pointer-events: none; }
 .layer.on { visibility: visible; pointer-events: auto; }
-.scrim { position: absolute; inset: 0; background: var(--scrim); opacity: 0; transition: opacity var(--move) var(--ease); }
+.scrim { position: absolute; inset: 0; background: var(--scrim); opacity: 0; will-change: opacity; transition: opacity var(--move) var(--ease); }
 .layer.open .scrim { opacity: 1; }
 .sheet { position: absolute; left: 0; right: 0; bottom: 0; max-width: 620px; margin: 0 auto;
     max-height: calc(100% - 64px - env(safe-area-inset-top)); display: flex; flex-direction: column;
     background: var(--sheet); border-radius: var(--r-xl) var(--r-xl) 0 0; box-shadow: var(--shadow-raised);
     transform: translateY(105%); transition: transform var(--move) var(--ease); }
+@supports not (-webkit-touch-callout: none) { .sheet { will-change: transform; } }   /* on an iPhone the live text in it stays off a layer of its own */
 .layer.open .sheet { transform: translateY(0); }
 .layer.open.rest .sheet { transform: none; transition: none; }
 .grab { flex: none; padding: 8px 0 4px; touch-action: none; cursor: grab; }
@@ -668,6 +689,7 @@ html.tx #osmosis-ver { view-transition-name: tx-badge; }
   .wrap { max-width: 1100px; }
   .bar .notice { max-width: 640px; }
   .dock { display: none; }
+  #screen { display: contents; }   /* here each section scrolls by itself */
   #page {
     display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); column-gap: 32px;
     overflow: hidden; padding-bottom: 0; -webkit-mask-image: none; mask-image: none;
@@ -750,7 +772,7 @@ html { --z: 1; }
   #find::placeholder { color: transparent; }
   #tab-labels > #find:focus, #tab-labels > #find:not(:placeholder-shown) {
     top: 4px; bottom: auto; right: var(--past-rail); width: calc((100% - var(--edge-l) - var(--past-rail) - 20px) / 2); height: 44px;
-    padding: 0 14px 0 42px; border-radius: var(--cap); cursor: text; background-position: 14px center; background-size: 19px; animation: menu-fade-in var(--quick) var(--ease);
+    padding: 0 14px 0 42px; border-radius: var(--cap); cursor: text; background-position: 14px center; background-size: 19px; opacity: var(--show); animation: menu-fade-in var(--quick) var(--ease);
   }
   #find:focus::placeholder { color: var(--soft); }
   #tab-labels:has(#find:focus), #tab-labels:has(#find:not(:placeholder-shown)) { margin-top: 52px; }
