@@ -1,0 +1,19 @@
+# Started by mail-claude.socket, once for each question: the connection is its input and output.
+[Unit]
+Description=One question from Mail to Claude Code
+CollectMode=inactive-or-failed
+
+[Service]
+# The MAIL_CLAUDE_* settings: the container, and when they differ from the defaults the program,
+# the user and home there, and the model. Nothing else of Mail's settings belongs in this file.
+EnvironmentFile=/etc/mail/claude.env
+ExecStart=/opt/mail/ask-claude.sh
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal
+# Longer than Mail waits for an answer (MAIL_CLAUDE_TIMEOUT), so a question nobody waits for ends.
+RuntimeMaxSec=300
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes

@@ -69,6 +69,9 @@ mail:
     home: ${MAIL_CLAUDE_HOME:}
     model: ${MAIL_CLAUDE_MODEL:opus}
     timeout: ${MAIL_CLAUDE_TIMEOUT:PT3M}
+    # A Unix socket where a helper with Docker's rights runs that command (ops/ask-claude.sh). Set, Mail itself
+    # needs no rights on the machine: it sends the prompt there and reads the answer. Empty: Mail runs it.
+    socket: ${MAIL_CLAUDE_SOCKET:}
   # When the rules leave an email unlabelled, Claude labels it alone, the page lists it under Missed by
   # the rules, and the phone gets a notice with only the count; at most per-day notices a day. It goes
   # straight to the home-screen app once a phone has signed up there, and until then to an ntfy topic's

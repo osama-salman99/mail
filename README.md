@@ -52,6 +52,11 @@ whole mailbox gives exactly the labels the mail carries (see Checking the rules 
    host, reached with `docker exec` — no API key, no tools, no saved session, none of that
    container's instruction files. If it cannot be reached the new senders wait for the next check rather than
    get a wrong label; the page says so.
+
+   Whoever may run `docker exec` owns the machine, and Mail reads strangers' email, so Mail need not be that
+   one: `ops/` holds a helper (`ask-claude.sh` with two systemd units) that listens on a Unix socket only Mail's
+   account may open, runs that same command and takes nothing from its caller but the prompt. With
+   `MAIL_CLAUDE_SOCKET` set, Mail sends the prompt there and can run as an account with no rights of its own.
 3. **When no rule fits** (a hiring site's mail that names no company, a sender with no readable
    address, or a sender Claude gave no answer for), nothing stays unlabelled: Claude labels that one
    email, with no filter made from it, and that label is written down as the email's own, so Claude is
@@ -142,6 +147,7 @@ service loads):
 | `MAIL_DB_PASSWORD` | The `mail` database login's password |
 | `MAIL_PUBLIC_URL` | The app's own address; default `https://mail.<BASE_DOMAIN>` (`GOOGLE_REDIRECT_URI` follows it) |
 | `MAIL_CLAUDE_CONTAINER` | The Docker container Claude Code is signed in in; none set, new senders wait |
+| `MAIL_CLAUDE_SOCKET` | Optional: the Unix socket of the helper in `ops/`; set, Mail asks Claude through it and runs no Docker itself (the helper then reads the other `MAIL_CLAUDE_*` settings, all but the timeout) |
 | `MAIL_CLAUDE_BINARY`, `MAIL_CLAUDE_USER`, `MAIL_CLAUDE_HOME` | Claude Code's path there (default `claude`), the user it runs as and that user's home folder (default: the container's own) |
 | `MAIL_MISSED_NTFY_URL` | An ntfy topic's address for notices before a phone has signed up; none set, no ntfy |
 | `MAIL_CLAUDE_MODEL`, `MAIL_CLAUDE_TIMEOUT` | The model Claude Code is asked to use (default `opus`) and how long one answer may take (default `PT3M`) |

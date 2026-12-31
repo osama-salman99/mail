@@ -5,6 +5,11 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.net.StandardProtocolFamily;
+import java.net.UnixDomainSocketAddress;
+import java.nio.ByteBuffer;
+import java.nio.channels.Channels;
+import java.nio.channels.SocketChannel;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -14,7 +19,10 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -22,7 +30,9 @@ import org.springframework.stereotype.Component;
  * Asks Claude where new senders belong. Words in past mail cannot tell that Shop is a shopping app or
  * that a company is a letting agent; Claude knows the companies. It is a Claude Code signed in inside a
  * container on the same host ({@code mail.claude.container}), reached with {@code docker exec}: no API
- * key, no tools, no saved session, none of that container's instruction files. What Claude is told comes
+ * key, no tools, no saved session, none of that container's instruction files. Docker's rights are the
+ * machine's, so Mail need not hold them: with {@code mail.claude.socket} set it hands the prompt to a helper
+ * listening there ({@code ops/ask-claude.sh}), which runs that same command, and reads the answer back. What Claude is told comes
  * from {@link Guidance}: the owner's own instructions when the database holds them, else general ones.
  */
 @Component
@@ -63,23 +73,33 @@ public class LabelAdvisor {
     private final Duration timeout;
     private final String user;
     private final String home;
+    private final String socket;
 
     /**
      * @param user the user Claude Code runs as inside the container, or empty for the container's own
      * @param home that user's home folder, where its Claude sign-in lives, or empty to leave it as is
+     * @param socket the helper's Unix socket, or empty to run {@code docker exec} itself
      */
+    @Autowired
     public LabelAdvisor(@Value("${mail.claude.container}") String container,
                         @Value("${mail.claude.binary}") String binary,
                         @Value("${mail.claude.model}") String model,
                         @Value("${mail.claude.timeout}") Duration timeout,
                         @Value("${mail.claude.user:}") String user,
-                        @Value("${mail.claude.home:}") String home) {
+                        @Value("${mail.claude.home:}") String home,
+                        @Value("${mail.claude.socket:}") String socket) {
         this.container = container;
         this.binary = binary;
         this.model = model;
         this.timeout = timeout;
         this.user = user == null ? "" : user.strip();
         this.home = home == null ? "" : home.strip();
+        this.socket = socket == null ? "" : socket.strip();
+    }
+
+    /** Asks with {@code docker exec} itself. */
+    LabelAdvisor(String container, String binary, String model, Duration timeout, String user, String home) {
+        this(container, binary, model, timeout, user, home, "");
     }
 
     /** Claude's answer per case key. Senders it skipped are missing from the map. */
@@ -197,8 +217,56 @@ public class LabelAdvisor {
         return command;
     }
 
+    /**
+     * Claude Code's raw answer, from the helper listening on the socket: the prompt goes in, the writing side
+     * is closed so the helper knows it has all of it, and what comes back until the helper hangs up is the answer.
+     */
+    private String askHelper(String prompt) throws IOException, InterruptedException {
+        try (SocketChannel channel = SocketChannel.open(StandardProtocolFamily.UNIX)) {
+            channel.connect(UnixDomainSocketAddress.of(socket));
+            CompletableFuture<byte[]> output = CompletableFuture.supplyAsync(() -> {
+                try {
+                    return Channels.newInputStream(channel).readAllBytes();
+                } catch (IOException e) {
+                    return new byte[0];
+                }
+            });
+            // Sent beside the reading, so a helper that stops taking the prompt cannot hold this up past the wait.
+            CompletableFuture.runAsync(() -> {
+                try {
+                    ByteBuffer bytes = ByteBuffer.wrap(prompt.getBytes(StandardCharsets.UTF_8));
+                    while (bytes.hasRemaining()) {
+                        channel.write(bytes);
+                    }
+                    channel.shutdownOutput();
+                } catch (IOException e) {
+                    // The helper hung up early: the reading side ends too and says so.
+                }
+            });
+            String out = new String(output.get(timeout.toSeconds(), TimeUnit.SECONDS), StandardCharsets.UTF_8);
+            if (out.isBlank()) {
+                // The helper's own errors (no such container, Docker down) go to its log, not here.
+                throw new AdvisorException("Claude could not be reached: its helper gave no answer");
+            }
+            return out;
+        } catch (TimeoutException e) {
+            throw new AdvisorException("Claude did not answer within " + timeout.toSeconds() + " s");
+        } catch (ExecutionException e) {
+            throw new AdvisorException("Claude could not be reached: " + e.getCause().getClass().getSimpleName());
+        } catch (AdvisorException e) {
+            throw e;
+        } catch (IOException | RuntimeException e) {
+            throw new AdvisorException("Claude's helper could not be reached at " + socket + ": " + e.getClass().getSimpleName());
+        }
+    }
+
     /** Claude's reply text to the prompt. */
     String run(String prompt) throws IOException, InterruptedException {
+        return result(socket.isEmpty() ? askDocker(prompt) : askHelper(prompt));
+    }
+
+    /** Claude Code's raw answer, from {@code docker exec} run here. */
+    private String askDocker(String prompt) throws IOException, InterruptedException {
         if (container.isBlank()) {
             throw new AdvisorException("No container to ask Claude in: set mail.claude.container (MAIL_CLAUDE_CONTAINER)");
         }
@@ -221,6 +289,11 @@ public class LabelAdvisor {
         if (process.exitValue() != 0) {
             throw new AdvisorException("Claude could not be reached (exit " + process.exitValue() + "): " + clip(out));
         }
+        return out;
+    }
+
+    /** The reply text inside Claude Code's answer. */
+    private String result(String out) throws AdvisorException {
         JsonNode envelope;
         try {
             envelope = json.readTree(out.substring(Math.max(0, out.indexOf('{'))));

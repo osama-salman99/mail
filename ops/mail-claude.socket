@@ -1,0 +1,16 @@
+# Mail asks Claude through this socket. Only the account Mail runs as may connect (SocketUser): put its
+# name here. Copy to /etc/systemd/system/ with mail-claude@.service, then:
+#   systemctl daemon-reload && systemctl enable --now mail-claude.socket
+# and give Mail MAIL_CLAUDE_SOCKET=/run/mail-claude/ask.sock.
+[Unit]
+Description=Mail's questions to Claude Code
+
+[Socket]
+ListenStream=/run/mail-claude/ask.sock
+SocketUser=mail
+SocketMode=0600
+Accept=yes
+MaxConnections=4
+
+[Install]
+WantedBy=sockets.target

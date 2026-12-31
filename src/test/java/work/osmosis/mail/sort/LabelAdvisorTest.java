@@ -5,10 +5,26 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.IOException;
+import java.net.StandardProtocolFamily;
+import java.net.UnixDomainSocketAddress;
+import java.nio.ByteBuffer;
+import java.nio.channels.Channels;
+import java.nio.channels.ServerSocketChannel;
+import java.nio.channels.SocketChannel;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Function;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import work.osmosis.mail.gmail.GmailClient.Filter;
 
 class LabelAdvisorTest {
@@ -178,6 +194,115 @@ class LabelAdvisorTest {
         List<String> plain = new LabelAdvisor("box", "claude", "opus", Duration.ofSeconds(5), "", "").command();
         assertFalse(plain.contains("-u"), "the container's own user");
         assertFalse(plain.stream().anyMatch(a -> a.startsWith("HOME=")), "and its own home");
+    }
+
+    /** A helper on a socket in the folder: it reads one whole prompt, then answers with what reply makes of it. */
+    private static CompletableFuture<String> helper(Path socket, Function<String, String> reply) throws IOException {
+        ServerSocketChannel server = ServerSocketChannel.open(StandardProtocolFamily.UNIX);
+        server.bind(UnixDomainSocketAddress.of(socket));
+        return CompletableFuture.supplyAsync(() -> {
+            try (server; SocketChannel one = server.accept()) {
+                String prompt = new String(Channels.newInputStream(one).readAllBytes(), StandardCharsets.UTF_8);
+                String answer = reply.apply(prompt);
+                if (answer != null) {
+                    one.write(ByteBuffer.wrap(answer.getBytes(StandardCharsets.UTF_8)));
+                }
+                return prompt;
+            } catch (IOException e) {
+                throw new IllegalStateException(e);
+            }
+        });
+    }
+
+    private static LabelAdvisor through(Path socket, int seconds) {
+        // No container named: with a socket, Mail runs no docker of its own.
+        return new LabelAdvisor("", "claude", "opus", Duration.ofSeconds(seconds), "", "", socket.toString());
+    }
+
+    @Test
+    void withASocketThePromptGoesToTheHelperAndItsAnswerIsRead(@TempDir Path dir) throws Exception {
+        Path socket = dir.resolve("ask.sock");
+        CompletableFuture<String> got = helper(socket, prompt -> """
+                {"type":"result","is_error":false,"result":"{\\"answers\\":[{\\"key\\":\\"shop.app\\",\\"label\\":\\"Orders\\"}]}"}""");
+
+        var answers = through(socket, 5).advise(labels(), Guidance.DEFAULT, List.of(
+                new LabelAdvisor.Case("shop.app", Sender.parse("noreply@shop.app"), List.of("123456 is your Shop login code"))));
+
+        assertEquals("Orders", answers.get("shop.app").label());
+        assertTrue(got.get(5, TimeUnit.SECONDS).contains("123456 is your Shop login code"), "the helper was sent the whole prompt");
+    }
+
+    @Test
+    void aHelperThatIsNotThereOrSaysNothingIsAnErrorNotAnAnswer(@TempDir Path dir) throws Exception {
+        var none = List.of(new LabelAdvisor.Case("shop.app", Sender.parse("noreply@shop.app"), List.of("x")));
+        assertThrows(LabelAdvisor.AdvisorException.class, () -> through(dir.resolve("nobody.sock"), 5)
+                .advise(labels(), Guidance.DEFAULT, none));
+        // Docker is down or the container is gone: the helper's command fails and writes nothing back.
+        Path silent = dir.resolve("silent.sock");
+        helper(silent, prompt -> null);
+        assertThrows(LabelAdvisor.AdvisorException.class, () -> through(silent, 5).advise(labels(), Guidance.DEFAULT, none));
+        Path failing = dir.resolve("failing.sock");
+        helper(failing, prompt -> """
+                {"type":"result","is_error":true,"result":"Not logged in"}""");
+        assertThrows(LabelAdvisor.AdvisorException.class, () -> through(failing, 5).advise(labels(), Guidance.DEFAULT, none));
+    }
+
+    @Test
+    void aHelperThatHangsIsGivenUpOn(@TempDir Path dir) throws Exception {
+        Path socket = dir.resolve("slow.sock");
+        helper(socket, prompt -> {
+            try {
+                Thread.sleep(20_000);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            return "{}";
+        });
+        long started = System.currentTimeMillis();
+        assertThrows(LabelAdvisor.AdvisorException.class, () -> through(socket, 1).advise(labels(), Guidance.DEFAULT, List.of()));
+        assertTrue(System.currentTimeMillis() - started < 10_000);
+    }
+
+    /** What the helper script hands to docker, with a stand-in docker that writes its arguments down. */
+    private static List<String> helperRuns(Path dir, Map<String, String> settings) throws Exception {
+        Path bin = Files.createDirectories(dir.resolve("bin"));
+        Path seen = dir.resolve("seen");
+        Files.deleteIfExists(seen);
+        Path docker = bin.resolve("docker");
+        Files.writeString(docker, "#!/bin/sh\nfor a in \"$@\"; do printf '[%s]\\n' \"$a\"; done > '" + seen + "'\n");
+        Files.setPosixFilePermissions(docker, PosixFilePermissions.fromString("rwxr-xr-x"));
+        ProcessBuilder script = new ProcessBuilder("sh", Path.of("ops/ask-claude.sh").toAbsolutePath().toString()).redirectErrorStream(true);
+        script.environment().keySet().removeIf(k -> k.startsWith("MAIL_CLAUDE_"));
+        script.environment().putAll(settings);
+        script.environment().put("PATH", bin + ":" + System.getenv("PATH"));
+        Process p = script.start();
+        p.getOutputStream().close();
+        String said = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+        assertEquals(0, p.waitFor(), said);
+        List<String> args = new ArrayList<>();
+        for (String line : Files.readAllLines(seen)) {
+            args.add(line.substring(1, line.length() - 1));
+        }
+        return args;
+    }
+
+    @Test
+    void theHelperRunsExactlyTheCommandMailWouldRunItself(@TempDir Path dir) throws Exception {
+        List<String> own = new LabelAdvisor("box", "/opt/claude", "sonnet", Duration.ofSeconds(5), "worker", "/home/worker").command();
+        assertEquals(own.subList(1, own.size()), helperRuns(dir, Map.of("MAIL_CLAUDE_CONTAINER", "box",
+                "MAIL_CLAUDE_BINARY", "/opt/claude", "MAIL_CLAUDE_MODEL", "sonnet", "MAIL_CLAUDE_USER", "worker",
+                "MAIL_CLAUDE_HOME", "/home/worker")));
+        // Only the container named: the program, the model and the container's own user are the defaults.
+        List<String> plain = new LabelAdvisor("box", "claude", "opus", Duration.ofSeconds(5), "", "").command();
+        assertEquals(plain.subList(1, plain.size()), helperRuns(dir, Map.of("MAIL_CLAUDE_CONTAINER", "box")));
+    }
+
+    @Test
+    void theHelperTakesNothingFromItsCaller(@TempDir Path dir) throws Exception {
+        // No argument and no input can change what it runs: whatever is sent is only the prompt.
+        String script = Files.readString(Path.of("ops/ask-claude.sh"));
+        assertFalse(script.contains("$@") || script.contains("$*") || script.contains("$1") || script.contains("eval")
+                || script.contains("read "), script);
     }
 
     @Test
