@@ -197,7 +197,13 @@ public class LabelAdvisor {
         return out;
     }
 
-    /** The command that asks Claude: headless, no tools, nothing loaded from or saved to that user's setup. */
+    /**
+     * Claude Code puts a file into the prompt wherever the text holds {@code @/path}, even without a single tool,
+     * and the prompt holds names and subjects written by strangers. This refuses it.
+     */
+    static final String NO_READING = "{\"permissions\":{\"deny\":[\"Read\"]}}";
+
+    /** The command that asks Claude: headless, no tools, no files, nothing loaded from or saved to that user's setup. */
     List<String> command() {
         List<String> command = new ArrayList<>(List.of("docker", "exec", "-i"));
         if (!user.isEmpty()) {
@@ -212,7 +218,7 @@ public class LabelAdvisor {
                 "-e", "CLAUDE_CODE_DISABLE_CLAUDE_MDS=1",
                 "-e", "CLAUDE_CODE_DISABLE_AUTO_MEMORY=1",
                 container, binary, "-p", "--no-session-persistence", "--tools", "",
-                "--setting-sources", "", "--strict-mcp-config", "--model", model,
+                "--setting-sources", "", "--strict-mcp-config", "--settings", NO_READING, "--model", model,
                 "--system-prompt", SYSTEM, "--output-format", "json"));
         return command;
     }

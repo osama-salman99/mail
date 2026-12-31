@@ -298,6 +298,17 @@ class LabelAdvisorTest {
     }
 
     @Test
+    void claudeMayNotReadAFileNamedInTheMail(@TempDir Path dir) throws Exception {
+        // Claude Code reads "@/some/file" out of a prompt by itself, with every tool off, unless reading is refused.
+        List<String> own = new LabelAdvisor("box", "claude", "opus", Duration.ofSeconds(5), "", "").command();
+        for (List<String> command : List.of(own, helperRuns(dir, Map.of("MAIL_CLAUDE_CONTAINER", "box")))) {
+            int at = command.indexOf("--settings");
+            assertTrue(at > 0, command.toString());
+            assertEquals("{\"permissions\":{\"deny\":[\"Read\"]}}", command.get(at + 1));
+        }
+    }
+
+    @Test
     void theHelperTakesNothingFromItsCaller(@TempDir Path dir) throws Exception {
         // No argument and no input can change what it runs: whatever is sent is only the prompt.
         String script = Files.readString(Path.of("ops/ask-claude.sh"));
